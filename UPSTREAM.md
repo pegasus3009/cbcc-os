@@ -36,7 +36,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `packaging/windows/*`, `packaging/macos/bootstrap.sh`, `.github/workflows/desktop-installers.yml` | Repo `pegasus3009/cbcc-os`, thư mục `CBCCOS`, AppId và tên CBCC OS | Bộ cài riêng |
 | `tests/python/test_update_diagnose.py`, `test_desktop_installer.py`, `tests/js/test_linh_vat.js` | Đi theo các thay đổi trên | |
 
-| Khoảng 950 file chuỗi hiển thị (`server/`, `dashboard/`, `system/`, `CLAUDE.md`, `tests/`) | Đổi tên trợ lý Javis thành Civi, chỉ trong chuỗi ký tự (không đổi tên biến, tool, đường dẫn). Làm bằng script tách chuỗi (Python tokenize, JS acorn); khi kéo bản mới gặp xung đột ở chuỗi thì nhận bản Javis rồi đổi lại | `REVIEWED_CLAUDE_MD_SHA256` đổi theo CLAUDE.md mới |
+| Khoảng 950 file chuỗi hiển thị (`server/`, `dashboard/`, `system/`, `CLAUDE.md`, `tests/`) | Đổi tên trợ lý Javis thành Civi, chỉ trong chuỗi ký tự (không đổi tên biến, tool, đường dẫn). Làm bằng script tách chuỗi (Python tokenize, JS acorn); khi kéo bản mới gặp xung đột ở chuỗi thì nhận bản Javis rồi đổi lại | `REVIEWED_CLAUDE_MD_SHA256` đổi theo CLAUDE.md mới. KHÔNG đổi các file bị khoá băm: `server/improvement_*.py`, `turn_context.py`, `claude_cli.py`, `claude_sdk_engine.py`, `plan_accounts.py`, `system/plugins/javis-goal/plugin.py` |
 
 ## Cách kéo bản mới của Javis về
 Vì không chung lịch sử, kéo bằng cách áp phần khác biệt giữa hai bản của Javis:

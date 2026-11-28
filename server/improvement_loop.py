@@ -1,8 +1,8 @@
-"""Self-learning loop: Harness² sequential recursion over one skill text, with Civi's baseline rule.
+"""Self-learning loop: Harness² sequential recursion over one skill text, with Javis's baseline rule.
 
 Shape follows harness2/core/recursion.py `run_sequential` (pin 1cfe254e): for t in 1..k, two proposals from the
 shared evidence (INV: how the work is done; DOM: the business procedure), each rolled out on the tuning cases,
-then one composition over the round pool becomes the next current version. Civi keeps its own contract where
+then one composition over the round pool becomes the next current version. Javis keeps its own contract where
 it differs from upstream selection:
 
 - the baseline always stays a candidate and wins ties: a version is chosen only if it beats the baseline on the

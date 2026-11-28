@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Independent Harness² prompt definitions; Civi static surface glue below.
+"""Independent Harness² prompt definitions; Javis static surface glue below.
 
 Verbatim definitions extracted from pinned upstream prompts.py. Attribution,
 source hashes and modifications: third_party/harness2/COMPOSE-PROVENANCE.json.
