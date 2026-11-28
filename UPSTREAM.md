@@ -30,6 +30,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `dashboard/app.js` | Xong trình cài đặt lần đầu chuyển tới `/ext/cbcc-ho-so/` (1 dòng) | Khai báo hồ sơ công vụ ngay |
 | `dashboard/index.html`, `dashboard/manifest.json`, `dashboard/i18n/vi.json`, `en.json` | Tên CBCC OS ở tiêu đề, thanh trên, thanh bên, trình cài đặt, PWA | Thương hiệu |
 | `dashboard/logo.png`, `favicon.png`, `icon-192.png`, `icon-512.png` | Logo CBCC OS | Thương hiệu |
+| `.github/workflows/ci.yml` | Lấy các commit cũ cho test quay về từ `blogminhquy/javis-os` thay vì `origin` | Repo CBCC không có lịch sử Javis |
 | `packaging/windows/*`, `packaging/macos/bootstrap.sh`, `.github/workflows/desktop-installers.yml` | Repo `pegasus3009/cbcc-os`, thư mục `CBCCOS`, AppId và tên CBCC OS | Bộ cài riêng |
 | `tests/python/test_update_diagnose.py`, `test_desktop_installer.py`, `tests/js/test_linh_vat.js` | Đi theo các thay đổi trên | |
 
