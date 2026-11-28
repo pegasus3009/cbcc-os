@@ -164,7 +164,7 @@ jobs:
           Write-Host "---- install.log as the wizard captured it ----"
           Write-Host $text
           if ($p.ExitCode -ne 0) { throw "Setup.exe exit code $($p.ExitCode)" }
-          foreach ($want in @("[A] Kiem tra Git", "[2] Cai thu vien Python", "BO NAO SAN SANG", "Xong. Lan sau mo Javis")) {
+          foreach ($want in @("[A] Kiem tra Git", "[2] Cai thu vien Python", "BO NAO SAN SANG", "Xong. Lan sau mo Civi")) {
             if (-not $text.Contains($want)) { throw "install.log misses: $want" }
           }
           if ($text.Contains("[LOI]")) { throw "the bootstrap reported an error" }
