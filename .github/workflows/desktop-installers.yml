@@ -158,7 +158,7 @@ jobs:
           $p = Start-Process -FilePath dist\JavisOS-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:RUNNER_TEMP\setup.log`"" -PassThru
           $null = $p.Handle
           if (-not $p.WaitForExit(15 * 60000)) { taskkill /PID $p.Id /T /F; throw "Setup.exe did not end within 15 minutes" }
-          $log = Join-Path $env:LOCALAPPDATA "Programs\JAVIS OS\install.log"
+          $log = Join-Path $env:LOCALAPPDATA "Programs\CBCC OS\install.log"
           if (-not (Test-Path $log)) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 60; throw "the wizard wrote no install.log" }
           $text = Get-Content $log -Raw
           Write-Host "---- install.log as the wizard captured it ----"
@@ -169,7 +169,7 @@ jobs:
           }
           if ($text.Contains("[LOI]")) { throw "the bootstrap reported an error" }
           if ($text.Contains("CLIXML")) { throw "CLIXML leaked into the wizard log" }
-          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\JAVIS OS\bootstrap.ps1"))) { throw "bootstrap.ps1 not installed" }
+          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\CBCC OS\bootstrap.ps1"))) { throw "bootstrap.ps1 not installed" }
 
       # SignPath signs this very artifact, by its id: it checks that the file came out of this run.
       - uses: actions/upload-artifact@v4
