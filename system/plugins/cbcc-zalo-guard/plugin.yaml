@@ -1,0 +1,13 @@
+name: Rào Zalo công vụ (CBCC OS)
+name_en: "Zalo guard for public officials (CBCC OS)"
+slug: cbcc-zalo-guard
+version: 0.1.0
+description: Chặn trợ lý gửi tin Zalo khi đơn vị chưa cho phép, ngoài lượt chat trực tiếp của chủ máy, tới nhóm ngoài danh sách hoặc quá số tin mỗi giờ; chỉ cho đọc lịch sử các nhóm công việc đã chọn.
+description_en: "Blocks Zalo sends unless the owner enabled them, outside the owner's own live turn, to groups not on the list, or past the hourly cap; history reads limited to the chosen work groups."
+author: CBCC OS
+enabled: true
+min_mode: safe
+tools:
+  - cbcc_zalo_guard
+hooks:
+  - pre_tool_call

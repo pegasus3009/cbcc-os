@@ -242,9 +242,9 @@ check("kho hỏng KHÔNG làm hỏng phần gói đã cài",
 # ============================================================
 # Tách repo là điểm mấu chốt: thêm một gói không còn dính tới việc ra bản mới của app, và người
 # lạ gửi Pull Request vào kho được mà không cần quyền ghi vào mã nguồn Javis.
-check("kho mặc định trỏ sang repo riêng, không phải repo Javis OS",
-      "javis-store" in packs_store.STORE_MAC_DINH
-      and "javis-os" not in packs_store.STORE_MAC_DINH)
+check("kho mặc định trỏ sang Kho CBCC OS (repo riêng), không phải repo mã nguồn",
+      "cbcc-store" in packs_store.STORE_MAC_DINH
+      and "cbcc-os" not in packs_store.STORE_MAC_DINH)
 check("và đọc qua raw.githubusercontent (không phải trang HTML của GitHub)",
       packs_store.STORE_MAC_DINH.startswith("https://raw.githubusercontent.com/"))
 
