@@ -202,7 +202,7 @@ function dungPhong(mucVong) {
 const p1 = dungPhong(0.078);
 p1._startBargeMonitor();
 dh.chay(3000);
-check("vọng loa suốt 3 giây: Javis KHÔNG tự ngắt lời mình", p1.dungLuc === 0);
+check("vọng loa suốt 3 giây: Civi KHÔNG tự ngắt lời mình", p1.dungLuc === 0);
 check("vọng loa: nền tự học lên đủ cao để thôi nghi ngờ", p1._echoFloor > 0.03, p1._echoFloor);
 check("vọng loa: chỉ nhá tiếng vài lần rồi yên", p1.soLanNha <= 3, p1.soLanNha);
 check("vọng loa: âm lượng đã trả về đầy", p1.currentAudio.volume === 1);
@@ -219,7 +219,7 @@ p2.giongNguoi = 0.15;
 dh.chay(400);
 p2.giongNguoi = 0;
 dh.chay(900);
-check("nói 'thôi' 400 ms: Javis DỪNG đọc", p2.dungLuc > 0);
+check("nói 'thôi' 400 ms: Civi DỪNG đọc", p2.dungLuc > 0);
 check("dừng trong vòng 700 ms kể từ lúc bắt đầu nói",
   p2.dungLuc > 0 && p2.dungLuc - batDauNoi <= 700, p2.dungLuc - batDauNoi);
 check("dừng rồi thì âm lượng trả về đầy (khúc sau không bị câm)", p2.currentAudio.volume === 1);
@@ -237,7 +237,7 @@ check("vẫn rình được nhờ cờ rảnh tay", p2b._bargeTimer !== null && 
 p2b._stopBargeMonitor();
 p2b.handsFree = false;
 p2b._startBargeMonitor();
-check("tắt rảnh tay thì KHÔNG rình (quay về gõ chữ là Javis đọc trong im lặng)",
+check("tắt rảnh tay thì KHÔNG rình (quay về gõ chữ là Civi đọc trong im lặng)",
   !p2b._bargeTimer);
 p2b._stopBargeMonitor(); p2b._huyNha();
 check("_pumpQueue giữ luồng mic sống khi đang rảnh tay", /this\._giuTaiKhiDoc\(\);/.test(voiceSrc));

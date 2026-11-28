@@ -328,7 +328,7 @@ const pause = () => new Promise((r) => setTimeout(r, WAIT * 4));   // longer tha
   check("an answer arriving after a send is dropped", greyRest() === null && c.showing() === "");
   type("sau khi gửi");
   await pause();
-  check("after a send nothing is asked until Javis answers again", drafts.length === 0);
+  check("after a send nothing is asked until Civi answers again", drafts.length === 0);
   // Typed without marks: the server sends the whole sentence in its own spelling, and Tab takes that.
   input.value = "";
   p = c.request(CHAT);

@@ -32,7 +32,7 @@ Vì sao thả tay vào đây KHÔNG cần cổng env, còn `<brain>/plugins/` th
 reasoning below explains why packs never needed it.)
 `plugins_host` bắt `JAVIS_ENABLE_USER_PLUGINS` cho plugin trong vault vì **model ghi được vào
 vault**: `javis_write_file` mở đúng cây đó, nên "một thư mục ghi được" ở đấy nghĩa là code chạy
-mà không ai bấm gì. `STATE_DIR/packs/` thì không tool nào của Javis ghi tới; ghi được vào đây
+mà không ai bấm gì. `STATE_DIR/packs/` thì không tool nào của Civi ghi tới; ghi được vào đây
 đòi quyền trên hệ tệp của máy chủ, tức đã tương đương quyền sửa mã nguồn - không còn gì để
 cổng đó bảo vệ thêm.
 
@@ -148,7 +148,7 @@ def _hop_compat(dai: str) -> tuple[bool, str]:
         ok = {">=": hien >= moc, "<=": hien <= moc, ">": hien > moc,
               "<": hien < moc, "==": hien == moc, "=": hien == moc}[op]
         if not ok:
-            return False, f"cần Javis {dai}, bản này là {_app_version()}"
+            return False, f"cần Civi {dai}, bản này là {_app_version()}"
     return True, ""
 
 
@@ -298,7 +298,7 @@ def _nap_mot(thu_muc, id_da_co, vao_loi=None) -> dict:
         return ban
 
     if str(m.get("format") or "") != FORMAT_MAGIC:
-        ban["error"] = f"không phải gói Javis (thiếu format: {FORMAT_MAGIC})"
+        ban["error"] = f"không phải gói Civi (thiếu format: {FORMAT_MAGIC})"
         return ban
     try:
         spec = int(m.get("spec") or 0)
@@ -318,7 +318,7 @@ def _nap_mot(thu_muc, id_da_co, vao_loi=None) -> dict:
         ban["error"] = f"id trong manifest ('{khai_id}') khác tên thư mục ('{pid}')"
         return ban
     if pid in _module_server():
-        ban["error"] = f"id '{pid}' trùng tên một module của Javis, đổi tên gói"
+        ban["error"] = f"id '{pid}' trùng tên một module của Civi, đổi tên gói"
         return ban
 
     ok, vi_sao = _hop_compat((m.get("compat") or {}).get("app"))

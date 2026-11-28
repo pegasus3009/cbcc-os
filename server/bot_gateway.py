@@ -1,7 +1,7 @@
 """Phần dùng chung của MỌI cổng bot nhắn tin (Telegram, Zalo, và kênh nào tới sau).
 
 Vì sao có file này thay vì chép sang mỗi kênh một bản: hàng đợi lượt, luật `/stop`, cổng
-precheck và dòng vết công cụ đều là **luật hành vi của Javis**, không phải chi tiết của một
+precheck và dòng vết công cụ đều là **luật hành vi của Civi**, không phải chi tiết của một
 nhà cung cấp. Chép sang bản thứ hai là bảo đảm hai bản trôi lệch, và chỗ lệch sẽ là chỗ ít
 được nhìn nhất: bot chuyên trách nói chuyện với người lạ.
 
@@ -72,7 +72,7 @@ def dong_vet(tools, giay) -> str:
     """Dòng tổng kết một lượt, thứ sẽ NẰM LẠI trong chat vĩnh viễn.
 
     Vì nó ở lại nên nó phải nói được một điều thật, chứ không phải một dòng rác. Lượt có gọi
-    công cụ thì liệt kê tên: đó đúng là bằng chứng Javis chạm vào dữ liệu thật (POS, quảng
+    công cụ thì liệt kê tên: đó đúng là bằng chứng Civi chạm vào dữ liệu thật (POS, quảng
     cáo, file) chứ không trả lời chay. Lượt không gọi gì thì nói thẳng là trả lời trực tiếp -
     cũng là thông tin, và là thông tin người dùng cần để biết có nên tin con số vừa đọc không.
     """
@@ -234,10 +234,10 @@ class HangLuot:
             self._xep_hang(chat, text, meta)   # the turn has not opened its inbox yet, or too many are waiting
             live = False
         await self._send(client, chat, localefmt.chu(
-            "↪ Đã nhận, Javis đọc tin này ngay ở bước kế tiếp của việc đang làm.",
-            "↪ Got it, Javis reads this at the next step of the current work.") if live else localefmt.chu(
-            "📥 Đã nhận, Javis làm tin này ngay sau câu đang trả lời.",
-            "📥 Got it, Javis handles this right after the current answer."))
+            "↪ Đã nhận, Civi đọc tin này ngay ở bước kế tiếp của việc đang làm.",
+            "↪ Got it, Civi reads this at the next step of the current work.") if live else localefmt.chu(
+            "📥 Đã nhận, Civi làm tin này ngay sau câu đang trả lời.",
+            "📥 Got it, Civi handles this right after the current answer."))
 
     async def _turn(self, client, chat, text, meta=None):
         if self.giau_trang_thai:

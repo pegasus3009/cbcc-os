@@ -1,7 +1,7 @@
-"""Hồi quy: phiên Codex (hoặc bất kỳ client MCP nào) gọi tool Javis mà KHÔNG tự chèn header.
+"""Hồi quy: phiên Codex (hoặc bất kỳ client MCP nào) gọi tool Civi mà KHÔNG tự chèn header.
 
 Bối cảnh (sự cố 2026-09-21): hub chỉ biết brain qua header `X-Javis-Vault`, và chỗ DUY NHẤT
-ghi header đó là khi CHÍNH Javis khởi động tiến trình engine (`mcp_hub.codex_vault_override`
+ghi header đó là khi CHÍNH Civi khởi động tiến trình engine (`mcp_hub.codex_vault_override`
 nhét vào argv `-c`, các engine khác ghi file cấu hình riêng từng lượt). Profile dùng chung
 `~/.codex/<tên>.config.toml` thì cố ý không mang header - nên MỌI phiên Codex do người dùng tự
 mở đều tới hub với `vault_root = None`, và `javis_task` fail-closed với câu "chưa biết đang làm

@@ -7,7 +7,7 @@ cái đã chọn" - muốn chia sẻ 10 skill là phải bấm Xuất 10 lần, 
 tick từng thẻ hoặc Chọn tất cả → MỘT gói javis-bundle duy nhất, nhập lại một phát.
 
 Điểm phải ghim: manifest v1 GIỮ NGUYÊN hình dạng (primary + items) nên gói chọn-nhiều
-mở được bằng cả bản Javis cũ - items vốn là danh sách từ đầu, phía nhập không cần biết
+mở được bằng cả bản Civi cũ - items vốn là danh sách từ đầu, phía nhập không cần biết
 gì mới.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as td:
     check("tên file nói rõ số lượng", ten == "javis-workflow-x2.javis.zip")
 
     mf = json.loads(z.read("javis-bundle.json"))
-    check("manifest giữ hình dạng v1 (primary + items) - bản Javis cũ vẫn nhập được",
+    check("manifest giữ hình dạng v1 (primary + items) - bản Civi cũ vẫn nhập được",
           mf.get("version") == 1 and isinstance(mf.get("primary"), dict)
           and isinstance(mf.get("items"), list))
     check("items đủ 6 mục (2 wf + 2 agent + 2 skill)", len(mf["items"]) == 6)

@@ -1,12 +1,12 @@
 """Automatic learning from owner chat: skills, agents and workflows improve themselves from real mistakes.
 
-Owner decision 26/10/2026: Javis learns while the owner talks to it, with nobody approving anything. The flow:
+Owner decision 26/10/2026: Civi learns while the owner talks to it, with nobody approving anything. The flow:
 
 1. Episodes. A chat turn that loaded a skill, an agent chat turn, or a finished workflow run is recorded. The owner's
    next message in that chat is stored with it as the follow-up (a correction, a redo, a complaint).
 2. Judge. Later, a text-only call reads the episode and says `ok`, `mistake` or `unsure`. A mistake comes with what
    went wrong, the right behaviour and one self-contained test case.
-3. Learning run. After enough mistakes on one target, Javis writes its own cases with grading criteria, runs the
+3. Learning run. After enough mistakes on one target, Civi writes its own cases with grading criteria, runs the
    0.333.0 loop (Harness² sequential recursion, baseline wins ties, sealed paired verdict, regression gate) with a
    grader call, and applies the result only when the verdict is "helped". The old version is kept for undo.
 
@@ -61,7 +61,7 @@ def placeholders(text: str) -> set:
 
 
 def check_candidate(kind: str, text: str, original: str) -> str:
-    """Every text Javis would put live is checked like an owner-applied procedure: no host markers, no wording that
+    """Every text Civi would put live is checked like an owner-applied procedure: no host markers, no wording that
     overrides the owner, no settings lines; a workflow task keeps exactly the placeholders it had."""
     import improvement_agent
     if kind == "agent":
@@ -348,7 +348,7 @@ class Targets:
             return None
         front, body = split_frontmatter(asset.content.decode("utf-8"))
         return Target("skill", slug, -1, body.strip(), lambda v: (
-            "You are a Javis assistant. Follow the skill below.\n\n<skill>\n" + v + "\n</skill>"),
+            "You are a Civi assistant. Follow the skill below.\n\n<skill>\n" + v + "\n</skill>"),
             meta={"hash": asset.content_hash, "front": front, "path": asset.relative_path})
 
     def _read_agent(self, brain, slug, step):
@@ -375,7 +375,7 @@ class Targets:
         def prompt(version, material):  # what the runner sends: placeholders replaced, nothing added; step 0 has no prev
             return version.replace("{{input}}", material).replace("{{prev}}", material if step > 0 else "")
         return Target("workflow", slug, step, str(steps[step].get("task") or ""), lambda v: (
-            persona or "You are a Javis assistant doing one step of a workflow."), prompt,
+            persona or "You are a Civi assistant doing one step of a workflow."), prompt,
             meta={"hash": hashlib.sha256(raw).hexdigest(), "path": str(path)})
 
     # apply returns undo info; undo restores it
@@ -682,7 +682,7 @@ class AutoLearner:
                 return self.host.text_call(target.system(version), target.prompt(version, case_prompt))
 
             def improve(instructions):
-                answer = self.background(f"You improve the instructions of a Javis {kind}. Keep their language "
+                answer = self.background(f"You improve the instructions of a Civi {kind}. Keep their language "
                                              "and style." + (" Keep every {{placeholder}} exactly as it is."
                                                              if kind == "workflow" else ""), instructions)
                 check_candidate(kind, L.extract_skill(answer), target.text)  # unsafe text never enters the run

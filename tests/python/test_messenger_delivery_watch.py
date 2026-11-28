@@ -2,7 +2,7 @@
 
     python tests/run.py messenger_delivery_watch      (no network: Graph and the inbox are faked)
 
-Field report: a Meta app without Advanced Access for pages_messaging. Javis received the Page's own echoes and the
+Field report: a Meta app without Advanced Access for pages_messaging. Civi received the Page's own echoes and the
 messages of people with a role on the app or Page; ordinary customers' messages never arrived and nobody noticed
 for a day. Guarded:
 

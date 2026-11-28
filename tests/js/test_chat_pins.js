@@ -29,8 +29,8 @@ check("empty answer: empty line", P.plain("") === "" && P.plain(null) === "");
 
 // ---- the bar with the main chat's preview ----
 const pins = [{ message_id: 9, role: "assistant", text: "### Kế hoạch\nLàm **bước** 2" }, { message_id: 4, role: "assistant", text: "Đã xong" }];
-const html = P.barHtml(pins, { ic: (n) => "[" + n + "]", who: () => "Javis Core", preview: (p) => ({ icon: "", text: P.plain(p.text) }) });
-check("the bar names the partner and the answer's first line", html.indexOf("Javis Core: Kế hoạch") !== -1 && html.indexOf("**") === -1);
+const html = P.barHtml(pins, { ic: (n) => "[" + n + "]", who: () => "Civi", preview: (p) => ({ icon: "", text: P.plain(p.text) }) });
+check("the bar names the partner and the answer's first line", html.indexOf("Civi: Kế hoạch") !== -1 && html.indexOf("**") === -1);
 check("'+1 pinned' for the second", html.indexOf(vi["pin.more"].replace("{n}", "1")) !== -1);
 
 // ---- wiring ----

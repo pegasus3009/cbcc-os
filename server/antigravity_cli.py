@@ -66,7 +66,7 @@ def find_antigravity_cli() -> Optional[str]:
     """Tìm binary `agy`. Cửa thoát JAVIS_AGY_BIN cho máy cài chỗ lạ.
 
     Trình cài chính chủ thả vào `~/.local/bin/agy`, mà thư mục đó KHÔNG chắc nằm trong PATH của
-    tiến trình Javis - dịch vụ systemd và app trên macOS đều được cấp một PATH rất ngắn. Nên
+    tiến trình Civi - dịch vụ systemd và app trên macOS đều được cấp một PATH rất ngắn. Nên
     phải soi tay chỗ đó thay vì tin mỗi `which`.
     """
     envp = (os.environ.get("JAVIS_AGY_BIN") or "").strip()
@@ -254,10 +254,10 @@ _MA_TAM_THOI = ("code 429", "code 500", "code 502", "code 503", "code 504",
 
 
 def _la_het_gio_luot(loi: str) -> bool:
-    """`agy` stopped the turn itself because it ran past `--print-timeout` (the cap Javis sets).
+    """`agy` stopped the turn itself because it ran past `--print-timeout` (the cap Civi sets).
 
     Owner's screenshot 2026-10-18: a 70-step turn ended with "[agy] print timeout after 15m0s
-    with turn in progress; returning partial output". The word "timeout" made Javis call it a
+    with turn in progress; returning partial output". The word "timeout" made Civi call it a
     temporary Google outage and claim two retries. It is neither: the turn was simply too long,
     and running it again would redo every step (messages sent, files written).
     """
@@ -318,10 +318,10 @@ def _cau_bao_tam_thoi(loi: str, so_lan: int = len(_NHIP_THU_LAI)) -> str:
     `so_lan` is the number of retries that really ran: a turn that already used a tool is never
     retried, and the old text claimed "retried 2 times" for it anyway (owner's screenshot 2026-10-18).
     """
-    vi_thu = ("Javis đã tự thử lại " + str(so_lan) + " lần, vẫn chưa được.\n\n" if so_lan
-              else "Lượt này đã làm được một phần nên Javis không tự chạy lại, tránh làm một việc hai lần.\n\n")
-    en_thu = ("Javis retried " + str(so_lan) + " times without success.\n\n" if so_lan
-              else "This turn had already done part of the work, so Javis did not run it again (that would repeat it).\n\n")
+    vi_thu = ("Civi đã tự thử lại " + str(so_lan) + " lần, vẫn chưa được.\n\n" if so_lan
+              else "Lượt này đã làm được một phần nên Civi không tự chạy lại, tránh làm một việc hai lần.\n\n")
+    en_thu = ("Civi retried " + str(so_lan) + " times without success.\n\n" if so_lan
+              else "This turn had already done part of the work, so Civi did not run it again (that would repeat it).\n\n")
     return localefmt.chu(
         "Google (Antigravity) đang trục trặc tạm thời nên lượt này không gửi đi được. " + vi_thu +
         "Chờ một lát rồi nhắn lại, hoặc đổi sang bộ não khác ở trang Models. Đây là lỗi "
@@ -342,14 +342,14 @@ def _cau_bao_het_gio(loi: str, giay: float) -> str:
         vi_luot, en_luot = "Lượt này chạy quá lâu", "This turn ran too long"
     return localefmt.chu(
         vi_luot + " nên Antigravity CLI tự dừng. Đây là trần thời gian "
-        "Javis đặt cho một lượt, không phải lỗi của Google hay cấu hình của bạn. Các bước đã chạy xong "
+        "Civi đặt cho một lượt, không phải lỗi của Google hay cấu hình của bạn. Các bước đã chạy xong "
         "vẫn giữ kết quả.\n\n"
         "Nhắn \"làm tiếp\" để làm nốt phần còn lại, hoặc giao việc dài như vậy thành việc nền ở trang "
         "Việc. Trần này đến từ biến môi trường JAVIS_AGY_TIMEOUT (tính bằng giây): xoá biến đó hoặc đặt "
         "bằng 0 để bỏ trần.\n\n"
         "_Nguyên văn:_ " + (loi or "")[:400],
         en_luot + ", so Antigravity CLI stopped it. That is the time "
-        "cap Javis sets for one turn, not a Google error or your configuration. Steps that finished keep "
+        "cap Civi sets for one turn, not a Google error or your configuration. Steps that finished keep "
         "their results.\n\n"
         "Send \"continue\" to finish the rest, or give a job this long to the background queue on the "
         "Work page. The cap comes from the environment variable JAVIS_AGY_TIMEOUT (in seconds): remove it "
@@ -528,7 +528,7 @@ def _la_loi_thieu_prompt(loi: str) -> bool:
 def duong_prompt_dai(cli: Optional[str] = None) -> str:
     """Prompt không nhét vừa argv thì đi đường nào: "stdin:<công thức>" hay "file".
 
-    Ưu tiên stdin vì nó là đường TRUNG THỰC: prompt tới model nguyên vẹn, đúng thứ Javis gửi.
+    Ưu tiên stdin vì nó là đường TRUNG THỰC: prompt tới model nguyên vẹn, đúng thứ Civi gửi.
     Đường file phải nhờ chính model chịu mở file ra đọc, tức có xác suất trượt. Nhưng "ưu tiên"
     không có nghĩa là "mặc định tin": bản 0.33.1 mặc định stdin theo tài liệu và chủ repo lĩnh
     trọn "Error: empty prompt" ngay lượt đầu. Nên ở đây HỎI BINARY (xem `_do_stdin`), và chỉ khi
@@ -600,7 +600,7 @@ def _don_ngu_canh_cu(thu_muc: Path):
 def _viet_file_ngu_canh(cwd: str, noi_dung: str) -> tuple[str, str]:
     """Ghi cả gói (system prompt + hội thoại + câu hỏi) ra file, trả (đường tuyệt đối, đường nhắc).
 
-    Ghi vào STATE_DIR của Javis chứ KHÔNG vào brain, và đây là chỗ đã suýt sai một cách đắt giá.
+    Ghi vào STATE_DIR của Civi chứ KHÔNG vào brain, và đây là chỗ đã suýt sai một cách đắt giá.
     Đặt trong brain thì tiện hơn (agent luôn đọc được file trong cwd của nó), nhưng file này là
     bản sao của system prompt + MEMORY.md + toàn bộ lịch sử hội thoại, mà đường sao lưu git của
     brain (`git_brain._backup_skip`) chỉ chặn theo danh sách cố định rồi cho qua mọi file .md.
@@ -635,9 +635,9 @@ def _viet_file_ngu_canh(cwd: str, noi_dung: str) -> tuple[str, str]:
 
 
 def cau_hoi_moi_nhat(prompt: str) -> str:
-    """Bóc ĐÚNG tin nhắn mới nhất của người dùng ra khỏi gói prompt Javis gửi cho `agy`.
+    """Bóc ĐÚNG tin nhắn mới nhất của người dùng ra khỏi gói prompt Civi gửi cho `agy`.
 
-    Vì `agy` không nối lại mạch, mỗi lượt Javis gửi cả lịch sử hội thoại đã gói bằng
+    Vì `agy` không nối lại mạch, mỗi lượt Civi gửi cả lịch sử hội thoại đã gói bằng
     `compaction.bootstrap_prompt`: lịch sử cũ ở trên, rồi một dòng đánh dấu, rồi câu hỏi hiện
     tại ở CUỐI. Chỗ nào cần "câu hỏi thật" (lời nhắc trên dòng lệnh khi đi đường file) phải lấy
     phần SAU dấu đó. Bản trước lấy 1500 ký tự ĐẦU của cả gói, tức là tiêu đề khối lịch sử cộng
@@ -673,7 +673,7 @@ def _loi_nhac_file(duong_dan: str, cau_hoi: str) -> str:
 
     Câu hỏi thật vẫn được nhắc lại ở đây (cắt ngắn) chứ không chỉ nằm trong file. Đó là lưới an
     toàn: bản CLI nào bướng không chịu đọc file thì ít ra vẫn trả lời đúng câu người dùng hỏi,
-    chỉ thiếu luật riêng của Javis, chứ không trả lời trống trơn. Phải là câu hỏi MỚI NHẤT
+    chỉ thiếu luật riêng của Civi, chứ không trả lời trống trơn. Phải là câu hỏi MỚI NHẤT
     (xem `cau_hoi_moi_nhat`), không phải đoạn đầu của gói lịch sử.
     """
     hoi = cau_hoi_moi_nhat(cau_hoi)
@@ -699,13 +699,13 @@ def _loi_nhac_file(duong_dan: str, cau_hoi: str) -> str:
 
 
 _CANH_BAO_CHUA_DOC = (
-    "\n\n_(Lưu ý của Javis: bản `agy` trên máy này không mở file ngữ cảnh, nên lượt vừa rồi trả "
-    "lời mà chưa có system prompt và bộ nhớ của Javis. Muốn chuẩn thì nâng cấp `agy` lên bản mới "
+    "\n\n_(Lưu ý của Civi: bản `agy` trên máy này không mở file ngữ cảnh, nên lượt vừa rồi trả "
+    "lời mà chưa có system prompt và bộ nhớ của Civi. Muốn chuẩn thì nâng cấp `agy` lên bản mới "
     "(nhận prompt qua stdin), hoặc đổi bộ não khác ở trang Models.)_"
 )
 _CANH_BAO_CHUA_DOC_EN = (
-    "\n\n_(Note from Javis: the `agy` version on this machine does not open the context file, so the last "
-    "answer was given without Javis's system prompt and memory. To fix this, upgrade `agy` to a newer version "
+    "\n\n_(Note from Civi: the `agy` version on this machine does not open the context file, so the last "
+    "answer was given without Civi's system prompt and memory. To fix this, upgrade `agy` to a newer version "
     "(that takes the prompt over stdin), or switch to another brain on the Models page.)_"
 )
 # Bơm stdin theo mẩu bao nhiêu byte. 4096 là kích thước một trang ống dẫn: đủ nhỏ để bên đọc
@@ -722,13 +722,13 @@ def _ghi_stdin(proc, s: str) -> None:
     `buffer.toString("utf8")` trên TỪNG MẨU ống dẫn thay vì dùng bộ giải mã tăng dần: mẩu nào
     kết thúc giữa một ký tự thì mấy byte lẻ thành U+FFFD hết.
 
-    ĐÃ ĐO trên máy này: lớp đọc của Javis KHÔNG dính lỗi đó (test `_gia` cắt byte giữa ký tự,
+    ĐÃ ĐO trên máy này: lớp đọc của Civi KHÔNG dính lỗi đó (test `_gia` cắt byte giữa ký tự,
     chữ vẫn ghép lại nguyên vẹn - `io.TextIOWrapper` dùng bộ giải mã tăng dần đúng chuẩn). Và
     các chữ hỏng chủ repo gửi ("gồm", "hạn", "từng", "đồng bộ") đều là từ trong system prompt
-    của Javis, tức chúng hỏng trên đường VÀO chứ không phải đường ra. Nên bên cắt nhầm là bộ
+    của Civi, tức chúng hỏng trên đường VÀO chứ không phải đường ra. Nên bên cắt nhầm là bộ
     đọc stdin của `agy`.
 
-    Javis không sửa được `agy`, nhưng chỉnh được chỗ mình ĐẶT ranh giới: ghi từng mẩu kết thúc
+    Civi không sửa được `agy`, nhưng chỉnh được chỗ mình ĐẶT ranh giới: ghi từng mẩu kết thúc
     đúng biên ký tự rồi flush. Bên kia đọc bao nhiêu mẩu cũng được, ranh giới nào cũng rơi vào
     giữa hai ký tự trọn vẹn. Ghi thẳng dạng BYTE còn tránh luôn chuyện `\\n` bị dịch thành
     `\\r\\n` trên Windows (chế độ text làm vậy) - prompt tới nơi đúng nguyên văn.
@@ -752,25 +752,25 @@ def _ghi_stdin(proc, s: str) -> None:
 
 
 _CANH_BAO_HONG_DAU = (
-    "\n\n_(Lưu ý của Javis: bản `agy` trên máy này làm hỏng dấu tiếng Việt khi nhận prompt dài "
+    "\n\n_(Lưu ý của Civi: bản `agy` trên máy này làm hỏng dấu tiếng Việt khi nhận prompt dài "
     "(chữ biến thành `�`), và đổi đường gửi cũng không cứu được. Lỗi nằm trong chính CLI, "
-    "Javis không vá được - nâng cấp `agy` lên bản mới, hoặc đổi bộ não khác ở trang Models.)_"
+    "Civi không vá được - nâng cấp `agy` lên bản mới, hoặc đổi bộ não khác ở trang Models.)_"
 )
 _CANH_BAO_HONG_DAU_EN = (
-    "\n\n_(Note from Javis: the `agy` version on this machine breaks Vietnamese diacritics in long prompts "
+    "\n\n_(Note from Civi: the `agy` version on this machine breaks Vietnamese diacritics in long prompts "
     "(letters turn into `�`), and switching the delivery route did not help. The bug is in the CLI itself, "
-    "Javis cannot patch it - upgrade `agy`, or switch to another brain on the Models page.)_"
+    "Civi cannot patch it - upgrade `agy`, or switch to another brain on the Models page.)_"
 )
 _CANH_BAO_DOC_HONG = (
-    "\n\n_(Lưu ý của Javis: `agy` có thử mở file ngữ cảnh nhưng KHÔNG đọc được (thường là do mức "
+    "\n\n_(Lưu ý của Civi: `agy` có thử mở file ngữ cảnh nhưng KHÔNG đọc được (thường là do mức "
     "quyền hoặc sandbox chặn), nên lượt vừa rồi trả lời mà chưa có system prompt và bộ nhớ của "
-    "Javis. `agy` từ bản 1.1.1 nhận prompt qua stdin và Javis tự đo lại đường đó mỗi ngày; muốn "
+    "Civi. `agy` từ bản 1.1.1 nhận prompt qua stdin và Civi tự đo lại đường đó mỗi ngày; muốn "
     "ép ngay thì đặt biến môi trường JAVIS_AGY_PROMPT_DAI=stdin.)_"
 )
 _CANH_BAO_DOC_HONG_EN = (
-    "\n\n_(Note from Javis: `agy` tried to open the context file but could NOT read it (usually blocked by "
-    "the permission level or sandbox), so the last answer was given without Javis's system prompt and "
-    "memory. `agy` 1.1.1 and later takes the prompt over stdin, and Javis re-measures that route daily; "
+    "\n\n_(Note from Civi: `agy` tried to open the context file but could NOT read it (usually blocked by "
+    "the permission level or sandbox), so the last answer was given without Civi's system prompt and "
+    "memory. `agy` 1.1.1 and later takes the prompt over stdin, and Civi re-measures that route daily; "
     "to force it now, set the environment variable JAVIS_AGY_PROMPT_DAI=stdin.)_"
 )
 
@@ -788,7 +788,7 @@ def _su_kien_doc_file(ev: dict, ten_ngan: str) -> str:
     "tool_info": {"name": "read_file", "parameters": {"Path": ...}, "output": "1 lines, 34 bytes"}}}`.
     Không có chữ `tool_result` nào, nên MỌI sự kiện nhắc tên file bị tính là "đã thử mà hỏng" và
     mọi lượt đi đường file bị dán câu "KHÔNG đọc được" - trong khi model đọc trọn file. Người
-    dùng thấy cảnh báo, tin rằng Javis quên luật, mà thật ra không quên gì.
+    dùng thấy cảnh báo, tin rằng Civi quên luật, mà thật ra không quên gì.
     """
     if not ten_ngan or ten_ngan not in str(ev):
         return ""
@@ -818,7 +818,7 @@ def _su_kien_doc_file(ev: dict, ten_ngan: str) -> str:
 # Mức quyền
 # ---------------------------------------------------------------------------
 def co_quyen_cho_mode(mode: Optional[str]) -> list[str]:
-    """Ba mức quyền của Javis -> cờ của `agy`. Giá trị lạ về nấc CHẶT NHẤT (fail-closed).
+    """Ba mức quyền của Civi -> cờ của `agy`. Giá trị lạ về nấc CHẶT NHẤT (fail-closed).
 
     Chỉ có `--dangerously-skip-permissions` (tự duyệt mọi tool) và `--sandbox` (siết terminal)
     là thấy trong tài liệu. KHÔNG có nấc "chỉ đọc" tương đương `--approval-mode plan` của Gemini
@@ -974,7 +974,7 @@ _OFF_KEY = "antigravity_off"
 
 
 def javis_off() -> bool:
-    """The owner switched this card off in Javis. Read from settings (cached by mtime, so cheap on every call)."""
+    """The owner switched this card off in Civi. Read from settings (cached by mtime, so cheap on every call)."""
     try:
         import config as cfgmod
         return bool((cfgmod.read_settings().get("model") or {}).get(_OFF_KEY))
@@ -984,8 +984,8 @@ def javis_off() -> bool:
 
 def _off_status() -> dict:
     return {"connected": False, "method": "", "email": "", "javis_off": True,
-            "error": localefmt.chu("Đã ngắt khỏi Javis. Bấm Kết nối lại để dùng tiếp.",
-                                   "Disconnected from Javis. Tap Connect again to use it.")}
+            "error": localefmt.chu("Đã ngắt khỏi Civi. Bấm Kết nối lại để dùng tiếp.",
+                                   "Disconnected from Civi. Tap Connect again to use it.")}
 
 
 def logout_argv() -> Optional[list]:
@@ -1053,10 +1053,10 @@ def auth_status(bo_qua_cache: bool = False) -> dict:
         # "đã cài rồi mà Javis không nhận". Trang Code của dashboard mở shell bằng chính user
         # của Javis nên đăng nhập ở đó là chắc ăn nhất.
         d = {"connected": False, "method": "", "email": "",
-             "error": "Đã cài Antigravity CLI nhưng phiên của Javis chưa đăng nhập. Mở trang "
-                      "Code (Terminal) NGAY TRONG Javis, gõ `agy` rồi làm theo hướng dẫn - "
-                      "phải đăng nhập bằng ĐÚNG user đang chạy Javis; SSH bằng user khác "
-                      "(vd root) đăng nhập xong Javis vẫn không thấy."}
+             "error": "Đã cài Antigravity CLI nhưng phiên của Civi chưa đăng nhập. Mở trang "
+                      "Code (Terminal) NGAY TRONG Civi, gõ `agy` rồi làm theo hướng dẫn - "
+                      "phải đăng nhập bằng ĐÚNG user đang chạy Civi; SSH bằng user khác "
+                      "(vd root) đăng nhập xong Civi vẫn không thấy."}
     _AUTH_CACHE.update(ts=now, val=dict(d))
     return _hien_auth(d)
 
@@ -1066,14 +1066,14 @@ def auth_status(bo_qua_cache: bool = False) -> dict:
 _METHOD_KEYRING = "google (keyring của máy)"
 _AUTH_EN = {
     _METHOD_KEYRING: "google (machine keyring)",
-    "Đã cài Antigravity CLI nhưng phiên của Javis chưa đăng nhập. Mở trang "
-    "Code (Terminal) NGAY TRONG Javis, gõ `agy` rồi làm theo hướng dẫn - "
-    "phải đăng nhập bằng ĐÚNG user đang chạy Javis; SSH bằng user khác "
-    "(vd root) đăng nhập xong Javis vẫn không thấy.":
-        "Antigravity CLI is installed but Javis's session is not signed in. Open the "
-        "Terminal page RIGHT IN Javis, type `agy` and follow the steps - "
-        "you must sign in as the SAME user that runs Javis; signing in over SSH as another user "
-        "(e.g. root) still leaves Javis unable to see it.",
+    "Đã cài Antigravity CLI nhưng phiên của Civi chưa đăng nhập. Mở trang "
+    "Code (Terminal) NGAY TRONG Civi, gõ `agy` rồi làm theo hướng dẫn - "
+    "phải đăng nhập bằng ĐÚNG user đang chạy Civi; SSH bằng user khác "
+    "(vd root) đăng nhập xong Civi vẫn không thấy.":
+        "Antigravity CLI is installed but Civi's session is not signed in. Open the "
+        "Terminal page RIGHT IN Civi, type `agy` and follow the steps - "
+        "you must sign in as the SAME user that runs Civi; signing in over SSH as another user "
+        "(e.g. root) still leaves Civi unable to see it.",
 }
 
 
@@ -1140,13 +1140,13 @@ def auth_status_nen() -> dict:
 def login_huong_dan() -> dict:
     """Hướng dẫn đăng nhập. KHÔNG có nút bấm trên dashboard, và đó là quyết định có lý do.
 
-    `agy` giữ token trong keyring hệ điều hành chứ không phải file, nên Javis không bắc cầu
-    token hộ được như Javis từng làm với Gemini CLI (đường đó đã gỡ). Dựng một nút
+    `agy` giữ token trong keyring hệ điều hành chứ không phải file, nên Civi không bắc cầu
+    token hộ được như Civi từng làm với Gemini CLI (đường đó đã gỡ). Dựng một nút
     "Đăng nhập" rồi bên dưới không làm gì được thì tệ hơn là nói thẳng phải gõ một lệnh.
 
     Điểm sáng cho người chạy VPS: `agy` tự nhận biết phiên từ xa và IN RA một đường link để mở
     trên máy có trình duyệt, nên không cần màn hình ở phía máy chủ. Nhận biết đó dựa vào biến
-    `SSH_CONNECTION`; terminal của Javis là pty ngay trên máy chủ nên trước 0.55.46 không có
+    `SSH_CONNECTION`; terminal của Civi là pty ngay trên máy chủ nên trước 0.55.46 không có
     biến này và `agy` rơi vào luồng "trình duyệt cùng máy" - in link xong nằm chờ một cổng
     loopback mà trình duyệt ở máy khác không với tới, không hỏi mã, không báo lỗi (sự cố
     05/09). Nay `terminal._env` đặt biến đó khi máy chủ không có màn hình, nên luồng dán mã
@@ -1156,17 +1156,17 @@ def login_huong_dan() -> dict:
         "cai": lenh_cai(),
         "dang_nhap": "agy",
         "ghi_chu": localefmt.chu(
-            "Dùng trang Terminal (nhóm Năng lực) NGAY TRONG Javis - nó mở shell bằng đúng user "
-            "đang chạy Javis, đăng nhập ở đó là Javis nhận liền. (SSH bằng user khác, "
-            "vd root, đăng nhập xong Javis vẫn không thấy - đây là lý do hay gặp nhất "
+            "Dùng trang Terminal (nhóm Năng lực) NGAY TRONG Civi - nó mở shell bằng đúng user "
+            "đang chạy Civi, đăng nhập ở đó là Civi nhận liền. (SSH bằng user khác, "
+            "vd root, đăng nhập xong Civi vẫn không thấy - đây là lý do hay gặp nhất "
             "của cảnh 'cài rồi mà không nhận'.) Gõ `agy`: nó in ra một đường link. Mở "
             "link đó trên máy của bạn, đăng nhập Google xong trình duyệt nhảy sang một "
             "địa chỉ localhost báo không mở được - đó là bước ĐÚNG, copy nguyên địa "
             "chỉ trên thanh URL rồi dán ngược vào terminal và Enter. Chỉ phải làm một "
             "lần.",
-            "Use the Terminal page RIGHT IN Javis - it opens a shell as the same user "
-            "running Javis, so signing in there is picked up right away. (Signing in over SSH as another user, "
-            "e.g. root, still leaves Javis unable to see it - the most common reason "
+            "Use the Terminal page RIGHT IN Civi - it opens a shell as the same user "
+            "running Civi, so signing in there is picked up right away. (Signing in over SSH as another user, "
+            "e.g. root, still leaves Civi unable to see it - the most common reason "
             "for 'installed but not recognized'.) Type `agy`: it prints a link. Open "
             "that link on your own machine; after the Google sign-in the browser jumps to a "
             "localhost address that fails to load - that is the CORRECT step, copy the whole "
@@ -1175,10 +1175,10 @@ def login_huong_dan() -> dict:
         "cuu_ho": localefmt.chu(
             "Nếu terminal không hiện chỗ dán (bản `agy` cũ): mở thêm một phiên terminal "
             "rồi chạy curl \"<địa chỉ localhost vừa copy>\" - cổng đó đang mở ngay "
-            "trên máy chạy Javis nên mã về đúng chỗ.",
+            "trên máy chạy Civi nên mã về đúng chỗ.",
             "If the terminal shows no place to paste (older `agy`): open another terminal session "
             "and run curl \"<the localhost address you copied>\" - that port is open right "
-            "on the machine running Javis, so the code lands in the right place."),
+            "on the machine running Civi, so the code lands in the right place."),
     }
 
 
@@ -1231,11 +1231,11 @@ def hub_entry(url: str, headers: Optional[dict] = None) -> dict:
     qua, còn thiếu khoá thì server câm luôn, nên chọn phía thừa.
 
     KHÔNG có `httpUrl`/`trust`/`timeout`: cả ba là của Gemini CLI, và chính `httpUrl` là thứ đã
-    làm bộ não này chạy suốt mấy bản mà không có lấy một tool nào của Javis.
+    làm bộ não này chạy suốt mấy bản mà không có lấy một tool nào của Civi.
 
     Cửa thoát `JAVIS_AGY_MCP_KEY=serverUrl|url` cho ai gặp một bản `agy` khó tính từ chối entry
     có khoá lạ. Đây là chỗ KHÔNG đo được trên máy dựng bản này (mạng bị chặn không tải nổi
-    binary), nên phải có một cái lẫy thay vì bắt người dùng chờ bản sau - file cấu hình bị Javis
+    binary), nên phải có một cái lẫy thay vì bắt người dùng chờ bản sau - file cấu hình bị Civi
     ghi đè mỗi lượt chat, sửa tay không giữ được.
     """
     khoa = (os.environ.get("JAVIS_AGY_MCP_KEY") or "").strip()
@@ -1264,7 +1264,7 @@ def _duong_mcp_home() -> list[Path]:
 
 
 def duong_mcp(vault_root=None) -> list[Path]:
-    """Mọi file cấu hình MCP Javis ghi cho `agy`, HOME trước rồi tới workspace."""
+    """Mọi file cấu hình MCP Civi ghi cho `agy`, HOME trước rồi tới workspace."""
     ds = _duong_mcp_home()
     if vault_root:
         try:
@@ -1314,7 +1314,7 @@ def _ghi_mot_mcp(p: Path, hub: Optional[dict], xoa_khi_rong: bool = False) -> bo
 
 
 def ghi_mcp_settings(vault_root, hub: Optional[dict]) -> Optional[str]:
-    """Đấu hub của Javis vào `agy`: ghi entry `javis` vào cấu hình HOME + workspace.
+    """Đấu hub của Civi vào `agy`: ghi entry `javis` vào cấu hình HOME + workspace.
 
     `hub=None` (hub tắt) → GỠ entry `javis` khỏi mọi chỗ, giữ nguyên MCP người dùng tự thêm.
     Trả về đường dẫn file ĐẦU TIÊN ghi được (file HOME - chỗ `agy` thật sự nạp), None nếu không
@@ -1578,10 +1578,10 @@ class AntigravityCLI:
             yield {"type": "error",
                    "content": localefmt.chu(
                        f"Không tìm thấy Antigravity CLI (`agy`). Cài một lần trên máy "
-                       f"chạy Javis:\n\n`{lenh_cai()}`\n\nRồi gõ `agy` một lần để đăng "
+                       f"chạy Civi:\n\n`{lenh_cai()}`\n\nRồi gõ `agy` một lần để đăng "
                        f"nhập Google.",
                        f"Antigravity CLI (`agy`) not found. Install it once on the machine "
-                       f"running Javis:\n\n`{lenh_cai()}`\n\nThen type `agy` once to sign "
+                       f"running Civi:\n\n`{lenh_cai()}`\n\nThen type `agy` once to sign "
                        f"in to Google.")}
             return
         self.resumable = False
@@ -1778,12 +1778,12 @@ class AntigravityCLI:
                 yield {"type": "error",
                        "content": localefmt.chu(
                            f"Không ghi được file ngữ cảnh cho Antigravity CLI "
-                           f"({type(e).__name__}: {e}). Prompt của Javis dài hơn trần "
+                           f"({type(e).__name__}: {e}). Prompt của Civi dài hơn trần "
                            f"dòng lệnh của hệ điều hành nên phải đi qua file. Kiểm tra "
                            f"quyền ghi của thư mục state, hoặc đổi bộ não khác ở trang "
                            f"Models.",
                            f"Could not write the context file for Antigravity CLI "
-                           f"({type(e).__name__}: {e}). Javis's prompt is longer than the operating "
+                           f"({type(e).__name__}: {e}). Civi's prompt is longer than the operating "
                            f"system's command-line limit, so it must go through a file. Check "
                            f"write permission on the state folder, or switch to another brain on the "
                            f"Models page.")}
@@ -2039,7 +2039,7 @@ class AntigravityCLI:
                    biet_doc_hay_khong=(duong != "file") or (co_stream and co_json))
 
     def _doi_su_kien(self, ev: dict, cac_manh: list, chan: Optional[dict] = None) -> list:
-        """Một dòng NDJSON của `agy` -> 0..n sự kiện theo hợp đồng của Javis.
+        """Một dòng NDJSON của `agy` -> 0..n sự kiện theo hợp đồng của Civi.
 
         CHƯA ĐO được tên trường thật, nên nhận rộng: gom mọi hình dạng "có chữ để hiện" mà một
         stream sự kiện hay dùng. Dòng lạ hoàn toàn thì giữ nguyên làm chữ ở cuối hàm - mất công
@@ -2056,10 +2056,10 @@ class AntigravityCLI:
                 return [{"type": "error",
                          "content": localefmt.chu(
                              "Antigravity CLI chưa đăng nhập. Mở terminal trên máy chạy "
-                             "Javis, gõ `agy` rồi làm theo hướng dẫn (qua SSH thì nó in "
+                             "Civi, gõ `agy` rồi làm theo hướng dẫn (qua SSH thì nó in "
                              "ra một link để mở trên máy bạn).",
                              "Antigravity CLI is not signed in. Open a terminal on the machine running "
-                             "Javis, type `agy` and follow the steps (over SSH it prints "
+                             "Civi, type `agy` and follow the steps (over SSH it prints "
                              "a link to open on your own machine).")}]
             if not loi:
                 loi = localefmt.chu(f"Antigravity CLI thoát với mã {ev.get('_exit')}.",
@@ -2150,9 +2150,9 @@ class AntigravityCLI:
             if _la_loi_chua_dang_nhap(tin):
                 return [{"type": "error",
                          "content": localefmt.chu("Antigravity CLI chưa đăng nhập. Gõ `agy` một lần trên máy "
-                                                  "chạy Javis.",
+                                                  "chạy Civi.",
                                                   "Antigravity CLI is not signed in. Type `agy` once on the machine "
-                                                  "running Javis.")}]
+                                                  "running Civi.")}]
             if str(ev.get("severity") or "error") == "warning":
                 return []
             return [{"type": "error", "content": tin[:1500]}]
@@ -2231,7 +2231,7 @@ def unwrap_mcp_call(name: str, params: dict) -> tuple[str, dict]:
          "Arguments": {"name": "javis_workflow", "args": {"op": "runs"}},
          "toolAction": "Calling javis_workflow", "toolSummary": "List workflow runs"}
 
-    and Javis's hub wraps once more behind `javis_run_tool` (the lazy tool tier). Shown as is, the
+    and Civi's hub wraps once more behind `javis_run_tool` (the lazy tool tier). Shown as is, the
     chat read "call_mcp_tool" for every hub call and nothing else. The model's own `toolSummary`
     rides along so the step label stays readable. Anything else comes back untouched.
     """
@@ -2330,9 +2330,9 @@ def kiem_tra_nhanh(timeout: float = 60.0) -> dict:
         if _la_loi_chua_dang_nhap(_ra) or "select login method" in _ra.lower():
             return {"ok": False,
                     "error": localefmt.chu("Chưa đăng nhập - CLI đang đứng ở màn chọn cách đăng nhập. Mở "
-                                           "terminal trên máy chạy Javis, gõ `agy` rồi làm theo hướng dẫn.",
+                                           "terminal trên máy chạy Civi, gõ `agy` rồi làm theo hướng dẫn.",
                                            "Not signed in - the CLI is waiting at the sign-in method menu. Open a "
-                                           "terminal on the machine running Javis, type `agy` and follow the steps.")}
+                                           "terminal on the machine running Civi, type `agy` and follow the steps.")}
         return {"ok": False, "error": localefmt.chu("Antigravity CLI không trả lời kịp.",
                                                     "Antigravity CLI did not answer in time.")}
     except Exception as e:
@@ -2341,8 +2341,8 @@ def kiem_tra_nhanh(timeout: float = 60.0) -> dict:
     if r.returncode != 0:
         loi = (r.stderr or out or "").strip()
         if _la_loi_chua_dang_nhap(loi):
-            return {"ok": False, "error": localefmt.chu("Chưa đăng nhập. Gõ `agy` một lần trên máy chạy Javis.",
-                                                        "Not signed in. Type `agy` once on the machine running Javis.")}
+            return {"ok": False, "error": localefmt.chu("Chưa đăng nhập. Gõ `agy` một lần trên máy chạy Civi.",
+                                                        "Not signed in. Type `agy` once on the machine running Civi.")}
         return {"ok": False, "error": loi[:400] or localefmt.chu(f"Thoát mã {r.returncode}",
                                                                  f"Exit code {r.returncode}")}
     if not out:

@@ -1,4 +1,4 @@
-"""Zalo OA photos the bot could not see (issue #1733, Javis 0.627.0, 22/11/2026).
+"""Zalo OA photos the bot could not see (issue #1733, Civi 0.627.0, 22/11/2026).
 
     python tests/run.py zalo_oa_image_download
 

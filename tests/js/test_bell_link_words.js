@@ -15,11 +15,11 @@ const line = src.match(/ {2}function dongPhu\(item\) \{[\s\S]*?\n {2}\}\n/);
 assert.ok(line, "dongPhu() is in notifications.js");
 const fns = new Function(helper[0] + line[0] + "; return { plainLinks: plainLinks, dongPhu: dongPhu };")();
 
-const RAW = "Anh ơi, 20:00 tối nay là [Javis OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5zbDRk) nhé";
-assert.strictEqual(fns.plainLinks(RAW), "Anh ơi, 20:00 tối nay là Javis OS K8 Buổi 2 nhé", "a link keeps its words");
+const RAW = "Anh ơi, 20:00 tối nay là [CBCC OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5zbDRk) nhé";
+assert.strictEqual(fns.plainLinks(RAW), "Anh ơi, 20:00 tối nay là CBCC OS K8 Buổi 2 nhé", "a link keeps its words");
 // The server cuts a title at 120 characters, often in the middle of the URL: the cut link loses its URL too.
-const CUT = "Anh ơi, 20:00 tối nay là [Javis OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5zbDRkYWkw";
-assert.strictEqual(fns.plainLinks(CUT), "Anh ơi, 20:00 tối nay là Javis OS K8 Buổi 2", "a link cut at 120 characters");
+const CUT = "Anh ơi, 20:00 tối nay là [CBCC OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5zbDRkYWkw";
+assert.strictEqual(fns.plainLinks(CUT), "Anh ơi, 20:00 tối nay là CBCC OS K8 Buổi 2", "a link cut at 120 characters");
 assert.strictEqual(fns.plainLinks("![Ảnh bìa](https://x.io/a.png) xong"), "Ảnh bìa xong", "an image keeps its alt text");
 assert.strictEqual(fns.plainLinks("Đơn [mới] (3 cái)"), "Đơn [mới] (3 cái)", "CANARY: brackets that are not a link stay");
 

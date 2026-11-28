@@ -37,7 +37,7 @@ const check = (name, cond, them) => {
 // ============================================================
 // 1. Chip: có chỗ đứng ở CẢ HAI khung chat
 // ============================================================
-check("chip có chỗ đứng ở thanh nhãn khung chat màn Javis",
+check("chip có chỗ đứng ở thanh nhãn khung chat màn Civi",
   /<span class="proj-chip-host" id="projChipHost"><\/span>/.test(HTML));
 check("và ở thanh tiêu đề trang Trò chuyện",
   /'<span class="proj-chip-host"><\/span>' \+/.test(CS));
@@ -323,7 +323,7 @@ check("file đã dời vẫn hiện, mờ đi và gạch ngang",
   /\.pd-row\.mat \{ opacity/.test(CSS) && /\.pd-row\.mat \.pd-row-name \{ text-decoration: line-through/.test(CSS));
 check("và nói rõ vì sao nó mờ", /đổi tên hoặc dời/i.test(VI["cts.file_gone"] || ""));
 // Người dùng phải biết danh sách này gom từ đâu, nếu không thiếu một file là mất lòng tin.
-check("nói thẳng giới hạn: chỉ gom file Javis có nhắc tên",
+check("nói thẳng giới hạn: chỉ gom file Civi có nhắc tên",
   /nhắc tên/.test(VI["cts.note"] || ""));
 check("ghi rõ link do ai gửi", !!VI["cts.from_you"] && !!VI["cts.from_javis"]);
 

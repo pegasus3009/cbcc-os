@@ -1,16 +1,16 @@
-"""A message Javis itself sent is not a manual reply (issue #1775).
+"""A message Civi itself sent is not a manual reply (issue #1775).
 
     python tests/run.py javis_sent_not_manual      (no network: fake channel, fake MCP)
 
-Report (Javis 0.631.0): on a personal Zalo account nobody operates by hand, the Stats tab of the Chatbot page showed
-82 "manual replies" against 52 A.I. in 7 days. All 82 were sent by Javis: scheduled Zalo scans, admin chat turns,
+Report (Civi 0.631.0): on a personal Zalo account nobody operates by hand, the Stats tab of the Chatbot page showed
+82 "manual replies" against 52 A.I. in 7 days. All 82 were sent by Civi: scheduled Zalo scans, admin chat turns,
 reports to staff and suppliers. Two paths, both guarded here:
   1. Stats (`conversations.insights`): a `human` row marked `tu_javis` with a machine `via` (inbox_reply records
      "tool") counts as A.I., per account too, but not for the chat's bot. `tu_javis` without `via` (the owner pressing
      Send in the inbox) and a plain hand-typed row stay manual. An odd stored metadata value does not break the query.
   2. End to end: a reply through the `inbox_reply` plugin counts as A.I.; a reply typed in the inbox stays manual.
   3. Zalo tools through the hub (`mcp_hub._guard`): the send is noted BEFORE it goes out (javis-zalo can push the echo
-     before the call returns), so the echo is filed as Javis's, counted as A.I., and the bot does not step aside. A
+     before the call returns), so the echo is filed as Civi's, counted as A.I., and the bot does not step aside. A
      failed send is forgotten: the same words typed later are the owner's again. Zalo's message id matches too.
   4. A pack tool (`plugins_host._make_call`, e.g. `zalo_send_image`): same, matching the chat on any account; images
      match by kind, one per image sent. The history catch-up path uses the same ledger.
@@ -86,11 +86,11 @@ put("a", "ai", bot="bot-1")                                             # the bo
 put("a", "human", {"tu_javis": False, "via": "tool"}, bot="bot-1")      # not marked as Javis's: a person
 put("a", "human", {"via": "phone", "tu_javis": True}, bot="bot-1")      # an unknown via is not a machine path
 st = stats()
-check("a human row Javis sent with a tool counts as A.I.; the inbox Send, a hand-typed row and unknown marks stay manual",
+check("a human row Civi sent with a tool counts as A.I.; the inbox Send, a hand-typed row and unknown marks stay manual",
       (st["ai"], st["human"], st["customer"]) == (2, 4, 4), (st["ai"], st["human"], st["customer"]))
 check("per account too", st["by_account"].get("telegram:acc1") == {"customer": 4, "ai": 2, "human": 4}, st["by_account"])
-check("the chat's bot gets only its own answer, not Javis's tool message", st["by_bot"] == {"bot-1": 1}, st["by_bot"])
-check("a customer answered by Javis's tool counts as an A.I. first answer", st["waits_ai"] == 2 and st["waits_human"] == 2,
+check("the chat's bot gets only its own answer, not Civi's tool message", st["by_bot"] == {"bot-1": 1}, st["by_bot"])
+check("a customer answered by Civi's tool counts as an A.I. first answer", st["waits_ai"] == 2 and st["waits_human"] == 2,
       (st["waits_ai"], st["waits_human"]))
 
 # A stored metadata value that is not JSON (or not an object) must not fail the whole Stats query.
@@ -204,7 +204,7 @@ PUSH_FIRST["msg"] = own("u1", report)
 res = asyncio.run(send({"threadId": "u1", "threadType": 0, "text": report}))
 check("the hub let the send through", len(CALLS) == 1 and "success" in str(res), (CALLS, res))
 rows = stored("u1")
-check("the echo that came back first is in the inbox, marked as Javis's",
+check("the echo that came back first is in the inbox, marked as Civi's",
       len(rows) == 1 and rows[0][0] == "human" and rows[0][2].get("tu_javis") is True and rows[0][2].get("via") == "tool",
       rows)
 check("the bot does not step aside for it", not zc.chu_vua_nhan_tay("zalo-1", "u1") and ("zalo-1", "u1") not in zc._TAY,
@@ -241,7 +241,7 @@ asyncio.run(typing({"threadId": "u3"}))
 check("zalo_send_typing is not a message", not ledger._sent.get("u3"), ledger._sent.get("u3"))
 
 st = stats("zalo_personal:zalo-1")
-check("Stats for the Zalo account: Javis's two sends are A.I., the owner's three messages manual",
+check("Stats for the Zalo account: Civi's two sends are A.I., the owner's three messages manual",
       (st["ai"], st["human"]) == (2, 3), (st["ai"], st["human"]))
 
 # ============================================================
@@ -263,7 +263,7 @@ read(own("u4", kind="photo", attachment={"type": "photo", "url": "https://zalo.t
      own("u4", kind="photo", attachment={"type": "photo", "url": "https://zalo.test/b.jpg"}),
      own("u4", kind="photo", attachment={"type": "photo", "url": "https://zalo.test/c.jpg"}))
 rows = stored("u4")
-check("both images Javis sent are its own, the third image is the owner's",
+check("both images Civi sent are its own, the third image is the owner's",
       [r[2].get("via") for r in rows] == ["tool", "tool", None] and zc.chu_vua_nhan_tay("zalo-1", "u4"), rows)
 
 # History catch-up (a message the live feed missed) uses the same ledger.
@@ -276,7 +276,7 @@ asyncio.run(send({"threadId": "u5", "threadType": 0, "text": "Anh Phúc ơi em c
 written = zc.catch_up(dict(CONN), [own("u5", "Anh Phúc ơi em chốt 50 thùng nhé", mid="h-1", timestamp=int((time.time() - 120) * 1000)),
                                    own("u5", "Anh gửi hoá đơn giúp em", mid="h-2", timestamp=int((time.time() - 100) * 1000))])
 rows = stored("u5")
-check("catch-up: Javis's message recovered as its own, the owner's as manual",
+check("catch-up: Civi's message recovered as its own, the owner's as manual",
       written == 2 and [r[2].get("via") for r in rows[1:]] == ["tool", None] and zc.chu_vua_nhan_tay("zalo-1", "u5"),
       (written, rows))
 

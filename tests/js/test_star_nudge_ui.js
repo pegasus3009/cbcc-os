@@ -34,7 +34,7 @@ check("star-nudge nghe sự kiện thả tim", /addEventListener\("javis:react-p
 check("app.js: việc nền trả kết quả là một khoảnh khắc", /data\.type === "inbox"[\s\S]{0,600}JavisStar\.moment\("work"\)/.test(APP));
 check("app.js: lượt làm từ 3 bước trở lên là một khoảnh khắc", /t\.buoc\.so\) \|\| 0\) >= 3[\s\S]{0,40}JavisStar\.moment\("work"\)/.test(APP));
 check("mở app thì hỏi server có cột mốc / bản mới không", /moment\("load"\)/.test(SN));
-check("trang Cập nhật có thẻ Ủng hộ Javis", /JavisStar\.theUngHo\(\)/.test(CON) && /\.sn-ho \.sn-go/.test(CON));
+check("trang Cập nhật có thẻ Ủng hộ Civi", /JavisStar\.theUngHo\(\)/.test(CON) && /\.sn-ho \.sn-go/.test(CON));
 check("nút Tặng sao ở góc trái", /querySelector\("\.rail-foot"\)/.test(SN) && /rf-star/.test(CSS));
 // Chủ repo 25/10: nhét nút vào cột phiên bản thì "Give a star" gãy làm hai dòng. Nút là hàng riêng,
 // trải hết bề ngang, chữ một dòng; thanh thu gọn chỉ còn ngôi sao.

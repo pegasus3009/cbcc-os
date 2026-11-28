@@ -138,7 +138,7 @@ green(r["head_sha"])
 run(w.tick())
 r = S().get("c3", "acme/off")
 check("auto-merge off: ready, not merged", r["integ"] == "ready" and not fake.pulls["acme/off"][0]["merged"])
-check("the chat is told why Javis did not merge", any("acme/off" in t and ("tắt" in t or "off" in t) for _, t, _ in posted))
+check("the chat is told why Civi did not merge", any("acme/off" in t and ("tắt" in t or "off" in t) for _, t, _ in posted))
 out = run(w.merge_by_person("c3", "acme/off"))
 check("a person can merge a ready PR", out["row"]["integ"] == "merged" and fake.pulls["acme/off"][0]["merged"])
 
@@ -191,7 +191,7 @@ r = push_change("c5", "acme/noci", wt5, "src/a.py", "a = 6\n")
 w.NO_CI_GRACE_S = 0
 run(w.tick())
 w.NO_CI_GRACE_S = 180
-check("no CI: ready for a person, never merged by Javis", S().get("c5", "acme/noci")["integ"] == "ready"
+check("no CI: ready for a person, never merged by Civi", S().get("c5", "acme/noci")["integ"] == "ready"
       and not fake.pulls["acme/noci"][0]["merged"])
 
 # ---- merge method not allowed: next allowed one ----

@@ -1,5 +1,5 @@
 """
-share_bundle.py - Xuất/Nhập năng lực Javis (agent / skill / workflow) dưới dạng gói .zip để
+share_bundle.py - Xuất/Nhập năng lực Civi (agent / skill / workflow) dưới dạng gói .zip để
 CHIA SẺ giữa các brain / người dùng.
 
 Gói "javis-bundle" = 1 file .zip:

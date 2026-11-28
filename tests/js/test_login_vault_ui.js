@@ -31,7 +31,7 @@ check("card escapes the name", h.includes("Shopee &lt;b&gt;") && !h.includes("Sh
 check("card shows the status in words", h.includes("Còn đăng nhập") && h.includes('class="lv-st ok"'));
 check("card shows the domains", h.includes("<span>shopee.vn</span>"));
 check("card shows how many cookies, not their values", h.includes("12 cookie") && !/value|SPC_/i.test(h));
-check("switch is on when Javis may use it", /data-act="toggle" checked/.test(h));
+check("switch is on when Civi may use it", /data-act="toggle" checked/.test(h));
 check("card has Check, Update and more", h.includes('data-act="check"') && h.includes('data-act="replace"') && h.includes('data-act="more"'));
 
 h = LV.cardHtml(Object.assign({}, base, { allow_ai: false, status: "signed_out", status_note: "Trang chuyển về màn đăng nhập" }), NOW);
@@ -58,13 +58,13 @@ check("add form states the risk before the Save button", form.includes('class="l
 check("the risk line fits in the open, its detail sits behind (i)", VI["lv.risk"].length <= 100 && EN["lv.risk"].length <= 100
   && ["lv.risk_key", "lv.risk_act", "lv.risk_inject", "lv.risk_seen", "lv.risk_lock", "lv.risk_own"].every((k) => LV.riskHtml().includes(VI[k]))
   && /infoPair\(riskMoreHtml\(\), tw\("lv\.risk_more"\)\)/.test(D("login-vault.js")));
-check("the risk says who carries it and that Javis acts for real", /tự chịu/.test(VI["lv.risk"]) && /risk is yours/.test(EN["lv.risk"])
+check("the risk says who carries it and that Civi acts for real", /tự chịu/.test(VI["lv.risk"]) && /risk is yours/.test(EN["lv.risk"])
   && /không hoàn tác/.test(VI["lv.risk_act_h"]) && /khoá tài khoản/.test(VI["lv.risk_lock"])
-  && /tài khoản riêng cho Javis/.test(VI["lv.risk_key"]));
+  && /tài khoản riêng cho Civi/.test(VI["lv.risk_key"]));
 check("update form does not repeat the risk", !LV.pasteFormHtml(false).includes("lv-risk"));
 h = LV.cardHtml(Object.assign({}, base, { allow_act: true, in_browser: true }), NOW);
 check("card has a second switch for clicking and filling forms", /data-act="toggle-act" checked/.test(h) && h.includes("Cho bấm và điền form"));
-check("card says when the sign-in sits in Javis's browser", h.includes(VI["lv.in_browser"]));
+check("card says when the sign-in sits in Civi's browser", h.includes(VI["lv.in_browser"]));
 h = LV.cardHtml(Object.assign({}, base, { allow_act: false }), NOW);
 check("a sign-in stored as read-only shows the act switch off", /data-act="toggle-act">/.test(h) && !h.includes(VI["lv.in_browser"]));
 h = LV.cardHtml(Object.assign({}, base, { allow_ai: false, allow_act: true }), NOW);
@@ -96,7 +96,7 @@ check("voice commands know the page", /"logins", "pet", "share"\]/.test(D("ui-ac
 check("index.html loads the module", /login-vault\.js\?v=\d+/.test(D("index.html")));
 const ww = D("web-watch.js");
 check("watch form offers a sign-in", ww.includes('id="wwLogin"') && ww.includes("login_id:"));
-check("watch form lists only sign-ins Javis may use", /filter\(function \(x\) \{ return x\.allow_ai; \}\)/.test(ww));
+check("watch form lists only sign-ins Civi may use", /filter\(function \(x\) \{ return x\.allow_ai; \}\)/.test(ww));
 
 const keys = Object.keys(VI).filter((k) => k.startsWith("lv.") || k.startsWith("page.logins."));
 check("every lv key exists in English", keys.length > 30 && keys.every((k) => EN[k]));

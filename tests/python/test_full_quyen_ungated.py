@@ -12,7 +12,7 @@ Chủ vào bảo "đăng lại đi" trong chat thường thì nó đăng ngay. T
 nền là không.
 
 Gốc rễ: Gmail / Google Drive / Google Calendar đấu vào TÀI KHOẢN Claude, không nằm trong
-registry MCP của Javis. Chúng chỉ gọi được bằng tool NATIVE `mcp__<tên>__*`, mà tool native chỉ
+registry MCP của Civi. Chúng chỉ gọi được bằng tool NATIVE `mcp__<tên>__*`, mà tool native chỉ
 xuất hiện khi phiên Claude chạy KHÔNG có allowlist (`allowed_tools=None` → SDK nạp
 `setting_sources`). Bất kỳ thứ gì âm thầm dựng lại rào ở mức full đều giết cả nhóm công cụ đó,
 và model - vốn chỉ thấy "gọi tool không được" - sẽ đổ cho quyền, làm chủ đi sửa nhầm chỗ.

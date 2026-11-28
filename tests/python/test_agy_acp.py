@@ -205,7 +205,7 @@ def test_permission_requests_follow_the_mode(tmp_path, env):
         assert (tmp_path / "agy" / "permission.txt").read_text() == "r1", "suggest never approves a tool"
         await turn(make_cli(tmp_path, key="c-other"), "BOOTSTRAP UNKNOWNREQ")
         r = json.loads((tmp_path / "agy" / "unknown_req.txt").read_text())
-        assert r["error"]["code"] == -32601, "agy never waits on a request Javis does not serve"
+        assert r["error"]["code"] == -32601, "agy never waits on a request Civi does not serve"
     run(go())
 
 
@@ -312,7 +312,7 @@ HUB = {"serverUrl": "http://127.0.0.1:7777/hub/mcp", "url": "http://127.0.0.1:77
 
 
 def test_the_session_gets_this_turn_s_hub_and_the_workspace_servers(tmp_path, env):
-    """agy acp reads the HOME mcp_config but not <cwd>/.agents/mcp_config.json (measured on 1.5.15), so Javis passes
+    """agy acp reads the HOME mcp_config but not <cwd>/.agents/mcp_config.json (measured on 1.5.15), so Civi passes
     the workspace entries and this turn's hub entry on the session, on a new thread and on a resume alike."""
     (tmp_path / ".agents").mkdir()
     (tmp_path / ".agents" / "mcp_config.json").write_text(json.dumps({"mcpServers": {

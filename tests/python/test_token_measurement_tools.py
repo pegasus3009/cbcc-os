@@ -1,6 +1,6 @@
 """The two measuring tools behind the token savings stay honest (2026-11-17).
 
-    python tests/run.py token_measurement_tools     (no network: fake Javis on localhost)
+    python tests/run.py token_measurement_tools     (no network: fake Civi on localhost)
 
 tools/token_bench.py and tools/quality_eval.py are how the owner sees "before and after" for a saving. A meter that
 quietly breaks reports a saving that is not there, so:

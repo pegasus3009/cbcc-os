@@ -3,7 +3,7 @@
     GET  /tasks/stats?brain&from=YYYY-MM-DD&to=YYYY-MM-DD   (both days included, local time zone)
     POST /tasks/stats/minutes {brain, minutes: {kind: n}}    how many minutes the owner would spend on each kind of job
 
-What Javis did comes from three places, since no single store keeps it:
+What Civi did comes from three places, since no single store keeps it:
   - Kanban jobs: `task_events` of the Kanban store ("completed", "blocked", "retry_scheduled"), which survive the
     auto-archive of finished jobs;
   - loops: the markdown run log <brain>/Javis/loop-log/YYYY-MM-DD.md (headers carry the local time);
@@ -233,7 +233,7 @@ class TaskStats:
 
     def _bot_owners(self, brain: str, events: list, names: dict) -> None:
         """0.429.0: a job a chatbot made counts for the bot's assistant (or the bot itself when that assistant is not
-        in this brain), not for Javis Core. Only events with no assistant of their own are moved."""
+        in this brain), not for Civi. Only events with no assistant of their own are moved."""
         if not self.deps.bot_jobs:
             return
         try:

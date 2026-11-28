@@ -2,7 +2,7 @@
 
     python tests/run.py claude_connectors_login     (no network, no real CLI)
 
-Owner's report that day, with a screenshot of Javis's own answer: after the switch to the long-lived token
+Owner's report that day, with a screenshot of Civi's own answer: after the switch to the long-lived token
 (`claude setup-token`, 2026-11-22) Claude Code no longer loaded the connectors added on claude.ai (Google Calendar,
 Gmail, Drive...). Claude Code decides it: a token handed in as CLAUDE_CODE_OAUTH_TOKEN counts as scope
 `user:inference` only, and claude.ai connectors need a login with `user:mcp_servers`.

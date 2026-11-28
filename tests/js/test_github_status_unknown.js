@@ -24,9 +24,9 @@ function check(name, cond) { console.log((cond ? "ok   " : "FAIL ") + name); if 
 
 // What each failure looks like once api() or console.js has read it.
 const FAILED = {
-  "a network error": { ok: false, error: "Could not reach the Javis server." },
+  "a network error": { ok: false, error: "Could not reach the Civi server." },
   "a page that is not JSON": { ok: false },
-  "an expired Javis session (401)": { error: "unauthorized", auth_required: true, setup_required: false },
+  "an expired Civi session (401)": { error: "unauthorized", auth_required: true, setup_required: false },
   "console.js after a failed fetch": {},
   "no answer at all": null,
 };
@@ -44,8 +44,8 @@ check("a real answer with GitHub signed out is \"off\"", st(REAL.off) === "off")
 
 // ---- the reason under "Could not check" ----
 const why = gh.unknownWhy || (() => ({}));
-check("an expired session asks to sign in again", why(FAILED["an expired Javis session (401)"]).key === "gh.unknown_signed_out");
-check("a network error names it", why(FAILED["a network error"]).text === "Could not reach the Javis server.");
+check("an expired session asks to sign in again", why(FAILED["an expired Civi session (401)"]).key === "gh.unknown_signed_out");
+check("a network error names it", why(FAILED["a network error"]).text === "Could not reach the Civi server.");
 check("no reason given falls back to the network line", why(FAILED["a page that is not JSON"]).key === "gh.err_net" &&
   why(null).key === "gh.err_net");
 

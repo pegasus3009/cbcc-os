@@ -1,6 +1,6 @@
-"""Open a file that lives OUTSIDE the brain with the owner's own app, on the machine running Javis.
+"""Open a file that lives OUTSIDE the brain with the owner's own app, on the machine running Civi.
 
-Why this exists: Javis often builds things outside the brain (a teaching deck in ~/Documents, a
+Why this exists: Civi often builds things outside the brain (a teaching deck in ~/Documents, a
 report in ~/Downloads), then names the file in chat. The chat only turns brain paths into links,
 and with login on the file server is locked to the brain, so the owner saw the file name as dead
 text and had to dig it out in Finder (owner request, 2026-11-09).

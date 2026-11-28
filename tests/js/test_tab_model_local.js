@@ -66,7 +66,7 @@ check("và câu đó nói rõ container không phải máy bạn",
 // 02/09: chủ repo dán thẳng lệnh cài vào TERMINAL CỦA JAVIS và ăn "requires superuser". Dễ
 // hiểu - nút copy nằm ngay cạnh mà app thì có sẵn một terminal. Nhưng kể cả cài đúng máy vẫn
 // còn hai bức tường nữa, và thiếu một trong hai là "không nối được" mà không hiểu vì sao.
-check("bản Docker nói THẲNG là đừng dùng terminal của Javis",
+check("bản Docker nói THẲNG là đừng dùng terminal của Civi",
   /terminal/i.test(VI["ol.dk_b1"] || "") && /root/i.test(VI["ol.dk_b1"] || ""));
 check("và nói rõ cài vào container thì mất sạch khi cập nhật",
   /cập nhật/i.test(VI["ol.dk_b1"] || ""));
@@ -131,8 +131,8 @@ check("nói thẳng VPS chạy model local sẽ chậm",
 // sao ngoài việc đi hỏi. Một tính năng bắt người dùng đi hỏi mới hiểu là chưa xong.
 check("model không chat được thì NÓI RÕ lý do, không lặng lẽ bỏ nút",
   /ol-row-note/.test(OL) && /ol\.embed_note/.test(OL) && !!VI["ol.embed_note"]);
-check("và câu đó nói cả việc Javis chưa dùng tới loại này",
-  /Javis chưa dùng/.test(VI["ol.embed_note"] || ""));
+check("và câu đó nói cả việc Civi chưa dùng tới loại này",
+  /Civi chưa dùng/.test(VI["ol.embed_note"] || ""));
 // Quyết định "chat được hay không" phải do SERVER chốt: chỉ nó mới hỏi được Ollama qua
 // /api/show. Đoán qua tên ở giao diện trượt đúng những cái phổ biến nhất (all-minilm, bge-m3).
 check("giao diện đọc cờ của server chứ không tự đoán",

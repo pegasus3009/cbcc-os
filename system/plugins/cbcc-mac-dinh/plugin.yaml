@@ -2,7 +2,7 @@ name: Mặc định CBCC OS
 name_en: "CBCC OS defaults"
 slug: cbcc-mac-dinh
 version: 0.1.0
-description: Lần chạy đầu tiên, gỡ khỏi danh sách các connector bán hàng, quảng cáo, lập trình (Botcake, Google Ads, Analytics, Search Console, Substack, Cloudflare). Cài lại được từng cái ở trang Kết nối; không áp lại lần hai.
+description: Lần chạy đầu tiên, gỡ khỏi danh sách các connector bán hàng, quảng cáo, lập trình (Botcake, Google Ads, Analytics, Search Console, Substack, Cloudflare). Tắt lời mời tự động tặng sao cho Javis. Cài lại được từng cái ở trang Kết nối; không áp lại lần hai.
 description_en: "On first run, removes sales, ads and developer connectors from the list (Botcake, Google Ads, Analytics, Search Console, Substack, Cloudflare). Each can be reinstalled on the Connections page; never re-applied."
 author: CBCC OS
 enabled: true

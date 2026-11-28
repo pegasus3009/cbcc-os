@@ -1,4 +1,4 @@
-"""Javis Gate picks its brain on purpose (#1726, owner 2026-11-24: "ô chọn brain cho Javis Gate anh đồng ý").
+"""Civi Gate picks its brain on purpose (#1726, owner 2026-11-24: "ô chọn brain cho Civi Gate anh đồng ý").
 
     python tests/run.py gate_brain_selector -v      (no network)
 
@@ -104,7 +104,7 @@ async def main_flow():
     check("brain stays optional", "brain" not in ((tools.get("javis_write_file") or {}).get("inputSchema") or {})
           .get("required", []))
     if "javis_run_tool" in tools:
-        check("the lazy javis_run_tool shows brain (Javis tools hide behind it)", "brain" in props("javis_run_tool"))
+        check("the lazy javis_run_tool shows brain (Civi tools hide behind it)", "brain" in props("javis_run_tool"))
         check("javis_search_tools does not (searching touches no brain)",
               "javis_search_tools" in tools and "brain" not in props("javis_search_tools"))
     conn_spec = {"fn": "pos__orders", "schema": {"type": "object", "properties": {"day": {"type": "string"}}}}
@@ -116,7 +116,7 @@ async def main_flow():
     check("the Gate's chat tools take brain where it matters",
           all("brain" in props(n) for n in ("javis_chat_note", "javis_chat_send", "javis_chat_find")))
     data = await rpc("tools/list")
-    check("the cached spec is not changed for Javis's own engines",
+    check("the cached spec is not changed for Civi's own engines",
           all("brain" not in ((t.get("schema") or {}).get("properties") or {})
               for t in (await mcp_hub.discover_all("full", vault_root=WORK))[0] if t["fn"] == "javis_write_file"))
 
@@ -147,7 +147,7 @@ async def main_flow():
           all(n in txt for n in ('"Brain Default"', '"Cá Nhân"', '"Work"', '"Công Việc Phụ"')), txt)
     check("nothing was written anywhere", not any(written(b, "x.md") for b in (WORK, PERSONAL, DEFAULT, SIDE)))
     txt, err = await call("javis_write_file", {"path": "x.md", "content": "X", "brain": str(_OUTSIDE)})
-    check("an existing folder that is not a brain is refused", err and "not the path of a Javis brain" in txt, txt)
+    check("an existing folder that is not a brain is refused", err and "not the path of a Civi brain" in txt, txt)
     check("and nothing is written there", not (_OUTSIDE / "x.md").exists())
     txt, err = await call("javis_write_file", {"path": "x.md", "content": "X", "brain": str(_BRAINS)})
     check("BRAINS_DIR itself is not a brain", err and not (_BRAINS / "x.md").exists(), txt)
@@ -187,7 +187,7 @@ async def main_flow():
     txt, err = await call("javis_write_file", {"path": "notes/f.md", "content": "F"})
     check("no brain named: the owner's default brain, not the brain used last",
           not err and written(PERSONAL, "notes/f.md") and not written(WORK, "notes/f.md"), txt)
-    check("the result says it is the Gate's default brain", "default brain for Javis Gate" in txt, txt)
+    check("the result says it is the Gate's default brain", "default brain for Civi Gate" in txt, txt)
     txt, err = await call("javis_write_file", {"path": "notes/g.md", "content": "G", "brain": "work"})
     check("a brain named in the call beats the default", not err and written(WORK, "notes/g.md"), txt)
     txt, err = await call("javis_brains", {})
@@ -278,7 +278,7 @@ asyncio.run(main_flow())
 # ── the lazy javis_run_tool: an inner brain of a Javis tool is lifted, a connection tool's is left alone ──
 args, wanted = mcp_hub._gate_take_brain("javis_run_tool", {"name": "javis_task", "args": {"op": "list", "brain": "Work"}},
                                         None, True)
-check("javis_run_tool: the brain inside the args of a Javis tool picks the brain",
+check("javis_run_tool: the brain inside the args of a Civi tool picks the brain",
       wanted == "Work" and "brain" not in args["args"], (args, wanted))
 args, wanted = mcp_hub._gate_take_brain("javis_run_tool", {"name": "pos__orders", "args": {"brain": "x"}}, None, True)
 check("javis_run_tool: a connection tool's own args are left alone", wanted == "" and args["args"] == {"brain": "x"})

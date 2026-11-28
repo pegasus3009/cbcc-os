@@ -44,7 +44,7 @@ check("a job queued now keeps 'review the result when done', explanation behind 
   /needs_approval: f\.appr \? "1" : "0"/.test(js) && /J\.body\(esc\(tw\("kanban\.need_approve_info"\)\)\)/.test(js));
 check("details show the level a reminder or loop runs at", /kv\(tw\("nv\.lp\.mode"\), '<span class="nv-lvl'/.test(js));
 check("editing a script job sends no type or options", /var fields = f\.script \? \{ id: f\.edit, brain: b, text: txt \} :/.test(js));
-check("no report channel: the Javis tab says results reach no one, with a way to Channels",
+check("no report channel: the Civi tab says results reach no one, with a way to Channels",
   /var nt = S\.notify \|\| \{\}, bad = nt\.ok === false/.test(js) && /case "gochan":/.test(js) && /S\.notify = \(res\[2\] && res\[2\]\.notify\)/.test(js));
 
 // ---- granting real actions asks first

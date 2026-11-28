@@ -9,11 +9,11 @@ private repo it could do neither half on its own (owner, 12/11/2026):
   - `git merge origin/<base>` stopped with "could not fetch <sha> from promisor remote", the merge needing file
     contents that were never downloaded.
 
-Javis now downloads the base and those contents itself, with its token, before the fix round starts. Covered:
+Civi now downloads the base and those contents itself, with its token, before the fix round starts. Covered:
   1. The fix round no longer asks the engine to fetch.
   2. A plain `git merge` with no token in its environment merges the CURRENT base, makes no request to GitHub, and can
      be completed after the conflict is resolved.
-  3. When Javis cannot reach GitHub the fix round waits and starts on a later tick, instead of being spent on a merge
+  3. When Civi cannot reach GitHub the fix round waits and starts on a later tick, instead of being spent on a merge
      that cannot work.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401

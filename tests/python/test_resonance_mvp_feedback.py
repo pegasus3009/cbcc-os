@@ -432,7 +432,7 @@ finally:
 check("goal-requests: lập mục tiêu từ tin của người dùng (một lượt bộ lập mục tiêu)",
       code == 200 and body["goal"]["understanding"] == "Gom ghi chú mới trong Inbox mỗi tuần")
 check("goal-requests: cùng tin gửi lại trả đúng mục tiêu cũ", code2 == 200 and body2["goal"]["goal_id"] == body["goal"]["goal_id"])
-mid_a = main.get_store().append_message(SID, "assistant", "Đây là câu trả lời của Javis.")
+mid_a = main.get_store().append_message(SID, "assistant", "Đây là câu trả lời của Civi.")
 code, body = api("post", "/goal-requests", json={"message_ref": R.message_ref(SID, mid_a)})
 check("goal-requests: tin của trợ lý không lập được mục tiêu", code == 400)
 

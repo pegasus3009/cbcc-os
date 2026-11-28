@@ -1,4 +1,4 @@
-"""Windows mở Javis như một app - bản đối xứng của bộ launcher macOS (PR #3).
+"""Windows mở Civi như một app - bản đối xứng của bộ launcher macOS (PR #3).
 
     python tests/run.py windows_launcher
 

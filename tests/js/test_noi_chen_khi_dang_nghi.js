@@ -32,7 +32,7 @@ function check(name, cond, extra) {
 const vongGiu = (app.match(/if \(handsFree && voiceMode !== "live"[\s\S]*?\}, 500\);/) || [""])[0];
 check("tìm được vòng giữ mic", !!vongGiu);
 check("CANARY: vòng giữ mic KHÔNG còn đòi !isProcessing", !/!isProcessing/.test(vongGiu));
-check("vẫn không mở mic trong lúc Javis đang ĐỌC (ngắt lời lo phần đó)",
+check("vẫn không mở mic trong lúc Civi đang ĐỌC (ngắt lời lo phần đó)",
   /!voice\.isSpeaking\(\)/.test(vongGiu));
 check("vẫn chỉ mở khi đang rảnh tay và không phải bậc Live",
   /handsFree && voiceMode !== "live"/.test(vongGiu));

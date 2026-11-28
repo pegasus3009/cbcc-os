@@ -6,7 +6,7 @@ Chủ repo báo 2026-09-24: ở giao diện giọng nói "cứ nói đến chữ
 cơ chế tạo việc khó hiểu và hay làm sai. Audit ra bốn chỗ, test này khoá cả bốn:
 
 1. Bộ nhận lệnh "dừng việc nền" bắt nhầm câu hỏi thường ("Thôi được rồi, quảng cáo đang chạy
-   thế nào?", "tắt nhạc nền đi"): câu bị nuốt, Javis đáp "không có việc nền nào".
+   thế nào?", "tắt nhạc nền đi"): câu bị nuốt, Civi đáp "không có việc nền nào".
 2. Luật của bộ não giọng liệt kê "giao việc" như một thứ phải đẩy đi, không nói rõ nhắc tới
    chữ "việc" KHÔNG phải lời nhờ, và không bảo hỏi lại khi không chắc.
 3. "Đừng giao lại việc trùng" chỉ là lời dặn model; máy chủ không chặn trùng, không chặn dồn.

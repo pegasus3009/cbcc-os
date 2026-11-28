@@ -2,18 +2,18 @@
 
     python tests/run.py github_token_isolation      (no network: local fake GitHub over HTTP; needs git)
 
-Javis's own authenticated git calls carry the token in git's environment. git passes that environment to every
+Civi's own authenticated git calls carry the token in git's environment. git passes that environment to every
 program it starts, and a chat's worktree shares the clone's `.git`, where the model (or an `npm install` it runs) can
 write hooks and config. Before this isolation a planted hook simply read the token (measured 12/11/2026 on
 `reference-transaction` during fetch, `post-checkout` during worktree add, `pre-push` during push), and a repo-level
 `insteadOf` sent the header to another server.
 
-Every case below drives a real authenticated call of Javis against a remote that refuses requests without the token:
+Every case below drives a real authenticated call of Civi against a remote that refuses requests without the token:
   1. Planted hooks (the three above, plus a husky-style `core.hooksPath`) never run in a call that holds the token,
-     and Javis's fetch, worktree add, checkout and push still work.
+     and Civi's fetch, worktree add, checkout and push still work.
   2. Programs named by repo-level config never run in it either: filter driver, fsmonitor, credential helper, askpass.
   3. Repo-level config that moves the connection is refused by name, and the other server receives nothing.
-  4. The header goes to the registered origin only, and only inside a repo Javis cloned.
+  4. The header goes to the registered origin only, and only inside a repo Civi cloned.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import base64
@@ -214,7 +214,7 @@ plant(r.NO_HOOKS_DIR / "reference-transaction", "nohooks-dir")
 fake.push_to_default("acme/secret", "NEW3.md", "x\n")
 err = attempt(r.ensure_clone, BRAIN, BRAIN, "acme/secret")
 ran, saw = collect()
-check("Javis's hooks folder is emptied before every call", not err and ran == [] and not any(r.NO_HOOKS_DIR.iterdir()))
+check("Civi's hooks folder is emptied before every call", not err and ran == [] and not any(r.NO_HOOKS_DIR.iterdir()))
 
 # ============================================================
 # 2. Programs named by repo-level config
@@ -259,7 +259,7 @@ other = Listener()
 
 
 def refused(label, key, *set_args, unset=None):
-    """Plant one setting, expect Javis to refuse naming it and the other server to hear nothing, then remove it."""
+    """Plant one setting, expect Civi to refuse naming it and the other server to hear nothing, then remove it."""
     cfg(*set_args)
     err_fetch = attempt(r.git, ["fetch", "origin"], clone, auth=True)
     err_push = attempt(w.push, repos2[0], branch)
@@ -339,7 +339,7 @@ git(as_model + ["fetch", "-q", "origin"], wt3, check=False)
 check("a plain fetch walks into the chat's submodule", added.returncode == 0 and bool(sub_requests(asked)))
 asked = len(fake.git_requests)
 err = attempt(r.git, ["fetch", "origin"], wt3, auth=True)
-check(f"Javis's fetch does not{': ' + err if err else ''}", not err and not sub_requests(asked))
+check(f"Civi's fetch does not{': ' + err if err else ''}", not err and not sub_requests(asked))
 cfg("--unset", "fetch.recurseSubmodules")
 collect()
 
@@ -348,7 +348,7 @@ stray = Path(tempfile.mkdtemp(prefix="stray-"))
 git(["init", "-q", str(stray)], BRAIN)
 asked = len(fake.git_requests)
 err = attempt(r.git, ["ls-remote", url], str(stray), auth=True)
-check("a folder Javis did not clone gets no token", bool(err) and len(fake.git_requests) == asked)
+check("a folder Civi did not clone gets no token", bool(err) and len(fake.git_requests) == asked)
 check("the origin comes from the registry, for the clone and for its worktrees",
       r.trusted_origin(clone) == url and r.trusted_origin(wt2) == url and r.trusted_origin(str(stray)) == "")
 
@@ -357,7 +357,7 @@ env = r.auth_env(clone, url)
 pairs = {env[f"GIT_CONFIG_KEY_{i}"]: env[f"GIT_CONFIG_VALUE_{i}"] for i in range(int(env["GIT_CONFIG_COUNT"]))}
 header_keys = [k for k, v in pairs.items() if BASIC in v]
 check("the token sits under exactly one key, scoped to the origin URL", header_keys == [f"http.{url}.extraheader"])
-check("hooks point at Javis's empty folder", pairs.get("core.hooksPath") == r.NO_HOOKS_DIR.as_posix()
+check("hooks point at Civi's empty folder", pairs.get("core.hooksPath") == r.NO_HOOKS_DIR.as_posix()
       and r.NO_HOOKS_DIR.is_dir() and not any(r.NO_HOOKS_DIR.iterdir()))
 check("only the origin's protocol is allowed", env.get("GIT_ALLOW_PROTOCOL") == "http")
 check("a call without auth carries no token at all", BASIC not in "\n".join(r.git_env().values()))

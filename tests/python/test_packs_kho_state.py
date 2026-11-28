@@ -176,7 +176,7 @@ with tempfile.TemporaryDirectory() as td:
             ("spec lạ", "format: javis-pack\nspec: 99\nid: acme.x\n", "spec"),
             ("YAML hỏng", "format: javis-pack\nspec: 1\n  id: [khong dong\n", "lỗi"),
             ("compat không khớp",
-             "format: javis-pack\nspec: 1\nid: acme.x\ncompat: {app: '>=99.0.0'}\n", "cần Javis"),
+             "format: javis-pack\nspec: 1\nid: acme.x\ncompat: {app: '>=99.0.0'}\n", "cần Civi"),
             ("id khai lệch tên thư mục",
              "format: javis-pack\nspec: 1\nid: khac-han\n", "khác tên thư mục"),
         ):
@@ -199,7 +199,7 @@ with tempfile.TemporaryDirectory() as td:
         lam_goi(kho, "config", khai_id="config")
         lam_moi()
         b = [p for p in packs.installed() if p["id"] == "config"][0]
-        check("từ chối id gói trùng tên module của Javis",
+        check("từ chối id gói trùng tên module của Civi",
               not b["ok"] and "module" in (b["error"] or ""))
         shutil.rmtree(kho / "config")
 

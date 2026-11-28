@@ -1,5 +1,5 @@
 """
-Cấu hình tập trung của Javis OS - đọc/ghi server/settings.json (gitignored, chứa secret).
+Cấu hình tập trung của CBCC OS - đọc/ghi server/settings.json (gitignored, chứa secret).
 Gồm: workspace, tài khoản admin (mật khẩu hash), model engine, telegram.
 Auth CHỈ bật khi đã đặt mật khẩu → bản local chưa đặt vẫn chạy như cũ.
 """
@@ -27,7 +27,7 @@ SETTINGS_PATH = STATE_DIR / "settings.json"
 BRANDING_DIR = STATE_DIR / "branding"
 
 _DEFAULT = {
-    "workspace_name": "Javis OS",
+    "workspace_name": "CBCC OS",
     "setup_done": False,                       # đã qua bộ cài đặt lần đầu chưa
     # totp = xác thực 2 lớp. secret rỗng / enabled=false → cổng đăng nhập giữ nguyên như cũ.
     # `recovery` giữ BẢN BĂM của mã khôi phục (cùng cách băm mật khẩu), nên không có đường nào
@@ -696,7 +696,7 @@ def _doc_file_settings() -> dict:
             # Không mở được file (khoá, quyền), chứ không phải nội dung hỏng: file thật vẫn còn nguyên
             # đó. Coi là máy mới thì lần ghi kế tiếp xoá nó.
             raise SettingsUnreadable(f"settings.json không đọc được ({type(e).__name__}: {e}) và không có bản "
-                                     f"dự phòng dùng được. Javis KHÔNG coi đây là máy mới để khỏi ghi đè cấu hình thật.")
+                                     f"dự phòng dùng được. Civi KHÔNG coi đây là máy mới để khỏi ghi đè cấu hình thật.")
         # Nội dung hỏng THẬT (JSON vỡ qua mọi lần đọc lại) và không có .bak: bản hỏng đã được giữ ở
         # `.bad-*` bên trên, nên vẫn như trước: chạy bằng mặc định để chủ cài lại được.
     return {}
@@ -936,7 +936,7 @@ def _no_rong_pham_vi_bo_nao(cfg: dict) -> bool:
     thì máy đã cài rồi KHÔNG BAO GIỜ thấy. Mặc định mới chỉ tới được máy cài mới.
 
     Nó cắn đúng chỗ đau nhất: trước 0.12.4, `memory_canary` và `lazy_skill_canary` chỉ cho
-    "api". Mọi máy chạy Javis từ trước mốc đó có file settings.json ghim cứng `["api"]`. Chủ
+    "api". Mọi máy chạy Civi từ trước mốc đó có file settings.json ghim cứng `["api"]`. Chủ
     máy nâng cấp lên, bấm mức Tối ưu, thấy trang báo xanh "đã bật, có hiệu lực ngay" - rồi
     mọi lượt chat trên gói ChatGPT hay gói Claude vẫn gửi nguyên CLAUDE.md, vì cả ba nguồn
     đều bị loại với lý do `provider_kind_not_allowed`. Không lỗi, không cảnh báo, chỉ có dòng
@@ -976,7 +976,7 @@ def _ui_lang_ban_cu(cfg: dict, data: dict) -> None:
 
     Từ 0.66.0 mặc định `ui_lang` là "" (chưa chọn: dashboard đoán theo trình duyệt). Máy cài
     trước khi có khối locale thì file của nó không có khoá này, và đọc ra "" sẽ làm người dùng
-    Việt có trình duyệt để tiếng Anh bị đổi giao diện trong im lặng. Hồi đó Javis chỉ có tiếng
+    Việt có trình duyệt để tiếng Anh bị đổi giao diện trong im lặng. Hồi đó Civi chỉ có tiếng
     Việt, nên "vi" là đúng sự thật chứ không phải đoán. Chỉ chạm vào bộ nhớ, không ghi file.
     """
     if data and "ui_lang" not in (data.get("locale") or {}):
@@ -1245,7 +1245,7 @@ def _owner_evidence(stamp: dict, cfg=None) -> bool:
 
 def _write_stamp(parts: dict, *, owner=None) -> None:
     """Record the account block's fingerprint. `owner` is sticky: once an owner account existed it stays True, so a
-    password that later vanishes does not make Javis look like a new install (see owner_known). Only POST
+    password that later vanishes does not make Civi look like a new install (see owner_known). Only POST
     /auth/disable sets it back to False, through release_owner."""
     prev = _read_stamp()
     if owner is None:
@@ -1271,7 +1271,7 @@ def _stamp_auth(raw_auth) -> None:
 def owner_known(cfg=None) -> bool:
     """This machine has had an owner account, whether or not it still has a password.
 
-    Owner incident 2026-11-22: once the password was gone, Javis looked exactly like a new install and showed the
+    Owner incident 2026-11-22: once the password was gone, Civi looked exactly like a new install and showed the
     account form to anyone who opened the page. With an owner on record the form stays shut to other devices (see
     main.auth_setup). The sticky mark in .auth_stamp.json answers; a stamp from before it falls back to evidence: a
     password or 2FA in the stamp, a 2FA block still in settings.json, or an owner event in the security log."""
@@ -1323,11 +1323,11 @@ def setup_locked(cfg=None) -> bool:
 
 
 def auth_guard_check(grace: float = None):
-    """Compare the account block on disk with the last one Javis wrote. Returns None when nothing is wrong, or
+    """Compare the account block on disk with the last one Civi wrote. Returns None when nothing is wrong, or
     {"changed": [parts]} once, the first time an outside change is confirmed (sessions already ended, event logged).
 
     Cheap on the hot path: nothing is read again while the file's (mtime, size) stays the same. A mismatch must last
-    `grace` seconds before it counts, so a write by another Javis process (stamp first, file a moment later) is
+    `grace` seconds before it counts, so a write by another Civi process (stamp first, file a moment later) is
     never taken for an attack. No stamp yet (first run of this version) = adopt the current block silently."""
     grace = AUTH_GUARD_GRACE if grace is None else grace
     with _SETTINGS_LOCK:
@@ -1379,7 +1379,7 @@ def auth_guard_check(grace: float = None):
             security_log.forget_networks()
         except Exception:  # noqa: BLE001
             pass
-        print(f"[auth] settings.json: the account block ({', '.join(changed)}) was changed OUTSIDE Javis. "
+        print(f"[auth] settings.json: the account block ({', '.join(changed)}) was changed OUTSIDE Civi. "
               f"All {n} sessions were ended.", file=__import__('sys').stderr)
         return {"changed": changed}
 
@@ -1448,7 +1448,7 @@ def apply_tool_env(cfg=None):
 
 
 def child_utf8_env(env=None, os_name=None) -> dict:
-    """Windows: every child process Javis starts (engine CLIs, and through them the shell commands and Python scripts a
+    """Windows: every child process Civi starts (engine CLIs, and through them the shell commands and Python scripts a
     Team member or a chat turn runs) prints UTF-8. Without it a Python child writing Vietnamese to a pipe uses the ANSI
     code page (cp1252) and dies with UnicodeEncodeError (customer report 0.270, codes 5 and 22). PYTHONUTF8 turns on UTF-8
     mode (3.7+); PYTHONIOENCODING also covers older or embedded interpreters. A value the user set is kept. Applied when
@@ -1478,7 +1478,7 @@ def auth_enabled(cfg=None):
 
 
 def require_login():
-    """Có BẮT BUỘC đăng nhập để dùng Javis không (kể cả khi CHƯA đặt mật khẩu → ép setup).
+    """Có BẮT BUỘC đăng nhập để dùng Civi không (kể cả khi CHƯA đặt mật khẩu → ép setup).
     - JAVIS_REQUIRE_LOGIN=1/0 ép bật/tắt tường minh.
     - Built-in remote access (Cloudflare Tunnel, remote_tunnel.py) is on → True.
     - Mặc định: BẬT khi server nghe public (JAVIS_HOST=0.0.0.0, vd Docker/Hostinger/VPS) -
@@ -2133,7 +2133,7 @@ def provision_admin_from_env():
 def restore_admin_from_env() -> str:
     """No account right now but JAVIS_ADMIN_PASSWORD is set: put the account back at once, 2FA kept.
 
-    Boot does this already (provision_admin_from_env); this covers a password that vanished while Javis runs, so the
+    Boot does this already (provision_admin_from_env); this covers a password that vanished while Civi runs, so the
     window in which the account form is the only thing on the page is the time to the next page load, not to the
     next restart. Only for a password that went missing: after the owner turned login off on purpose (owner_known is
     False then) the account comes back at the next boot, as it always did. Returns "created" or ""."""

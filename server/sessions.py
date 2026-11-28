@@ -1,5 +1,5 @@
 """
-Conversation-session persistence cho Javis OS.
+Conversation-session persistence cho CBCC OS.
 
 Lưu hội thoại web-chat (lượt user/assistant của MỌI engine: cli / codex /
 openrouter / openai / anthropic-api) vào 1 file SQLite để dashboard có thể
@@ -251,7 +251,7 @@ def loc_brain(brain, cot: str = "s.brain"):
     gửi tên gọi tắt "brain" cho brain mặc định, còn Telegram (`/brain`) và loop lưu ĐƯỜNG DẪN
     TUYỆT ĐỐI của đúng brain đó. So bằng một chuỗi duy nhất thì hai bên không bao giờ gặp
     nhau - hội thoại Telegram vẫn lưu đủ nhưng biến mất khỏi thanh bên lẫn ô tìm kiếm, và
-    người dùng thấy đúng như "Javis không lưu phiên chat từ Telegram" (báo 23/08).
+    người dùng thấy đúng như "Civi không lưu phiên chat từ Telegram" (báo 23/08).
     Bên gọi dựng danh sách bí danh (main.py::_brain_keys); ở đây chỉ lo phần SQL.
     """
     if not brain:
@@ -367,7 +367,7 @@ CREATE TABLE IF NOT EXISTS project_links (
 -- Tài liệu và link người dùng TỰ GẮN vào một CUỘC TRÒ CHUYỆN.
 --
 -- Khác hẳn danh sách "file & link trong cuộc này" đang có: danh sách đó SUY RA từ tin nhắn
--- (xem `main.sessions_assets`) nên nó chỉ thấy thứ Javis có nhắc tên, và không ai thêm bớt
+-- (xem `main.sessions_assets`) nên nó chỉ thấy thứ Civi có nhắc tên, và không ai thêm bớt
 -- được. Hai bảng dưới là phần NGƯỜI DÙNG chủ động gắn vào - đúng cái quyền họ đã có ở khung
 -- Project. Hai nguồn được trộn lúc đọc chứ không ghi đè nhau: máy đoán vẫn đoán, người vẫn
 -- thêm được thứ máy không đoán ra (file ghi lặng lẽ giữa lượt, link chưa dán vào chat).
@@ -1136,7 +1136,7 @@ class SessionStore:
 
         Dùng cho lượt nói: tin người dùng được lưu NGAY khi tới (chữ thô của máy nghe), rồi bộ
         não giọng diễn giải lại câu đó (JAVIS_NGHE). Bản lưu phải là câu đã diễn giải, vì đó
-        là câu Javis thực sự trả lời, là câu người dùng thấy trong khung chat sau F5, và là câu
+        là câu Civi thực sự trả lời, là câu người dùng thấy trong khung chat sau F5, và là câu
         đi vào vòng tự học. Trigger messages_fts_upd cập nhật chỉ mục tìm kiếm theo."""
         def _do(conn):
             row = conn.execute(

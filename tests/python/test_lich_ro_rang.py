@@ -6,7 +6,7 @@
    thường không đọc được cron, và ngay cả người đọc được cũng không biết LẦN KẾ TIẾP là khi nào.
 2. Không sửa/xoá được lịch cron. Nhắc hẹn tạo xong là bất động: chỉ có Huỷ (giữ lại trong lịch
    sử) và Chuyển brain, muốn đổi giờ phải xoá rồi tạo lại.
-3. Tạo cron quá dễ. Javis dựng job "sáng nào cũng báo qua Telegram" trong khi Telegram còn chưa
+3. Tạo cron quá dễ. Civi dựng job "sáng nào cũng báo qua Telegram" trong khi Telegram còn chưa
    đấu - job chạy đúng giờ rồi ném kết quả vào hư không, không ai được báo là thiếu gì.
 4. "Vòng lặp tự cải thiện" mọc lại sau mỗi lần xoá / trên mỗi bản fork mới.
 """

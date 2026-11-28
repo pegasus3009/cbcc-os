@@ -7,7 +7,7 @@ thế là xong - nó bám đúng cho MỌI thứ tiếng.
 Đây là một bước LÙI có chủ ý của module này, và lý do là số liệu đo được từ chính bản trước:
 
   - bộ dò tự chốt ngôn ngữ trả lời, và dò tiếng Anh trên câu hỏi thật chỉ đạt 16/18 - tức vẫn
-    có câu người ta gõ tiếng Anh mà Javis đáp tiếng Việt;
+    có câu người ta gõ tiếng Anh mà Civi đáp tiếng Việt;
   - người viết tiếng Thái, Nhật, Pháp, Tây Ban Nha thì LUÔN bị đáp tiếng Việt, kể cả khi bộ
     dò nhận ra đúng, vì các thứ tiếng đó không có trong sổ đăng ký nên rơi hết về mặc định.
 
@@ -22,10 +22,10 @@ BỘ DÒ VẪN CÒN, và vẫn cần, ở những chỗ KHÔNG CÓ MODEL trong v
 
 Ba biến ngôn ngữ tách rời (spec mục 4.1), đừng nhập một:
   ui_lang       chữ trên màn hình      - user chọn, lưu theo thiết bị
-  reply_lang    Javis trả lời          - since 2026-11-15 NOT a setting: the model follows whoever writes
+  reply_lang    Civi trả lời          - since 2026-11-15 NOT a setting: the model follows whoever writes
                                          (owner: "the language setting only sets the interface"). The
                                          key stays "auto" in settings.json, see main.migrate_reply_lang_to_profile
-  content_lang  nội dung trong brain   - của user, Javis không đụng
+  content_lang  nội dung trong brain   - của user, Civi không đụng
 
 Dò ngôn ngữ KHÔNG dùng thư viện ngoài. Chỉ cần phân biệt giữa các ngôn ngữ ĐÃ ĐĂNG KÝ, nên
 hai tầng là đủ: nhận hệ chữ qua khoảng mã Unicode (xong ngay tiếng Nhật, Thái, Hàn, Ả Rập,
@@ -63,7 +63,7 @@ class LangDecision:
 
         KHÁC `self.lang`, và phân biệt được hai cái là chuyện sống còn:
 
-      - `lang`        = Javis TRẢ LỜI bằng tiếng gì. Không bao giờ rỗng (rơi về mặc định).
+      - `lang`        = Civi TRẢ LỜI bằng tiếng gì. Không bao giờ rỗng (rơi về mặc định).
       - `lang_cau_hoi` = người dùng đang VIẾT tiếng gì. Rỗng nghĩa là chưa biết.
 
         Cổng chặn đọc CÂU HỎI, nên nó phải dùng cái thứ hai. Đưa nhầm `lang` xuống cổng là
@@ -304,7 +304,7 @@ def _yeu_cau_thang(text: str) -> str:
 
     Cố ý đòi một ĐỘNG TỪ ra lệnh đứng gần tên ngôn ngữ, chứ không chỉ thấy chữ "tiếng Anh" là
     đổi. Câu "anh cần dịch bài này sang tiếng Anh" là một YÊU CẦU DỊCH, không phải yêu cầu
-    Javis đổi ngôn ngữ trả lời, mà hai câu đó rất giống nhau ở mặt chữ.
+    Civi đổi ngôn ngữ trả lời, mà hai câu đó rất giống nhau ở mặt chữ.
     """
     s = _bo_dau(text)
     if not s:
@@ -375,7 +375,7 @@ def co_lexicon(code: str) -> bool:
 
 def resolve(*, turn_text: str = "", reply_pref: str = "auto", chatbot_pin: str = "",
             brain_pin: str = "", channel_default: str = "", ui_lang: str = "") -> LangDecision:
-    """Chốt xem lượt này Javis trả lời bằng tiếng gì.
+    """Chốt xem lượt này Civi trả lời bằng tiếng gì.
 
     NGUYÊN TẮC (đổi ở 0.35.0, sau khi đo): **model tự bám theo ngôn ngữ người dùng, hàm này
     chỉ lo phần con người đã GHIM.**
@@ -486,7 +486,7 @@ _PIN_REASON = {
 # tool results, system skills), and its examples address the reader as mình/bạn. Measured
 # 2026-11-15: after the English kernel, the last ~13,000 characters before the model writes are
 # about 80% Vietnamese words. A model reads that as a hint; this line says it is none.
-_NOT_A_HINT = ("These rules are in English, while tool results, the brain and Javis's own labels may be in "
+_NOT_A_HINT = ("These rules are in English, while tool results, the brain and Civi's own labels may be in "
                "Vietnamese or another language. That is NEVER a hint about the reply language.")
 # 2026-11-16 (owner's screenshot): on a long technical turn, Claude Code's notes between tool calls drifted into English
 # for a Vietnamese user. The rule said "the WHOLE reply", and a model reads its working notes as scratch, not the reply.

@@ -84,7 +84,7 @@ def _gi(tmp):
 
 d1 = tempfile.mkdtemp()
 gi = _gi(d1)
-check("brain mới: có khối của Javis, có mốc mở/đóng", G._GI_MO in gi and G._GI_DONG in gi)
+check("brain mới: có khối của Civi, có mốc mở/đóng", G._GI_MO in gi and G._GI_DONG in gi)
 check("brain mới: chặn tất cả trước", "\n*\n" in gi)
 check("brain mới: mở lại cho thư mục và cho .md", "\n!*/\n" in gi and "\n!*.md\n" in gi)
 i_chan, i_mo, i_camlai = gi.index("\n*\n"), gi.index("\n!*.md\n"), gi.index("Javis/learn-log/")
@@ -95,7 +95,7 @@ check("gọi lần hai không ghi lại vô ích (idempotent)", G._ensure_gitign
 # ---- 4. Nâng cấp một brain CŨ: giữ luật riêng của user, dọn template cũ ----
 d2 = tempfile.mkdtemp()
 (Path(d2) / ".gitignore").write_text(
-    "# Javis brain - KHÔNG commit: khoá, log thô (có thể chứa secret), nhật ký nền.\n"
+    "# Civi brain - KHÔNG commit: khoá, log thô (có thể chứa secret), nhật ký nền.\n"
     ".javis-learn.lock\nJavis/learn-log/\nattachments/\ninbox/\n*.tmp\n\n"
     "# luat rieng cua toi\nbao-mat/\n", encoding="utf-8")
 gi2 = _gi(d2)
@@ -103,7 +103,7 @@ check("nâng cấp: giữ nguyên luật riêng của user", "bao-mat/" in gi2)
 check("nâng cấp: giữ luôn cả dòng chú thích của user", "# luat rieng cua toi" in gi2)
 check("nâng cấp: dòng template CŨ không nằm lẫn ngoài khối nữa",
       gi2.count("Javis/learn-log/") == 1 and gi2.count("inbox/") == 1)
-check("nâng cấp: luật riêng của user nằm SAU khối Javis (user đè lên được)",
+check("nâng cấp: luật riêng của user nằm SAU khối Civi (user đè lên được)",
       gi2.index(G._GI_DONG) < gi2.index("bao-mat/"))
 check("nâng cấp: THỨ TỰ trong khối vẫn đúng",
       gi2.index("\n*\n") < gi2.index("\n!*.md\n") < gi2.index("Javis/learn-log/"))

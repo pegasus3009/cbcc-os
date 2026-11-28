@@ -1,16 +1,16 @@
-"""Javis refreshing the ChatGPT token first never brings the spent token back (2026-11-22).
+"""Civi refreshing the ChatGPT token first never brings the spent token back (2026-11-22).
 
     python tests/run.py codex_auth_javis_refreshed_first     (no network, CODEX_HOME in a temp folder)
 
 Owner's report, 22/11/2026: ChatGPT signed out "for no reason", at the same time as Claude Code. The trace:
 
-    settings R1 = disk R1 (Javis bridged its pair to ~/.codex/auth.json)
-    a bot, an image, a voice turn or the model list calls valid_creds -> Javis refreshes -> settings R2, disk still R1
+    settings R1 = disk R1 (Civi bridged its pair to ~/.codex/auth.json)
+    a bot, an image, a voice turn or the model list calls valid_creds -> Civi refreshes -> settings R2, disk still R1
     the next Codex turn calls write_codex_auth -> "disk differs, so Codex rotated it" -> copies R1 over R2
-    R2 is lost for good; R1 was spent -> "refresh token was already used", for Javis and for Codex alike
+    R2 is lost for good; R1 was spent -> "refresh token was already used", for Civi and for Codex alike
 
 `tests/python/test_codex_auth_khong_giam_len_nhau.py` covers the other direction (Codex rotated first); this file covers
-Javis rotating first, plus two refreshes at once.
+Civi rotating first, plus two refreshes at once.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import base64
@@ -113,7 +113,7 @@ old_at = _at("AT1", now - 100)                  # expired
 _set_javis("R1", old_at, now - 160)
 _set_disk("R1", old_at)                         # bridged earlier: the same pair on disk
 creds = openai_oauth.valid_creds()              # a bot, an image or the model list
-check("Javis refreshes once with R1", POSTS == ["R1"] and creds and not creds.get("stale"), POSTS)
+check("Civi refreshes once with R1", POSTS == ["R1"] and creds and not creds.get("stale"), POSTS)
 check("settings hold the new pair R2", _javis().get("refresh_token") == "R2", _javis().get("refresh_token"))
 check("CANARY: the new pair is written to Codex's file at once", _disk().get("refresh_token") == "R2",
       _disk().get("refresh_token"))

@@ -1,11 +1,11 @@
-"""Tải Chromium xong thì MỌI chỗ trong Javis phải thấy nó.
+"""Tải Chromium xong thì MỌI chỗ trong Civi phải thấy nó.
 
     python tests/run.py do_trinh_duyet
 
 Lỗi thật, chủ repo báo 22/09 kèm ảnh hai trang cãi nhau trên CÙNG một máy:
 
     trang Công cụ  ->  "Trình duyệt (Chromium)  ● Sẵn sàng  · 260 MB"
-    trang Models   ->  "Chưa có trình duyệt nào Javis lái được. Mở trang Công cụ rồi bấm tải"
+    trang Models   ->  "Chưa có trình duyệt nào Civi lái được. Mở trang Công cụ rồi bấm tải"
 
 Hệ quả không nhìn thấy ngay: nút "Đăng nhập ChatGPT" chỉ vẽ khi engine Web báo dùng được, nên
 chủ repo tải đủ 400 MB rồi vẫn không có chỗ nào bấm để kết nối.
@@ -220,7 +220,7 @@ check("có ghi lại vì sao (hai thư mục, hai tên binary)", "headless_shell
 # 5) Không đụng tới thứ có sẵn của máy
 # ============================================================
 
-check("gỡ chỉ xoá thư mục Javis tải", "goc = BROWSERS_DIR" in _src)
+check("gỡ chỉ xoá thư mục Civi tải", "goc = BROWSERS_DIR" in _src)
 check("vẫn dò Chrome/Edge có sẵn trên máy trước khi bắt tải",
       "_chrome_he_thong()" in _src[_src.index("def duong_dan_chrome"):])
 

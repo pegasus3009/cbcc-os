@@ -3,7 +3,7 @@
     python tests/run.py project_panel      (NO network)
 
 Before this round `projects` was only a LABEL that grouped conversations to reduce clutter - it
-did not change Javis's behaviour at all. Round 1 built the store + API so a project can carry
+did not change Civi's behaviour at all. Round 1 built the store + API so a project can carry
 content: its own instructions, a list of documents in the brain, a list of links.
 
 Two decisions worth guarding, because each has a wrong version that looks more reasonable:

@@ -1,15 +1,15 @@
-"""Javis phải biết BÂY GIỜ MẤY GIỜ trên mọi đường, kể cả đường tắt không phát tool.
+"""Civi phải biết BÂY GIỜ MẤY GIỜ trên mọi đường, kể cả đường tắt không phát tool.
 
     python tests/run.py dong_ho
 
-Lỗi thật chủ repo chụp lại: hỏi "giờ Việt Nam là mấy giờ" thì Javis trả lời "MCP server của
-Javis hiện đang mất kết nối... khi nào kết nối lại em sẽ gọi tool javis_now". Không có server
+Lỗi thật chủ repo chụp lại: hỏi "giờ Việt Nam là mấy giờ" thì Civi trả lời "MCP server của
+Civi hiện đang mất kết nối... khi nào kết nối lại em sẽ gọi tool javis_now". Không có server
 nào mất kết nối cả. Sự thật là lượt đó đi ĐƯỜNG TẮT của mức Siêu tiết kiệm, mà đường tắt gửi
 capsule KHÔNG KÈM TOOL NÀO - đó chính là chỗ nó tiết kiệm. Model không có đồng hồ, không có
 tool, nên nó làm cái tệ nhất: bịa ra một lý do nghe hợp lý.
 
 Bộ lọc câu hỏi CÓ chặn "bây giờ", "hôm nay"... nhưng chặn theo từ khoá là trò đuổi bắt, và
-"giờ Việt Nam là mấy giờ" lọt qua đúng như vậy. Nên chữa ở gốc: mọi prompt Javis gửi đi đều
+"giờ Việt Nam là mấy giờ" lọt qua đúng như vậy. Nên chữa ở gốc: mọi prompt Civi gửi đi đều
 mang theo một dòng giờ thật. Khoảng 30 token, đổi lấy việc không còn cửa nào để bịa.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401

@@ -386,7 +386,7 @@ finally:
 # CreateProcess chết -> FileNotFoundError bị dán nhãn "Claude Code not found at ...\\_bundled\\claude.exe".
 from pathlib import Path as _Path6  # noqa: E402
 
-_big = "Bạn là Javis.\n" + ("- một dòng hướng dẫn dài để độn kích thước prompt. " * 900)
+_big = "Bạn là Civi.\n" + ("- một dòng hướng dẫn dài để độn kích thước prompt. " * 900)
 _e6 = ClaudeSDK(system_prompt=_big, tag="t6")
 _opts6 = _e6._options()
 _ea6 = getattr(_opts6, "extra_args", None) or {}

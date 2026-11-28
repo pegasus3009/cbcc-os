@@ -1,12 +1,12 @@
-"""The rules Javis writes for the model are English; people still talk to it in any language.
+"""The rules Civi writes for the model are English; people still talk to it in any language.
 
     python tests/run.py core_prompt_english      (no network)
 
-Owner, 2026-11-15: "translate the rest of the Javis core into English, carefully, without breaking anything".
+Owner, 2026-11-15: "translate the rest of the Civi core into English, carefully, without breaking anything".
 CLAUDE.md was already English, but about 10,000 characters of channel rules, the token-saving capsule, the
-agentic paths, the skill router, the Javis Core role and a dozen smaller blocks were still Vietnamese, and
+agentic paths, the skill router, the Civi role and a dozen smaller blocks were still Vietnamese, and
 they are what the model reads last before it writes. An English speaker got a prompt that was a quarter
-Vietnamese, with mình/bạn examples, and Javis drifted into Vietnamese.
+Vietnamese, with mình/bạn examples, and Civi drifted into Vietnamese.
 
 What stays Vietnamese on purpose, and is allowed below:
 - the `# === ... ===` block headers: `context_runtime` measures blocks by them and CLAUDE.md names them;
@@ -141,9 +141,9 @@ english("project documents", A.render_project_assets(lines, sections))
 english("chat documents", A.render_session_assets(lines, sections))
 english("project lessons guide", project_context.LEARN_GUIDE + project_context.BLOCK_NOTE + project_context.AGENT_GUIDE)
 check("the project lessons guide stays short", len(project_context.LEARN_GUIDE) <= 650, len(project_context.LEARN_GUIDE))
-english("Javis Core role", javis_core.definition()["body"])
-check("the Javis Core role stays small", len(javis_core.prompt_block()) < 2600, len(javis_core.prompt_block()))
-english("Javis Core naming lines", javis_core.identity_block(None))
+english("Civi role", javis_core.definition()["body"])
+check("the Civi role stays small", len(javis_core.prompt_block()) < 2600, len(javis_core.prompt_block()))
+english("Civi naming lines", javis_core.identity_block(None))
 english("resume wrapper", compaction.bootstrap_prompt(
     [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}] * 3, "next", max_chars=1000)
     .replace("[KHÔI PHỤC NGỮ CẢNH HỘI THOẠI]", "").replace("[HẾT LỊCH SỬ]", "")

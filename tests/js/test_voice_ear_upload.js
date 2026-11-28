@@ -74,16 +74,16 @@ test('a near-wake draft rejected by focus is re-checked on the ear text', async 
   const received = [];
   const accepted = [];
   const { voice, context } = setup(t => received.push(t), {
-    acceptTranscript: t => { accepted.push(t); return /^javis/i.test(t); },
+    acceptTranscript: t => { accepted.push(t); return /^(civi|javis)/i.test(t); },
     wakeCandidate: t => /^david/i.test(t),
   });
   voice.sttUpload = true; voice._recComplete = true;
   voice._stopRecorder = async () => new Blob(['x'.repeat(3000)]);
-  context.fetch = async () => ({ ok: true, json: async () => ({ ok: true, text: 'Javis ơi mở trang kết nối' }) });
+  context.fetch = async () => ({ ok: true, json: async () => ({ ok: true, text: 'Civi ơi mở trang kết nối' }) });
   voice.onTranscript('David ơi mở trang kết nối');
   await voice._sttDelivery;
-  assert.deepEqual(received, ['Javis ơi mở trang kết nối']);
-  assert.deepEqual(accepted, ['David ơi mở trang kết nối', 'Javis ơi mở trang kết nối']);
+  assert.deepEqual(received, ['Civi ơi mở trang kết nối']);
+  assert.deepEqual(accepted, ['David ơi mở trang kết nối', 'Civi ơi mở trang kết nối']);
 });
 
 test('ordinary noise rejected by focus is never uploaded', async () => {

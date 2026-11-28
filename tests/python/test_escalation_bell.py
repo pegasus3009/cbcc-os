@@ -3,7 +3,7 @@
     python tests/run.py escalation_bell      (no network, fake engine and bell)
 
 When the bot leaves a hard message to the owner ([BAO_CHU]), the customer gets no reply and the owner is told in the
-Javis bell. Only one bell per chat every 10 minutes used to ring; an escalation inside that gap was dropped, so a
+Civi bell. Only one bell per chat every 10 minutes used to ring; an escalation inside that gap was dropped, so a
 customer nobody answered stayed unseen. Checks:
   1. the setting: `bell_gap_min` (minutes, 0 = every time, blank = default 10) is cleaned, saved, cleared;
   2. the first escalation rings at once;

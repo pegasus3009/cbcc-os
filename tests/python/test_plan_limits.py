@@ -2,7 +2,7 @@
 
     python tests/run.py plan_limits
 
-Chủ repo 25/10 gửi ảnh "Plan usage limits" của Claude (phiên 9%, tuần 24%) và hỏi Javis có lấy
+Chủ repo 25/10 gửi ảnh "Plan usage limits" của Claude (phiên 9%, tuần 24%) và hỏi Civi có lấy
 được không. Claude Code tự phát `rate_limit_event` trong luồng, Codex phát
 `account/rateLimits/updated` và ghi `rate_limits` vào file rollout. Test này giữ ba đường đó.
 """
@@ -144,12 +144,12 @@ check("a report in the same second as the refusal keeps it red too", "het" in pl
 pl.ghi_claude(dict(RAW, status="rejected"), now=NOW + 150)
 c = pl.doc(now=NOW + 200)["claude"]
 check("a later report that still says rejected keeps it red", "het" in c and c["muc"] == "bad" and c["max"] == 100, c)
-check("Javis's own work waits while the plan refuses", pl.side_pause("anthropic-cli", now=NOW + 200)["paused"] is True)
+check("Civi's own work waits while the plan refuses", pl.side_pause("anthropic-cli", now=NOW + 200)["paused"] is True)
 pl.ghi_claude(RAW, now=NOW + 300)
 c = pl.doc(now=NOW + 400)["claude"]
 check("a later allowed report lifts the refusal: the ring follows the meter again",
       "het" not in c and c["muc"] == "ok" and c["max"] == 23, c)
-check("and Javis's own work runs again",
+check("and Civi's own work runs again",
       pl.side_pause("anthropic-cli", now=NOW + 400) == {"paused": False, "pct": 9, "resets_at": NOW + 11000},
       pl.side_pause("anthropic-cli", now=NOW + 400))
 pl.ghi_het("claude-code", NOW + 9000, now=NOW + 500)

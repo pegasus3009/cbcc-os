@@ -2,7 +2,7 @@
 
     python tests/run.py viec_nen_giong
 
-Chủ dự án báo 15/09: giao hai việc, Javis nói "đang chạy nền, kết quả sẽ tự hiện", rồi không
+Chủ dự án báo 15/09: giao hai việc, Civi nói "đang chạy nền, kết quả sẽ tự hiện", rồi không
 bao giờ có gì hiện ra. Hỏi lại thì nó vẫn báo "đang chạy" vì sổ việc chưa bao giờ được gạch tên.
 
 Gốc: `asyncio.create_task(_voice_bg_task(...))` THẢ TRÔI, không gán vào đâu. asyncio chỉ giữ

@@ -33,7 +33,7 @@ SPEC = KenhSpec(
 def cau_vao_nhom(ev: dict) -> str:
     """What the Agent reads when someone joins a group (0.84.2). Written for the model, so Vietnamese like the
     rest of the bot prompts. It says plainly this is an event and not a message, gives the join time Zalo
-    reported, and tells the Agent to stay silent unless its own instructions cover newcomers: Javis has no
+    reported, and tells the Agent to stay silent unless its own instructions cover newcomers: Civi has no
     greeting of its own, so a bot whose owner never asked for one must not start greeting people."""
     from datetime import datetime
     md = (ev.get("metadata") or {}).get("member_join") or {}
@@ -726,9 +726,9 @@ class Transport:
                     self.status = "error"
                     self.last_error = localefmt.chu(
                         "Một phiên khác của cùng nick đang giành kết nối Zalo, bot lỡ phần lớn tin. Đóng Zalo Web của "
-                        "nick này và các Javis hay Claude khác dùng cùng nick.",
+                        "nick này và các Civi hay Claude khác dùng cùng nick.",
                         "Another session of this account keeps taking the Zalo connection, so the bot misses most "
-                        "messages. Close Zalo Web for this account and any other Javis or Claude client using it.")
+                        "messages. Close Zalo Web for this account and any other Civi or Claude client using it.")
                 elif tt.get("lan_cuoi"):
                     self.status = "polling"
                     self.last_error = ""
@@ -1091,7 +1091,7 @@ class Transport:
                     cu = zc.lay_bo_do(self.conn_id, thread)
                     meta["bo_do_n"] = int(cu.get("n") or 0)
                     if cu:
-                        meta["ghi_chu_dau"] = ("[Ghi chú của Javis, không phải lời khách: câu trả lời trước của bạn CHƯA được gửi "
+                        meta["ghi_chu_dau"] = ("[Ghi chú của Civi, không phải lời khách: câu trả lời trước của bạn CHƯA được gửi "
                                                "vì khách nhắn thêm trong lúc bạn soạn. Các tin khách chưa được đáp, theo thứ tự: "
                                                + " / ".join(cu["texts"]) + ". Hãy trả lời MỘT lần cho các tin này cùng tin mới "
                                                "bên dưới, đừng hỏi lại điều khách đã nói. Việc lượt trước đã làm bằng công cụ (ghi file, gửi tin, "

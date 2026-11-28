@@ -17,7 +17,7 @@ Hệ quả có HAI mặt, mặt thứ hai mới đáng sợ:
      `Form(None)` mà hàm hiểu None là "đừng đụng tới trường này" thì một cú "xoá trắng ô
      này" biến thành "giữ nguyên" - không lỗi, không log, người dùng tưởng đã xoá.
 
-ĐÃ SOI TOÀN BỘ khi nâng (16/09), và kết luận là mặt thứ hai KHÔNG chạm Javis hôm nay: cả chín
+ĐÃ SOI TOÀN BỘ khi nâng (16/09), và kết luận là mặt thứ hai KHÔNG chạm Civi hôm nay: cả chín
 chỗ dashboard gửi ô rỗng (`content`, `due`, `endpoint`, `path` của mkdir, `provider`/`model`/
 `brain` của sessions/model, `lang` của /stt, `id` của thu hồi token) đều rơi vào field khai
 `Form("")`, mà mặc định "" thì nhận "" hay nhận mặc định cũng như nhau. Riêng `id` của thu hồi

@@ -57,8 +57,8 @@ async def _engine(text, meta, progress, *, channel="", bot=None, **kw):
 
 BRAIN = Path(tempfile.mkdtemp(prefix="brain-try-"))
 (BRAIN / "cai-dat.md").write_text(
-    "# Hướng dẫn cài đặt Javis\n\n## Lỗi cổng 7777 đang được dùng\n\nNếu Javis báo lỗi cổng 7777 đang được dùng, "
-    "hãy tắt tiến trình Javis cũ rồi khởi động lại bằng file start-javis.bat.\n", encoding="utf-8")
+    "# Hướng dẫn cài đặt Javis\n\n## Lỗi cổng 7777 đang được dùng\n\nNếu Civi báo lỗi cổng 7777 đang được dùng, "
+    "hãy tắt tiến trình Civi cũ rồi khởi động lại bằng file start-javis.bat.\n", encoding="utf-8")
 def _pin_all():
     """The Agent's Documents section (2026-11-09: a bot reads only what its Agent lists): every .md of this test brain.
     The grounding rules still drop operating folders and scoped files, so this test checks the same as before."""
@@ -67,7 +67,7 @@ def _pin_all():
 
 
 chatbot_runtime.wire(answer=_engine, brain_root=lambda b: str(BRAIN),
-                     read_agent=lambda br, slug: ({**_pin_all(), "name": "Lan", "role": "Trợ lý cài đặt Javis"}, "Trả lời ngắn gọn."),
+                     read_agent=lambda br, slug: ({**_pin_all(), "name": "Lan", "role": "Trợ lý cài đặt Civi"}, "Trả lời ngắn gọn."),
                      session_probe=lambda key: ("sid-1", 3), session_undo=lambda key, keep: UNDO.append((key, keep)))
 
 
@@ -97,14 +97,14 @@ def run(*a, **k):
     return asyncio.run(chatbot_runtime.try_message(*a, **k))
 
 
-bid, err = chatbot_store.create_bot({"name": "Javis Vũ", "agent_slug": "lan", "brain": "b",
+bid, err = chatbot_store.create_bot({"name": "Civi Vũ", "agent_slug": "lan", "brain": "b",
                                      "muc_quyen": "suggest", "reply_when": "mention", "groups": []})
 check("(setup) bot created", bool(bid) and not err, err)
 chatbot_store.update_bot(bid, {"muc_quyen": "full", "xac_nhan_rui_ro": True})
 check("(setup) bot is set to full permission", chatbot_store.get_bot(bid).get("muc_quyen") == "full")
 
 # ---- 1. Private message: answered, read-only, clean session --------------------------------------
-r = run(bid, "Javis báo lỗi cổng 7777 thì làm sao?")
+r = run(bid, "Civi báo lỗi cổng 7777 thì làm sao?")
 check("private: ok and would reply", r.get("ok") and r.get("would_reply") is True and r.get("stage") == "answered", r)
 check("private: returns the Agent's answer", r.get("text") == REPLY["v"], r)
 check("private: lists the documents it found", any("cai-dat" in str(s) for s in (r.get("sources") or [])), r.get("sources"))
@@ -137,13 +137,13 @@ check("group: the engine sees who is speaking like a real group turn",
 chatbot_store.update_bot(bid, {"reply_when": "auto"})
 CALLS.clear()
 J.verdict = "silent"
-r = run(bid, "Javis báo lỗi cổng 7777 thì làm sao ạ?", chat_type="group", mentioned=False)
+r = run(bid, "Civi báo lỗi cổng 7777 thì làm sao ạ?", chat_type="group", mentioned=False)
 check("auto, judge says silent: would stay silent, stage judge",
       r.get("would_reply") is False and r.get("stage") == "judge" and r.get("code") in ("judge_silent", "below_threshold"), r)
 check("judge result carries the judge's reason and score", "chuyện phiếm" in str(r.get("reason")) and r.get("score") == 0.2, r)
 check("judge asked once, engine not called", J.calls == 1 and CALLS == [], (J.calls, CALLS))
 J.verdict = "reply"
-r = run(bid, "Javis báo lỗi cổng 7777 thì làm sao ạ?", chat_type="group", mentioned=False)
+r = run(bid, "Civi báo lỗi cổng 7777 thì làm sao ạ?", chat_type="group", mentioned=False)
 check("auto, judge says reply: answered with the Agent's text",
       r.get("would_reply") is True and r.get("stage") == "answered" and r.get("text") == REPLY["v"], r)
 check("answered result keeps the judge's score", r.get("score") == 0.92, r)

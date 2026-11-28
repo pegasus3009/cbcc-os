@@ -22,7 +22,7 @@ function check(name, cond) { console.log((cond ? "ok   " : "FAIL ") + name); if 
 // Sắp xếp: mốc gần nhất lên đầu, chưa có mốc xếp sau theo tên
 const wfs = [{ slug: "a", name: "Bản tin", last_run_at: 0 }, { slug: "b", name: "Viết bài", last_run_at: 50 }, { slug: "c", name: "Ads", last_run_at: 99 }, { slug: "d", name: "Zalo", last_run_at: 0 }];
 check("xep quy trinh theo lan chay gan nhat", W.sapXep(wfs, "last_run_at").map(x => x.slug).join(",") === "c,b,a,d");
-const ags = [{ slug: "x", name: "Người viết", last_chat_at: 0 }, { slug: "y", name: "Javis", last_chat_at: 3 }];
+const ags = [{ slug: "x", name: "Người viết", last_chat_at: 0 }, { slug: "y", name: "Civi", last_chat_at: 3 }];
 check("xep tro ly theo lan chat gan nhat", W.sapXep(ags, "last_chat_at").map(x => x.slug).join(",") === "y,x");
 
 // Lọc: tìm không dấu + nhóm

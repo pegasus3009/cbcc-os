@@ -8,15 +8,15 @@ có đường nào để tự thêm vào - trong khi khung Project ngay bên c�
 Ba quyết định đáng canh, vì cả ba đều có cách làm sai trông hợp lý hơn:
 
 1. TRỘN hai nguồn lúc đọc, không thay thế. Máy vẫn dò như cũ (bắt được cả cuộc chat từ tháng
-   trước), người vẫn gắn được thứ máy không dò ra (file Javis ghi lặng lẽ giữa lượt). Trùng
+   trước), người vẫn gắn được thứ máy không dò ra (file Civi ghi lặng lẽ giữa lượt). Trùng
    nhau thì bản GẮN TAY thắng: chỉ nó mới có id để gỡ và ghim.
 
 2. Brain lấy từ PHIÊN, không nhận từ client - y hệt luật của route project. Cho client khai
    brain là mở đường cho một cuộc trỏ sang file của brain khác, phá rào `_safe_path` bằng
    DỮ LIỆU chứ không bằng lỗi code, nên không rào nào bắt được.
 
-3. Gắn tay thì Javis phải THẤY. Không bơm vào system prompt thì nút thêm file chỉ là một danh
-   sách để ngắm: người dùng gắn bảng giá vào rồi hỏi ngay, và Javis trả lời như chưa hề thấy.
+3. Gắn tay thì Civi phải THẤY. Không bơm vào system prompt thì nút thêm file chỉ là một danh
+   sách để ngắm: người dùng gắn bảng giá vào rồi hỏi ngay, và Civi trả lời như chưa hề thấy.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import os
@@ -123,7 +123,7 @@ fs = {f["name"]: f for f in d["files"]}
 check("file gắn tay có trong danh sách", "bang-gia.md" in fs)
 check("và được đánh dấu là gắn tay (có id để gỡ/ghim)",
       fs.get("bang-gia.md", {}).get("manual") is True and fs.get("bang-gia.md", {}).get("id") == FID)
-check("file Javis tự dò ra vẫn còn nguyên", "ke-hoach.md" in fs)
+check("file Civi tự dò ra vẫn còn nguyên", "ke-hoach.md" in fs)
 check("và KHÔNG bị đánh dấu gắn tay", fs.get("ke-hoach.md", {}).get("manual") is False)
 # Thứ mình chủ động gắn vào phải nằm chỗ mắt nhìn trước.
 check("phần gắn tay đứng TRƯỚC phần tự dò", d["files"][0]["manual"] is True)
@@ -133,7 +133,7 @@ ls = {l["url"]: l for l in d["links"]}
 check("link gắn tay có, kèm nhãn",
       ls.get("https://elegant.vn/", {}).get("manual") is True
       and ls.get("https://elegant.vn/", {}).get("label") == "Mẫu tham khảo")
-check("link Javis dò ra vẫn còn", ls.get("https://moc-viet.vn/bang-gia", {}).get("manual") is False)
+check("link Civi dò ra vẫn còn", ls.get("https://moc-viet.vn/bang-gia", {}).get("manual") is False)
 
 # Gắn tay ĐÚNG file mà máy cũng dò ra: chỉ được hiện MỘT hàng, và phải là hàng gắn tay -
 # hàng tự dò không có id nên bấm gỡ không được, người dùng tưởng nút hỏng.

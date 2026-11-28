@@ -5,12 +5,12 @@
 Ca thật đã đo được (chủ repo báo 21/09/2026, brain TN88). Mức "Siêu tiết kiệm" là mặc định
 xuất xưởng từ 0.24.7, tức `canary.allocation_basis_points = 10000`: MỌI lượt chat đều đi qua
 cổng này. Đường tắt cố ý không phát tool, không đọc ký ức, không đọc lịch sử hội thoại - nên
-mỗi lượt nó nhận nhầm là một lượt Javis trả lời như thể không có bộ não.
+mỗi lượt nó nhận nhầm là một lượt Civi trả lời như thể không có bộ não.
 
 Ba lượt trong cùng một hội thoại, ba kiểu hỏng khác nhau, cùng một gốc:
 
     "viết bài ... dùng dữ liệu dự án TN88 ... dùng workflow viết bài chuyên sâu"
-        -> ALLOW khớp chữ "là gì" trong TIÊU ĐỀ bài -> đi tắt -> Javis trả lời "chưa có dữ
+        -> ALLOW khớp chữ "là gì" trong TIÊU ĐỀ bài -> đi tắt -> Civi trả lời "chưa có dữ
            liệu dự án TN88 và chưa được cấp công cụ", rồi đòi người dùng tự dán tài liệu vào.
 
     "uh, vậy viết bài đi"

@@ -1,4 +1,4 @@
-"""Regression: Javis là AI agentic ĐỔI ĐƯỢC BỘ NÃO, không phải sản phẩm của Claude.
+"""Regression: Civi là AI agentic ĐỔI ĐƯỢC BỘ NÃO, không phải sản phẩm của Claude.
 
 Hai lỗi thật khách báo ở 0.9.270:
 
@@ -6,9 +6,9 @@ Hai lỗi thật khách báo ở 0.9.270:
    claude mất đăng nhập" treo mãi. _engines nằm trong RAM và trước đây không ai dọn, nên
    đèn thắp hồi Claude còn là Main Model không bao giờ tắt.
 
-2. Hỏi Javis thì nó tự nhận "không có Claude Code thì chỉ chat chơi thôi, không điều phối,
+2. Hỏi Civi thì nó tự nhận "không có Claude Code thì chỉ chat chơi thôi, không điều phối,
    không làm task được". Sai: từ 0.9 cả bốn provider API đều đi qua _api_stream_mcp - có
-   MCP Javis, tool file brain và skill. Chỉ lệnh máy (Bash) là riêng của hai engine CLI.
+   MCP Civi, tool file brain và skill. Chỉ lệnh máy (Bash) là riêng của hai engine CLI.
    Nguồn của lời nói sai đó là chính system prompt + các nhãn "chat thuần (không MCP)"
    rải trên giao diện.
 
@@ -123,12 +123,12 @@ for name, text in (("system prompt (CLAUDE.md)", CLAUDE_MD),
     # CLAUDE.md nay là tiếng Anh (0.50.0) nên canh thêm biến thể tiếng Anh của cùng nhãn.
     check(f'{name} không còn nhãn "chat-only"', "chat-only" not in text.lower())
 
-check("nhãn kiểu của provider API là 'MCP Javis', không phải 'chat'",
-      '"MCP Javis"' in CONSOLE_JS and re.search(r'p\.kind === "cli" \? "MCP/skill" : "chat"', CONSOLE_JS) is None)
+check("nhãn kiểu của provider API là 'MCP Civi', không phải 'chat'",
+      '"MCP Civi"' in CONSOLE_JS and re.search(r'p\.kind === "cli" \? "MCP/skill" : "chat"', CONSOLE_JS) is None)
 _vi_i18n_api = (ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8")
 # 0.351.0: the Main Model box gave way to the usage order (its top card is MAIN); each card still names its kind.
-check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Javis cho provider API",
-      '"MCP Javis"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
+check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Civi cho provider API",
+      '"MCP Civi"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
 
 # Gemini từng bị sót khỏi MCP_PROVIDERS nên trang Kết nối báo nhầm "chưa hỗ trợ gọi công cụ"
 # dù _api_stream_mcp đã phục vụ nó. Danh sách trên UI phải khớp danh sách thật ở server.
@@ -149,11 +149,11 @@ check(f"CANARY: UI liệt kê ĐÚNG danh sách của server + Claude Code "
       _ui_set == _srv_set | {"anthropic-cli"})
 
 # System prompt: Javis phải tự biết mình đổi được bộ não và không được tự hạ thấp.
-check("system prompt gọi Javis là AI agentic đổi được bộ não",
+check("system prompt gọi Civi là AI agentic đổi được bộ não",
       "SWAPPABLE BRAIN" in CLAUDE_MD)
 check("system prompt nói rõ MỌI bộ não dùng chung một bộ đồ nghề",
       "EVERY brain gets the same toolkit" in CLAUDE_MD)
-check("system prompt cấm Javis tự nhận 'chỉ chat được'",
+check("system prompt cấm Civi tự nhận 'chỉ chat được'",
       "can only chat" in CLAUDE_MD and "factually wrong" in CLAUDE_MD)
 check("system prompt nêu đúng khác biệt duy nhất là lệnh máy",
       "shell commands" in CLAUDE_MD)
@@ -161,7 +161,7 @@ check("system prompt nêu đúng khác biệt duy nhất là lệnh máy",
 # Tài liệu giới thiệu: bán "đổi được model", không bán "chạy trên Claude".
 check("README mở đầu bằng AI agentic đổi được bộ não",
       "đổi được bộ não" in README.split("## Javis là gì?")[0])
-check("README nêu triết lý năng lực nằm ở Javis chứ không ở model",
+check("README nêu triết lý năng lực nằm ở Civi chứ không ở model",
       "năng lực nằm ở Javis, không nằm ở model" in README)
 check("doc Models nêu đổi model không mất chức năng",
       "đổi model KHÔNG làm Javis mất chức năng" in DOC10.replace("**", ""))

@@ -1,8 +1,8 @@
-"""Durable SQLite store for the autonomous Javis task queue.
+"""Durable SQLite store for the autonomous Civi task queue.
 
 The queue is runtime state, so SQLite lives in JAVIS_STATE_DIR instead of inside a
 brain that may be synchronized by Git. A JSON snapshot is still exported by
-``tasks.py`` for portability and backwards compatibility with older Javis builds.
+``tasks.py`` for portability and backwards compatibility with older Civi builds.
 """
 from __future__ import annotations
 
@@ -741,7 +741,7 @@ class TaskStore:
 
         Khác archive_old_terminal (chỉ ẩn khỏi bảng, vẫn tra được): đây là dọn thật, dùng
         khi bảng đầy việc rác không còn giá trị tra cứu. Mặc định giữ 'done' vì đó là lịch
-        sử việc Javis làm được; muốn dọn cả thì truyền statuses vào."""
+        sử việc Civi làm được; muốn dọn cả thì truyền statuses vào."""
         allowed = tuple(s for s in statuses if s in self._PURGEABLE)
         if not allowed:
             return 0
@@ -806,8 +806,8 @@ class TaskStore:
         return st == "review" or (st == "blocked" and str(task.get("block_kind") or "") in cls.OWNER_BLOCK_KINDS)
 
     def archive_attention(self, brain_root: str, owner: bool) -> int:
-        """Wipe one of the two stopped-job areas: `owner=True` the "Javis is asking you" area (review + owner
-        kinds), False the "Javis is handling it" area (every other blocked job). Same rules as archive_by_status."""
+        """Wipe one of the two stopped-job areas: `owner=True` the "Civi is asking you" area (review + owner
+        kinds), False the "Civi is handling it" area (every other blocked job). Same rules as archive_by_status."""
         with self._lock:
             rows = self._db.execute(
                 """SELECT id, status, block_kind FROM tasks WHERE brain_root=? AND lane<>'team'

@@ -3,18 +3,18 @@
     python tests/run.py project_vao_prompt      (KHÔNG mạng, không spawn engine)
 
 Đợt 1 dựng kho. Đợt này là chỗ Project thôi làm cái nhãn lọc giao diện và bắt đầu đổi hành xử
-của Javis. Hai quyết định đi KHÁC spec, cả hai đều vì cùng một lý do: một tính năng nửa vời
+của Civi. Hai quyết định đi KHÁC spec, cả hai đều vì cùng một lý do: một tính năng nửa vời
 tệ hơn không có, vì người dùng tin là nó đang chạy.
 
 1. GHIM FILE = NẠP NỘI DUNG, không phải đổi thứ tự danh sách.
    Spec chỉ liệt kê tên và thêm chữ "(ghim)". Nhưng người ghim bảng giá vào project thì họ
-   nghĩ Javis đã BIẾT bảng giá, chứ không phải biết TÊN nó. Ghim mà chỉ đổi thứ tự là một cái
+   nghĩ Civi đã BIẾT bảng giá, chứ không phải biết TÊN nó. Ghim mà chỉ đổi thứ tự là một cái
    nút trông như công tắc nhưng không nối vào đâu.
 
 2. HƯỚNG DẪN ĐI CẢ VÀO ĐƯỜNG TIẾT KIỆM (Phase 8), danh sách tài liệu thì không.
    Spec bỏ cả khối khi Phase 8 rút gọn. Nhưng hướng dẫn là HỢP ĐỒNG HÀNH XỬ ("luôn trả lời
    bằng tiếng Anh"), vài trăm ký tự; bỏ nó nghĩa là cùng một project, cùng một câu hỏi, lượt
-   này tuân luật lượt kia không - và người dùng không có cách nào biết vì sao, chỉ thấy Javis
+   này tuân luật lượt kia không - và người dùng không có cách nào biết vì sao, chỉ thấy Civi
    bướng. Danh sách tài liệu là dữ liệu tra cứu, bỏ thì cùng lắm model phải hỏi lại.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401

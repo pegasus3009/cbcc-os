@@ -2,7 +2,7 @@
 
     python tests/run.py bot_xem_anh      (NO network: httpx MockTransport, fake ChatGPT)
 
-The owner (2026-10-04) tagged the bot "Javis Vũ" on a photo in a group ("@Javis Vũ đây em") and it answered that it could only read the
+The owner (2026-10-04) tagged the bot "Civi Vũ" on a photo in a group ("@Javis Vũ đây em") and it answered that it could only read the
 caption. Two breaks, both pinned here:
   1. THE LINK WAS DROPPED. The MCP normalizes a photo as `attachment: {url: content.href, ...}` (zalo-agent-cli 1.6.2), and
      `chuan_hoa_tin` kept only a few metadata keys, so the link never reached the inbox or the bot.
@@ -48,8 +48,8 @@ URL = "https://f21-zpc.zdn.vn/jpg/7316/abc.jpg"
 # ============================================================
 # 1. The link survives normalization (real MCP shape)
 # ============================================================
-conn = {"id": "zalo-1", "label": "Javis Vũ"}
-ten = {"G1": {"name": "Zoom | Javis OS", "type": "group"}}
+conn = {"id": "zalo-1", "label": "Civi Vũ"}
+ten = {"G1": {"name": "Zoom | CBCC OS", "type": "group"}}
 anh = {"id": "m1", "threadId": "G1", "threadType": "group", "senderId": "777", "senderName": "Minh Quý", "type": "chat.photo",
        "text": "@Javis Vũ đây em", "timestamp": int(time.time() * 1000),
        "attachment": {"type": "chat.photo", "url": URL, "description": "@Javis Vũ đây em"}}

@@ -167,7 +167,7 @@ for label, args in (("a year-month", {"month": "2026-11"}), ("a month number", {
                     ("a date inside SQL text", {"sql": "SELECT 1 WHERE m = '2026-11'"})):
     j = "reminder:r_period_" + label.replace(" ", "_") + ":1"
     got = observe(TUE, [{"tool": "shop__stats", "args": args}], job=j)
-    check(f"{label} is a period Javis cannot recompute: the chain is not learned", got == "skipped" and jr.load(BRAIN, j) is None, got)
+    check(f"{label} is a period Civi cannot recompute: the chain is not learned", got == "skipped" and jr.load(BRAIN, j) is None, got)
 check("plain arguments and ISO dates are not mistaken for such a period",
       jr.unmovable_period([{"tool": "t", "args": {"shop_id": 714317363, "limit": 50, "status": "done", "page_size": 100,
                                                   "from": "2026-11-09", "to": "2026-11-10T23:59:59", "ids": [12, 13]}}]) == "",

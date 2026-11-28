@@ -190,7 +190,7 @@ check("codex gated with a server name -c cannot switch off: refused, named",
 with patch.object(main, "_codex_profile_mcp_servers", return_value=["prof_srv"]), \
         patch.object(main.claude_cli, "codex_sandbox_cho_mode", return_value="workspace-write"):
     seen, task, tm, t = one_job("codex-extra-prof", aux_engine.CODEX)
-check("codex gated with a server under Javis's own Codex profile: refused, named",
+check("codex gated with a server under Civi's own Codex profile: refused, named",
       not seen and "prof_srv" in (task["block_reason"] or ""), task["block_reason"])
 
 # Antigravity: cannot pre-block its own tools -> refused with an explanation, nothing built

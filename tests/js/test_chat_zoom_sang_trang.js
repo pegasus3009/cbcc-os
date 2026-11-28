@@ -68,7 +68,7 @@ check("không nhảy trang khi đã ở sẵn trang đó (tránh nháy)",
 // ---- 4. Chiều VỀ: trang Trò chuyện phải có nút thu nhỏ ----
 // Thiếu nút này là người dùng vào được mà không ra được bằng đúng chỗ vừa bấm.
 check("CANARY: trang Trò chuyện có nút thu nhỏ", CONSOLE.indexOf('id="cpMinBtn"') !== -1);
-check("nút thu nhỏ đưa về màn Javis",
+check("nút thu nhỏ đưa về màn Civi",
       /#cpMinBtn["']\)\.onclick = \(\) => navigateTo\(["']home["']\)/.test(CONSOLE_CODE));
 check("nút thu nhỏ có chữ cho biết nó làm gì", /Thu nhỏ/.test(CONSOLE));
 

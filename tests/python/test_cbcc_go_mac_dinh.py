@@ -43,12 +43,20 @@ with tempfile.TemporaryDirectory() as td:
     core_off._cache.update(sig=None, data={})
     try:
         check("trước khi áp: chưa gỡ gì", not core_off.la_da_go("connectors", "botcake"))
-        da = m.ap_dung(td, core_off, ids)
+        class Cfg:
+            data = {}
+            def read_settings(self): return dict(self.data)
+            def update_settings(self, patch): self.data.update(patch); return self.data
+        cfg = Cfg()
+        da = m.ap_dung(td, core_off, ids, cfg)
+        check("lần đầu: tắt lời mời tặng sao tự động", cfg.data.get("star_nudge", {}).get("state") == "never")
         check("lần đầu: gỡ đủ danh sách", set(da) == an, str(da))
         check("có tệp đánh dấu", (Path(td) / m.TEP_DANH_DAU).is_file())
         check("zalo vẫn hiện", not core_off.la_da_go("connectors", "zalo"))
         core_off.dat("connectors", "google-ads", False)
-        check("lần nạp sau: không gỡ lại", m.ap_dung(td, core_off, ids) == []
+        cfg.data = {"star_nudge": {"state": "done"}}
+        check("đã tặng sao rồi thì không đổi", m.tat_moi_sao(cfg) is False and cfg.data["star_nudge"]["state"] == "done")
+        check("lần nạp sau: không gỡ lại", m.ap_dung(td, core_off, ids, cfg) == []
               and not core_off.la_da_go("connectors", "google-ads"))
         class Ctx:
             pass   # không có state_dir: register phải nuốt lỗi, không ghi gì ra đĩa

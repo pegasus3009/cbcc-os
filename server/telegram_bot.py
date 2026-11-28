@@ -1,5 +1,5 @@
 """
-Telegram bot cho Javis - long-polling getUpdates, whitelist theo chat_id (MỘT hoặc NHIỀU ID).
+Telegram bot cho Civi - long-polling getUpdates, whitelist theo chat_id (MỘT hoặc NHIỀU ID).
 - Trả lời chạy ở BACKGROUND task → vẫn nhận /stop giữa chừng.
 - Lệnh /...: command_fn(cmd, arg, chat, meta) -> {"reply": str} | {"ask": str} | None
   (chat = chat_id người gõ → /reset //stop /retry chỉ tác động PHIÊN của họ).
@@ -70,7 +70,7 @@ BOT_COMMANDS = [
     {"command": "notes", "description": "Lưu tin nhắn (kèm ảnh) vào Sources của brain"},
     {"command": "agents", "description": "Liệt kê agent + việc đang chạy"},
     # Pick the agent (partner) that answers this chat; `@<agent name> ...` does it for one message.
-    {"command": "agent", "description": "Chọn cộng sự trả lời chat này (/agent off: về Javis)"},
+    {"command": "agent", "description": "Chọn cộng sự trả lời chat này (/agent off: về Civi)"},
     {"command": "workflows", "description": "Liệt kê workflow"},
     {"command": "model", "description": "Xem hoặc đổi model"},
     {"command": "brain", "description": "Xem hoặc đổi brain (vault) của phiên này"},
@@ -81,8 +81,8 @@ BOT_COMMANDS = [
     {"command": "plan", "description": "Chỉ lập kế hoạch, chưa làm gì ra ngoài"},
     {"command": "stop", "description": "Dừng câu đang trả lời"},
     {"command": "reset", "description": "Bắt đầu hội thoại mới"},
-    {"command": "cli", "description": "Engine Claude Code (MCP Javis + lệnh máy)"},
-    {"command": "or", "description": "Engine OpenRouter (MCP Javis, không lệnh máy)"},
+    {"command": "cli", "description": "Engine Claude Code (MCP Civi + lệnh máy)"},
+    {"command": "or", "description": "Engine OpenRouter (MCP Civi, không lệnh máy)"},
 ]
 
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
@@ -540,7 +540,7 @@ class TelegramBot(HangLuot):
     async def _giu_typing(self, client, chat, thread_id=None):
         """Giữ chấm "đang nhập…" sáng suốt cả lượt trả lời (chế độ người thật).
 
-        Đây là thứ THAY THẾ tin "🤔 Javis đang xử lý…": người đang chờ vẫn thấy đầu kia có
+        Đây là thứ THAY THẾ tin "🤔 Civi đang xử lý…": người đang chờ vẫn thấy đầu kia có
         động tĩnh, nhưng thấy đúng cái một người thật để lại chứ không phải một tin nhắn máy.
         Telegram tự tắt chấm sau ~5 giây nên phải nhắc lại đều.
         """
@@ -553,7 +553,7 @@ class TelegramBot(HangLuot):
         """Gửi 1 tin trạng thái (plain, không markdown) → trả message_id để sửa sau.
 
         `disable_notification` là phần quan trọng chứ không phải chi tiết làm đẹp. Trước đây
-        mỗi lượt hỏi nổ HAI thông báo lên điện thoại: một cái "🤔 Javis đang xử lý…" hoàn toàn
+        mỗi lượt hỏi nổ HAI thông báo lên điện thoại: một cái "🤔 Civi đang xử lý…" hoàn toàn
         vô nghĩa, rồi mới tới câu trả lời. Tin này chỉ để NHÌN trong lúc chờ, không phải để
         gọi người ta ra xem, nên nó đi im. Sửa tin (`editMessageText`) vốn không nổ thông báo,
         nên cả lượt chỉ còn đúng một tiếng chuông: lúc câu trả lời thật được gửi.
@@ -722,7 +722,7 @@ class TelegramBot(HangLuot):
         return False
 
     async def _bao_su_kien(self, msg):
-        """Tin DỊCH VỤ của nhóm - thứ Javis nghe được BẤT KỂ chế độ riêng tư của Telegram.
+        """Tin DỊCH VỤ của nhóm - thứ Civi nghe được BẤT KỂ chế độ riêng tư của Telegram.
 
         Ba loại đáng quan tâm, cả ba đều là lúc "im lặng" nghĩa là hỏng:
 
@@ -782,7 +782,7 @@ class TelegramBot(HangLuot):
     async def _nghe_tin_thoai(self, client, media, caption):
         """Trả chuỗi đưa vào lượt chat. `stt_fn` do main.py cấp: async (bytes, tên) -> dict.
 
-        Chưa cấu hình `stt_fn`, chưa đấu key, nghe hỏng: mọi ngả đều trả một dòng DẶN Javis
+        Chưa cấu hình `stt_fn`, chưa đấu key, nghe hỏng: mọi ngả đều trả một dòng DẶN Civi
         nói gì, không phải câu nói sẵn - kênh nào cũng đi qua engine nên giọng còn hợp ngữ
         cảnh (chủ hay khách). Im lặng nuốt tin thoại là ngả duy nhất không được phép.
         """
@@ -875,7 +875,7 @@ class TelegramBot(HangLuot):
         fsize = media.get("file_size") or 0
         if fsize and fsize > MAX_DOWNLOAD_MB * 1024 * 1024:
             return _with_cap(f"[Người dùng gửi video ({fsize // (1024 * 1024)}MB) nhưng Telegram bot chỉ cho tải file "
-                             f"dưới {MAX_DOWNLOAD_MB}MB, Javis không xem được. Hãy nhờ người dùng gửi đoạn ngắn hơn hoặc "
+                             f"dưới {MAX_DOWNLOAD_MB}MB, Civi không xem được. Hãy nhờ người dùng gửi đoạn ngắn hơn hoặc "
                              "tả lại bằng chữ.]")
         data, loi = await self._tai_ve_ram(client, media.get("file_id"))
         if loi:
@@ -912,7 +912,7 @@ class TelegramBot(HangLuot):
         if self.giau_trang_thai:
             giu = asyncio.create_task(self._giu_typing(client, chat, thread))
         else:
-            status_mid = await self._send_status(client, chat, "🤔 Javis đang xử lý…", thread, quote)
+            status_mid = await self._send_status(client, chat, "🤔 Civi đang xử lý…", thread, quote)
         _last = [0.0]
         t0 = time.monotonic()
         tools = []          # tên công cụ đã gọi trong lượt, giữ thứ tự, không trùng
@@ -1044,7 +1044,7 @@ class TelegramBot(HangLuot):
                         # chuyện phải biết kể cả (nhất là) khi nhóm đó chưa được cho phép.
                         await self._bao_su_kien(msg)
                         if self.chat_ids and chat not in self.chat_ids:
-                            await self._send(client, chat, "Bạn không có quyền dùng bot Javis này.")
+                            await self._send(client, chat, "Bạn không có quyền dùng bot Civi này.")
                             continue
                         if msg.get("is_topic_message") and msg.get("message_thread_id"):
                             self._topic[chat] = msg["message_thread_id"]

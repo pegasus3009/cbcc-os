@@ -145,7 +145,7 @@ async def _me(url):
 ANSWER = {"v": False}  # False, True, or the one name that answers
 dom._answers_as_me = _me
 dom._AUTO.update(url="", ts=0.0)
-check("no link answers as this Javis: no move, both names tried",
+check("no link answers as this Civi: no move, both names tried",
       cl.get("/domain/auto").json() == {"url": ""} and seen == ["https://javis.srv1.hstgr.cloud", "https://srv1.hstgr.cloud"], seen)
 ANSWER["v"] = True
 check("the miss is cached a little while (no probe per page load)", cl.get("/domain/auto").json() == {"url": ""} and len(seen) == 2)

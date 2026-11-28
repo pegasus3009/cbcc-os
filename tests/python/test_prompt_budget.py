@@ -7,7 +7,7 @@ thời gian đang xây adaptive runtime để CHỐNG phình, và không ai bi�
 Mỗi ký tự thêm vào các khối dưới đây là thuế đánh lên MỌI lượt chat của MỌI model.
 
 Bối cảnh số học, để các trần dưới đây không phải con số cảm tính: gói Groq on_demand miễn
-phí cho `llama-3.3-70b-versatile` là 12.000 token mỗi phút. Một lượt Javis từng gửi 21.446
+phí cho `llama-3.3-70b-versatile` là 12.000 token mỗi phút. Một lượt Civi từng gửi 21.446
 token nên bị chặn trước khi kịp trả lời. Đó là bài toán gốc của cả nhánh này.
 
 Ba trần, ba mục đích khác nhau:

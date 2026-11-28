@@ -23,14 +23,14 @@ Khế ước một module kênh (hàm thiếu = năng lực đó không có, s�
     bat(account_id, on) -> dict                      kind="account": bật/tắt ghi vào hộp thư
     async gui(tk: dict, chat_id, text, chat_type)    gửi MỘT tin chữ từ tài khoản `tk` tới cuộc
                                                      chat. Trả (ok, loi). Có hàm này = kênh có
-                                                     năng lực "trả lời từ Javis".
+                                                     năng lực "trả lời từ Civi".
 
 Ba LOẠI kênh (`kind`), khác nhau ở cách có tài khoản chứ không ở cách hiện ra:
     bot      - tài khoản là một TOKEN bot (Telegram Bot API, Zalo Bot API). Lưu ở
                `channel_accounts`, long-poll bằng `Transport`.
     account  - tài khoản là một PHIÊN đăng nhập sẵn có ở nơi khác (Zalo cá nhân qua MCP). Module
                tự liệt kê qua `tai_khoan()`, có công tắc ghi.
-    webhook  - nền tảng GỌI NGƯỢC vào Javis (chừa chỗ, chưa kênh nào dùng). WhatsApp, Messenger và Zalo OA
+    webhook  - nền tảng GỌI NGƯỢC vào Civi (chừa chỗ, chưa kênh nào dùng). WhatsApp, Messenger và Zalo OA
                (0.412.0) cũng nhận tin qua webhook nhưng khai kind "bot": tài khoản vẫn là token lưu ở kho tài
                khoản, module khai thêm `WEBHOOK_PATH` để form thêm tài khoản hiện địa chỉ cần dán sang nền tảng.
 
@@ -43,7 +43,7 @@ after the core ones, only from an ENABLED pack whose code passed the install gat
 never replaces a channel id that already exists: on any problem it is MISSING, never half-loaded.
 
 Optional module attributes (0.459.0, internal API channel):
-    GENERATED_KEY = True          the account secret is a key Javis generates on Save and shows once (no pasted token);
+    GENERATED_KEY = True          the account secret is a key Civi generates on Save and shows once (no pasted token);
                                   the module provides `new_key()`, `key_meta(raw)`, `default_settings()`
     PERMISSION_CEILING = "<level>"  the highest Chatbot permission level a turn on this channel may run at;
                                   `chatbot_runtime` refuses a turn above it
@@ -345,7 +345,7 @@ async def gui(kenh: str, tk: dict, chat_id: str, text: str, chat_type: str = "pr
     if not s or not m:
         return False, f"kênh '{kenh}' không có trong sổ đăng ký"
     if not s.nl("tra_loi_tu_javis"):
-        return False, f"{s.nhan} chưa gửi được tin từ Javis"
+        return False, f"{s.nhan} chưa gửi được tin từ Civi"
     try:
         kq = await m.gui(tk, str(chat_id), str(text or ""), chat_type or "private", **extra)
     except Exception as e:
@@ -372,8 +372,8 @@ async def send_file(kenh: str, tk: dict, chat_id: str, path: str, caption: str =
     if not s or not m:
         return False, localefmt.chu(f"kênh '{kenh}' không có trong sổ đăng ký", f"channel '{kenh}' is not in the registry")
     if not can_send_file(kenh):
-        return False, localefmt.chu(f"{s.nhan} chưa gửi được ảnh hay file từ Javis",
-                                    f"{s.nhan} cannot send images or files from Javis yet")
+        return False, localefmt.chu(f"{s.nhan} chưa gửi được ảnh hay file từ Civi",
+                                    f"{s.nhan} cannot send images or files from Civi yet")
     try:
         kq = await m.send_file(tk, str(chat_id), str(path), str(caption or ""), chat_type or "private")
     except Exception as e:

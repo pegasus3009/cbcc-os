@@ -2,13 +2,13 @@
 
 Vì sao là plugin
 ----------------
-Javis tìm hiểu người dùng dần qua trò chuyện. CBCC OS đảo lại: người dùng khai báo hồ sơ có cấu
+Civi tìm hiểu người dùng dần qua trò chuyện. CBCC OS đảo lại: người dùng khai báo hồ sơ có cấu
 trúc ngay từ đầu, và hệ thống dựa vào đó chọn skill, quyền trong quy trình. Toàn bộ nằm ở đây để
 không phải sửa lõi:
 - Tool `cbcc_ho_so` (op=xem | luu | danh_muc) cho mọi engine.
 - Trang `/ext/cbcc-ho-so/`: màn hình khai báo 6 bước, trình hướng dẫn cài đặt chuyển thẳng tới đây.
 
-Hồ sơ đi vào ngữ cảnh mọi lượt chat qua bộ nhớ có sẵn của Javis: plugin ghi
+Hồ sơ đi vào ngữ cảnh mọi lượt chat qua bộ nhớ có sẵn của Civi: plugin ghi
 `memory/facts/ho-so-cong-vu.md` và một dòng trỏ tới nó trong `memory/MEMORY.md` (được nạp sẵn vào
 mọi câu hỏi). Bản có cấu trúc nằm ở `<brain>/Javis/cbcc/ho-so.json`, kèm lịch sử thay đổi.
 

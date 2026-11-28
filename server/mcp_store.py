@@ -1,5 +1,5 @@
 """
-Registry KẾT NỐI MCP của Javis - model v2: connector (mẫu, xem mcp_catalog) ↔ connection (tài khoản).
+Registry KẾT NỐI MCP của Civi - model v2: connector (mẫu, xem mcp_catalog) ↔ connection (tài khoản).
 - File: STATE_DIR/mcp_servers.json (v2). Bản v1 (danh sách server phẳng) tự MIGRATE khi đọc lần đầu,
   bản gốc backup sang mcp_servers.v1.bak.json - không phá dữ liệu cũ.
 - Secret (headers/env/fields) mã hoá at rest qua secrets_store.
@@ -369,8 +369,8 @@ def _cred_dir(conn, con=None):
     """{env, path} thư mục token RIÊNG của 1 connection, hoặc None nếu connector không khai.
 
     Vì sao tồn tại: có connector tự chạy luồng OAuth của nó và cache token ra đĩa NGOÀI tầm với
-    của Javis (workspace-mcp). Không tách thư mục thì (1) nhiều tài khoản giẫm lên nhau và
-    (2) Javis không có cách nào bắt nó đăng nhập lại."""
+    của Civi (workspace-mcp). Không tách thư mục thì (1) nhiều tài khoản giẫm lên nhau và
+    (2) Civi không có cách nào bắt nó đăng nhập lại."""
     con = con or mcp_catalog.get(conn.get("connector_id"))
     cd = (con or {}).get("cred_dir") or {}
     if not cd.get("env"):

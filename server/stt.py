@@ -1,6 +1,6 @@
 """Nghe tin thoại: file âm thanh -> chữ (speech-to-text), qua Whisper của Groq.
 
-Vì sao Groq: Javis đã có sẵn ô nhập `groq_api_key` ở trang Models (Groq là một trong tám bộ
+Vì sao Groq: Civi đã có sẵn ô nhập `groq_api_key` ở trang Models (Groq là một trong tám bộ
 não), và Groq phục vụ Whisper trên CÙNG endpoint OpenAI-compat với model chat. Ai đã đấu Groq
 để chat thì không phải đăng ký thêm nhà cung cấp nào nữa mới ra lệnh bằng giọng nói được.
 
@@ -190,7 +190,7 @@ STT_TIMEOUT = 120.0      # tin thoại dài vài phút vẫn phải kịp, mạn
 # Câu Javis nói khi chưa đấu key. Để ở đây (không rải trong từng kênh) vì mọi kênh nói CÙNG
 # một chuyện: thiếu đúng một thứ, và thứ đó nằm ở đúng một chỗ trong dashboard.
 _HD_THIEU_KEY = (
-    "[Người dùng vừa gửi TIN THOẠI. Javis chưa nghe được vì chưa có bộ nghe nào - "
+    "[Người dùng vừa gửi TIN THOẠI. Civi chưa nghe được vì chưa có bộ nghe nào - "
     "thứ chuyển giọng nói thành chữ. Hãy nói với họ: muốn ra lệnh bằng ghi âm thì chọn MỘT trong ba cách: "
     "vào trang Models nối gói ChatGPT đang dùng (đăng nhập là xong, không cần key); hoặc ở trang Models dán "
     "API key của Groq (lấy ở console.groq.com, có gói miễn phí), "
@@ -213,7 +213,7 @@ def khoi_thoai(nghe, kenh):
     thật (gửi tin, đăng bài, đặt lịch, tiêu tiền) là loại sai không rút lại được. Đọc lại
     câu nghe được TRƯỚC khi làm là chỗ duy nhất người dùng bắt lỗi được.
     """
-    dan = (MARK_THOAI + f" qua {kenh}. Javis đã nghe thành chữ (có thể nhầm vài từ) - câu ở "
+    dan = (MARK_THOAI + f" qua {kenh}. Civi đã nghe thành chữ (có thể nhầm vài từ) - câu ở "
            "dưới. Cứ làm theo như user gõ tay. Nếu việc sắp làm có tác động RA NGOÀI (gửi "
            "tin, đăng bài, đặt lịch, tiêu tiền, sửa file) thì mở đầu bằng một dòng "
            "\"Mình nghe: ...\" rồi hỏi xác nhận trước khi làm.]")
@@ -225,18 +225,18 @@ def _mb(n):
 
 
 def loi_thanh_dong(ly_do, chi_tiet=""):
-    """Mã lỗi -> một dòng cho engine. Nội dung là LỜI DẶN Javis nói gì, không phải câu nói sẵn:
+    """Mã lỗi -> một dòng cho engine. Nội dung là LỜI DẶN Civi nói gì, không phải câu nói sẵn:
     kênh nào cũng đi qua engine nên giọng vẫn hợp ngữ cảnh (chủ hay khách, tiếng Việt hay không).
     """
     if ly_do == "thieu_key":
         return _HD_THIEU_KEY
     if ly_do == "qua_lon":
-        return ("[Người dùng gửi một tin thoại quá dài để Javis nghe " + chi_tiet + ". "
+        return ("[Người dùng gửi một tin thoại quá dài để Civi nghe " + chi_tiet + ". "
                 "Nhờ họ thu ngắn lại hoặc gõ chữ.]")
     if ly_do == "khong_nghe_ro":
-        return ("[Người dùng gửi tin thoại nhưng Javis nghe không ra chữ nào (có thể im lặng "
+        return ("[Người dùng gửi tin thoại nhưng Civi nghe không ra chữ nào (có thể im lặng "
                 "hoặc quá ồn). Nhờ họ thu lại gần micro hơn, hoặc gõ chữ.]")
-    return ("[Người dùng gửi tin thoại nhưng Javis nghe hỏng: " + (chi_tiet or "lỗi không rõ") +
+    return ("[Người dùng gửi tin thoại nhưng Civi nghe hỏng: " + (chi_tiet or "lỗi không rõ") +
             ". Nhờ họ gõ chữ, và báo là chỗ nghe giọng đang trục trặc.]")
 
 
@@ -247,7 +247,7 @@ async def groq_nghe(data, ten_file, api_key, model="", ngon_ngu=None, hotwords="
         {"ok": False, "ly_do": "thieu_key|rong|qua_lon|khong_nghe_ro|loi", "noi_voi_javis": "..."}
 
     `hotwords` là tham số `prompt` của Whisper: một danh sách tên riêng (hotwords) để nó ưu tiên
-    chép đúng chính tả "Javis", tên công cụ, tên dự án thay vì từ gần âm ("David"). Chỗ gọi
+    chép đúng chính tả "Civi", tên công cụ, tên dự án thay vì từ gần âm ("David"). Chỗ gọi
     lấy từ `nghe_sua.goi_y_whisper(nghe_sua.vocabulary(cfg))`; rỗng thì không gửi.
 
     `ngon_ngu` gợi ý cho Whisper. Ba giá trị có ý nghĩa KHÁC NHAU, đừng gộp:

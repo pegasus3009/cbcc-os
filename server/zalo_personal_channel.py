@@ -3,7 +3,7 @@
 
 Ở Việt Nam khách nhắn qua Zalo cá nhân nhiều hơn mọi kênh khác, và không phải ai bán hàng cũng
 có Zalo OA. Nên tài khoản Zalo đã quét QR ở trang Kết nối phải là một KÊNH của Hộp thư, không
-phải một tool mà chỉ khi chủ hỏi Javis mới đọc.
+phải một tool mà chỉ khi chủ hỏi Civi mới đọc.
 
 Cách làm: vòng lặp nền, mỗi `NHIP` giây gọi `zalo_get_messages` với cursor lần trước, chuẩn hoá
 từng tin về sự kiện chung rồi `conversations.ghi_su_kien`. Cursor lưu ở `sync_state` của kho,
@@ -13,9 +13,9 @@ Ba quyết định đáng ghi lại:
 
   1. **Chỉ ghi khi chủ BẬT cho từng tài khoản** (trang Hộp thư, mục Kênh). Vòng lặp này giữ
      tiến trình MCP sống liên tục (mỗi lần gọi là một lần chạm phiên), tức tài khoản Zalo đăng
-     nhập 24/7 qua API không chính thức. Đó là lựa chọn của chủ tài khoản, không phải của Javis.
+     nhập 24/7 qua API không chính thức. Đó là lựa chọn của chủ tài khoản, không phải của Civi.
   2. **Không gọi `zalo_mark_read`.** Cursor của kho là cursor của kho; bộ đệm của MCP để nguyên
-     cho chủ hỏi Javis "có tin Zalo mới không" như trước. Tool này là tool ĐỌC, không đụng quyền.
+     cho chủ hỏi Civi "có tin Zalo mới không" như trước. Tool này là tool ĐỌC, không đụng quyền.
   3. **Không đồng bộ lịch sử cũ.** Lần đầu bật chỉ lấy tin từ lúc bật trở đi (bộ đệm MCP vốn
      chỉ giữ tin từ khi tiến trình chạy), đúng luật của kho: lưu từ lúc kênh được nối.
 
@@ -434,9 +434,9 @@ def cau_bao_xin_vao(conn: dict, chat_title: str, names: List[str]) -> str:
     nhom = chat_title or localefmt.chu("một nhóm", "a group")
     tk = conn.get("label") or "Zalo"
     return localefmt.chu(
-        f"Zalo ({tk}): {ai} đang xin vào nhóm \"{nhom}\". Nhắn Javis \"duyệt\" hoặc \"từ chối\" để xử lý "
+        f"Zalo ({tk}): {ai} đang xin vào nhóm \"{nhom}\". Nhắn Civi \"duyệt\" hoặc \"từ chối\" để xử lý "
         f"(tài khoản này phải là trưởng hoặc phó nhóm).",
-        f"Zalo ({tk}): {ai} asked to join the group \"{nhom}\". Tell Javis \"approve\" or \"reject\" to handle it "
+        f"Zalo ({tk}): {ai} asked to join the group \"{nhom}\". Tell Civi \"approve\" or \"reject\" to handle it "
         f"(this account must be the group's owner or a deputy).")
 
 
@@ -1120,12 +1120,12 @@ async def doc_mot_lan(conn: dict) -> dict:
 # Lỗi chết của tiến trình javis-zalo (src/commands/mcp.js) mà người dùng tự xử được, dịch ra lời thường.
 _LOI_ZALO = (
     (re.compile(r"duplicate zalo web session", re.I),
-     "Zalo đã ngắt phiên của Javis vì tài khoản này vừa được mở ở nơi khác: Zalo Web trên trình duyệt "
-     "(chat.zalo.me) hoặc một máy Javis khác cũng đăng nhập tài khoản này. Mỗi tài khoản chỉ giữ được một "
-     "phiên như vậy. Đóng nơi kia đi; Javis tự nối lại sau khoảng 2 phút.",
-     "Zalo closed Javis's session because this account was just opened somewhere else: Zalo Web in a "
-     "browser (chat.zalo.me) or another Javis machine signed in to the same account. An account keeps only "
-     "one such session. Close the other one; Javis reconnects by itself in about 2 minutes."),
+     "Zalo đã ngắt phiên của Civi vì tài khoản này vừa được mở ở nơi khác: Zalo Web trên trình duyệt "
+     "(chat.zalo.me) hoặc một máy Civi khác cũng đăng nhập tài khoản này. Mỗi tài khoản chỉ giữ được một "
+     "phiên như vậy. Đóng nơi kia đi; Civi tự nối lại sau khoảng 2 phút.",
+     "Zalo closed Civi's session because this account was just opened somewhere else: Zalo Web in a "
+     "browser (chat.zalo.me) or another Civi machine signed in to the same account. An account keeps only "
+     "one such session. Close the other one; Civi reconnects by itself in about 2 minutes."),
     (re.compile(r"auto-login failed|re-login retry failed|re-login failed", re.I),
      "Phiên đăng nhập Zalo của tài khoản này đã hết hạn hoặc bị đăng xuất. Vào trang Kết nối, đăng nhập "
      "lại Zalo bằng mã QR.",
@@ -1399,17 +1399,17 @@ def _soi_tranh_phien(conn: dict) -> None:
         tt["tranh_phien_bao"] = time.time()
         conversations.ghi_trang_thai(f"zalo_thrash_bell:{cid}", str(tt["tranh_phien_bao"]))
         tk = conn.get("label") or "Zalo"
-        don = (localefmt.chu(f" Javis đã tắt {len(killed)} bản Zalo cũ còn chạy trên máy này.",
-                             f" Javis stopped {len(killed)} old Zalo copy(ies) still running on this machine.")
+        don = (localefmt.chu(f" Civi đã tắt {len(killed)} bản Zalo cũ còn chạy trên máy này.",
+                             f" Civi stopped {len(killed)} old Zalo copy(ies) still running on this machine.")
                if killed else "")
         cau = localefmt.chu(
             f"Zalo ({tk}) đang bị một phiên khác của cùng nick giành kết nối: bot chỉ nghe được tin vài giây sau mỗi lần "
             f"nối lại, tin tag và tin nhắn riêng ở giữa bị lỡ.{don} Nếu vẫn tiếp diễn: đóng Zalo Web (chat.zalo.me) của "
-            "nick này trên mọi trình duyệt, tắt Javis hoặc Claude khác đang dùng cùng nick, rồi bấm Kiểm tra ở trang "
+            "nick này trên mọi trình duyệt, tắt Civi hoặc Claude khác đang dùng cùng nick, rồi bấm Kiểm tra ở trang "
             "Kết nối.",
             f"Zalo ({tk}) is being evicted by another session of the same account: the bot only hears messages for a few "
             f"seconds after each reconnect, and tags and private messages in between are missed.{don} If it goes on: "
-            "close Zalo Web (chat.zalo.me) for this account in every browser, stop any other Javis or Claude client "
+            "close Zalo Web (chat.zalo.me) for this account in every browser, stop any other Civi or Claude client "
             "using it, then click Check on the Connections page.")
         loop = asyncio.get_running_loop()
         t = loop.create_task(NOTIFY_OWNER("", cau, kind="system", label="Zalo", source="zalo"))
@@ -1733,8 +1733,8 @@ def anh_duoc_quote(conn_id: str, thread: str, md: dict) -> str:
     Field report 2026-10-14: in a group someone quoted a product photo and tagged the bot to look at it; the bot only
     got the text and said it could not see the photo, so the owner's workaround was "send the photo, then tag the bot
     within 3 minutes". The quote carries the photo's message id (`replyTo.msgId`, Zalo's global id, the same id the
-    photo was stored under when Javis read it), so the stored photo message gives the link. A link inside the quote
-    payload is the fallback, for a photo sent before Javis started reading this account."""
+    photo was stored under when Civi read it), so the stored photo message gives the link. A link inside the quote
+    payload is the fallback, for a photo sent before Civi started reading this account."""
     rt = (md or {}).get("replyTo")
     if not isinstance(rt, dict):
         return ""
@@ -2426,7 +2426,7 @@ def gop_cho_chu(evs: List[dict], cho: int = 0, tay: float = 0) -> dict:
         cho_chu = f"chủ nick nhắn tay lần cuối lúc {gio_tay} rồi {phut} phút không nhắn thêm gì nên tới lượt bạn"
     else:
         cho_chu = f"chủ nick chưa trả lời sau {phut} phút nên tới lượt bạn"
-    ghi = (f"[Ghi chú của Javis, không phải lời khách: khách nhắn lúc {gio}, " + cho_chu
+    ghi = (f"[Ghi chú của Civi, không phải lời khách: khách nhắn lúc {gio}, " + cho_chu
            + (f"; khách gửi kèm {', '.join(kem)}" if kem else "") + ".]")
     md = dict(ev.get("metadata") or {})
     md["sau_chu_im"] = True

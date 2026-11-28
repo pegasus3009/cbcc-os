@@ -69,7 +69,7 @@ check("tin của trợ lý không vẽ trạng thái lượt", !TM.messageHtml({
 const TP = require(path.join(ROOT, "dashboard", "team-picker.js"));
 TP.setStrings(vi);
 const roster = [
-  { slug: "ban-hang", name: "Javis Vũ Zalo", role: "Trợ lý chăm khách", tags: ["Bán hàng"], tag_keys: ["bán hàng"] },
+  { slug: "ban-hang", name: "Civi Vũ Zalo", role: "Trợ lý chăm khách", tags: ["Bán hàng"], tag_keys: ["bán hàng"] },
   { slug: "coach", name: "Coach Mục Tiêu & Kỷ Luật", role: "Huấn luyện", tags: ["Cá nhân"], tag_keys: ["cá nhân"] },
   { slug: "viet", name: "Người Viết <i>", role: "Viết bài", tags: ["Bán hàng", "Nội dung"], tag_keys: ["bán hàng", "nội dung"] },
   { slug: "cu", name: "Đã nghỉ", status: "retired", tags: ["Bán hàng"] },

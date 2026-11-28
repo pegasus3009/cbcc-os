@@ -6,7 +6,7 @@ Chủ dự án xin 18/09: trong khung mở file cần một nút Chia sẻ, cho 
 họ cũng xem được, và xem được BẢN HOÀN THIỆN - .html chạy thật, .md hiện đậm nghiêng với ảnh.
 Mục đích là làm vài ứng dụng nhỏ rồi gửi cho người khác xem ngay.
 
-Đây là mặt tiền CÔNG KHAI đầu tiên của Javis chạm vào file trong brain, nên phần lớn test này
+Đây là mặt tiền CÔNG KHAI đầu tiên của Civi chạm vào file trong brain, nên phần lớn test này
 là test an toàn chứ không phải test tính năng:
 
   1. "/s/" trong danh sách đường công khai PHẢI có gạch chéo cuối. Hàng rào so bằng

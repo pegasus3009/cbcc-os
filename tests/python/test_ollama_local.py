@@ -2,13 +2,13 @@
 
     python tests/run.py ollama_local
 
-Test này dựng một Ollama GIẢ bằng http.server rồi cho Javis nói chuyện thật với nó. Không có
+Test này dựng một Ollama GIẢ bằng http.server rồi cho Civi nói chuyện thật với nó. Không có
 cách nào khác: máy chạy CI không có Ollama, mà đây lại là tính năng mà toàn bộ giá trị nằm ở
 chỗ nói chuyện đúng giao thức với một tiến trình bên ngoài.
 
 Thứ được canh kỹ nhất là GIẢ ĐỊNH NỀN mà bản thiết kế đầu tiên làm sai: nút "Cài Ollama" tự
-chạy script và tự đọc RAM/GPU "máy này" chỉ đúng khi Javis và Ollama cùng một máy vật lý.
-Phần đông người dùng chạy Javis trong Docker/VPS, nơi `localhost` là chính cái container.
+chạy script và tự đọc RAM/GPU "máy này" chỉ đúng khi Civi và Ollama cùng một máy vật lý.
+Phần đông người dùng chạy Civi trong Docker/VPS, nơi `localhost` là chính cái container.
 Đó đúng là lý do provider ollama local bị chặn cố ý từ đầu (server/config.py), nên mọi thứ ở
 đây phải chứng minh là nó không lặp lại giả định cũ.
 """

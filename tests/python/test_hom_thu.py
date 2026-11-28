@@ -65,9 +65,9 @@ check("CANARY: tiêu đề không có markdown thì y nguyên",
 # Owner, 22/11/2026 (screenshot): a reminder starting "Anh ơi, 20:00 tối nay là [Javis OS K8 Buổi 2](https://www.google.com/
 # calendar/event?eid=...)" put the whole raw link in the bell card's title, and the unbroken URL ran past the card's
 # edge. A markdown link keeps only its words, in a title made from the text and in one passed in.
-_cal = "Anh ơi, 20:00 tối nay là [Javis OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5zbDRk) nhé"
+_cal = "Anh ơi, 20:00 tối nay là [CBCC OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5zbDRk) nhé"
 check("a markdown link in the title keeps only its words",
-      inbox._title_from_text(_cal) == "Anh ơi, 20:00 tối nay là Javis OS K8 Buổi 2 nhé", inbox._title_from_text(_cal))
+      inbox._title_from_text(_cal) == "Anh ơi, 20:00 tối nay là CBCC OS K8 Buổi 2 nhé", inbox._title_from_text(_cal))
 _given = inbox.add("x", title="Xem [lịch](https://calendar.google.com/x?eid=abc) tối nay", read=True)
 check("a markdown link in a title passed in keeps only its words", _given["title"] == "Xem lịch tối nay", _given["title"])
 check("an image link keeps its alt text",

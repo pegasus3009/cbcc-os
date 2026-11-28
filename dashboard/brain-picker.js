@@ -338,7 +338,7 @@
   function importHtml() {
     var f = imp.file;
     return '<div class="bp-import">' +
-      '<p class="bp-form-msg">' + esc(t("bpick.import_lead", null, "Choose a .zip exported by Javis, on this machine or another. Javis makes a NEW brain from it and never touches the brains you have.")) + "</p>" +
+      '<p class="bp-form-msg">' + esc(t("bpick.import_lead", null, "Choose a .zip exported by Civi, on this machine or another. Civi makes a NEW brain from it and never touches the brains you have.")) + "</p>" +
       '<label class="bp-drop">' + icon("upload-cloud") +
       '<span>' + esc(t("bpick.import_drop", null, "Drop the file here or tap to choose")) + "</span>" +
       (f ? '<span class="bp-file">' + esc(f.name) + " · " + esc(sizeText(f.size)) + "</span>" : "") +

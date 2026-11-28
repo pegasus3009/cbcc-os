@@ -49,7 +49,7 @@ def _pool():
     for shop, label in (("pos-lcx", "Làng Chài Xưa"), ("pos-ngocthu", "Ngọc Thu"), ("pos-ab", "AB Store")):
         for name, desc in POS_TOOLS:
             pool.append(tool(shop, name, desc, label))
-    for acc, label in (("zalo-vu", "Javis Vũ"), ("zalo-quy", "Minh Quý")):
+    for acc, label in (("zalo-vu", "Civi Vũ"), ("zalo-quy", "Minh Quý")):
         pool += [
             tool(acc, "zalo_send_typing", "Show the typing indicator in a Zalo thread.", label),
             tool(acc, "zalo_send_message", "Send a text message to a Zalo user or group thread.", label),

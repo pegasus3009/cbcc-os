@@ -748,7 +748,7 @@ _g_cat = antigravity_cli.AntigravityCLI(cwd=str(_d_cat))
 _g_cat.cli_path = str(_cli_cat)
 _evs_cat = chay(_gom(_g_cat))
 _txt_cat = "".join(e.get("content", "") for e in _evs_cat if e.get("type") == "final")
-check("CANARY: byte bị cắt GIỮA ký tự tiếng Việt -> Javis vẫn ghép lại nguyên vẹn",
+check("CANARY: byte bị cắt GIỮA ký tự tiếng Việt -> Civi vẫn ghép lại nguyên vẹn",
       "gồm hạn từng đồng bộ" in _txt_cat and "\ufffd" not in _txt_cat, repr(_txt_cat[:80]))
 
 # Phía Javis GHI vào stdin cũng không được cắt giữa ký tự: bên đọc của `agy` cắt ẩu thì mình
@@ -770,7 +770,7 @@ class _ProcGia:
 
 
 _pg = _ProcGia()
-_dai = ("Javis nhắc anh: báo cáo gồm doanh thu, hạn chót từng kênh, đồng bộ lịch. " * 400)
+_dai = ("Civi nhắc anh: báo cáo gồm doanh thu, hạn chót từng kênh, đồng bộ lịch. " * 400)
 antigravity_cli._ghi_stdin(_pg, _dai)
 _mau = _pg.stdin.buffer.mau
 def _tu_giai_ma_duoc(m):

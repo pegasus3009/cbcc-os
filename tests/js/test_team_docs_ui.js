@@ -72,7 +72,7 @@ check("hovering an avatar in the strip shows its name card, the card goes with t
 check("CSS: the strip hides the words on wide screens only, keeps a dot for waiting work",
   /@media \(min-width: 901px\) \{\n  \.wspage\.ws-mini > \.ws-left/.test(css) && css.includes(".wspage.ws-mini .ws-item-wrap[data-st]::after")
   && css.includes(".ws-mini-tip {"));
-check("Javis Core's Jobs tab has no Assign button and its own empty line",
+check("Civi's Jobs tab has no Assign button and its own empty line",
   ws.includes("noAssign: !!item.system,") && aj.includes('if (ui.noAssign) return "";') && vi["ajobs.empty_core"] && en["ajobs.empty_core"]);
 check("the right column tabs leave room around the label of the selected one",
   css.includes(".ws-rtabs .cside-tab { flex: 1 1 auto; padding: 7px 10px;"));

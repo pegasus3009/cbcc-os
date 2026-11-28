@@ -2,7 +2,7 @@
 
     python tests/python/test_agy_warm.py
 
-The owner measured on agy 1.5.15 with Javis's 58 KB context: one process per turn took 11.6 s to the first word,
+The owner measured on agy 1.5.15 with Civi's 58 KB context: one process per turn took 11.6 s to the first word,
 a warm process resuming its conversation 1.6 to 2.7 s. These tests drive the real AntigravityCLI and agy_warm
 against _fake_agy_stream.py, which follows the measured protocol (init before any message, one `result` per stdin
 line, an unknown `--conversation` silently opens a new one, running-total usage).

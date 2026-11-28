@@ -1,4 +1,4 @@
-"""Phần dùng chung để Javis chạy lại CLI Zalo `javis-zalo` (server/zalo_cli.py), cho plugin zalo-image và zalo-group.
+"""Phần dùng chung để Civi chạy lại CLI Zalo `javis-zalo` (server/zalo_cli.py), cho plugin zalo-image và zalo-group.
 
     python tests/run.py zalo_cli      (KHÔNG mạng, không gọi npx thật)
 

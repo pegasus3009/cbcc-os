@@ -9,7 +9,7 @@ Used by test_agy_warm.py. It follows what the real binary does:
 - EOF on stdin ends it with exit 0.
 
 State lives in the folder named by FAKE_AGY_DIR: one file per conversation, and `received.jsonl` with every message
-the process was sent (pid, conversation, text), so a test can check what Javis sent.
+the process was sent (pid, conversation, text), so a test can check what Civi sent.
 
 Message keywords steer a turn: RUNCMD (a finished command), BGCMD (a command left running in the background),
 FAIL503 (a provider error before any work), SLOW (a long turn), NOINIT in argv (exit before init).

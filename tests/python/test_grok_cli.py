@@ -7,7 +7,7 @@ Bốn chỗ dễ hỏng của mọi driver CLI, cộng hai chỗ riêng của en
 1. **Dịch sự kiện.** `--output-format streaming-json` phát NDJSON riêng (thought/tool_call/
    tool_call_update/text/usage/end). Dịch sai một loại là mất câu trả lời, mất mạch hội thoại,
    hoặc lượt nào cũng đỏ vì một dòng log vặt.
-2. **Mức quyền.** Ba mức của Javis phải xuống đúng cờ chặn. Mức `suggest` mà không chặn được
+2. **Mức quyền.** Ba mức của Civi phải xuống đúng cờ chặn. Mức `suggest` mà không chặn được
    ghi file thì "chỉ đọc" chỉ còn là một lời hứa trong prompt.
 3. **Không đăng nhập.** Phải thành một câu người dùng làm theo được, không phải nguyên văn
    tiếng Anh của xAI.
@@ -121,7 +121,7 @@ check("model đi qua --model",
 check("CANARY: prompt đi qua FILE, KHÔNG nằm trong argv "
       "(Windows chặn dòng lệnh ở 32767 ký tự)",
       "--prompt-file" in _argv and not any(len(x) > 30000 for x in _argv))
-check("lượt đầu KHÔNG tự cấp id mạch (Grok sinh UUIDv7, Javis chỉ có uuid4)",
+check("lượt đầu KHÔNG tự cấp id mạch (Grok sinh UUIDv7, Civi chỉ có uuid4)",
       "--session-id" not in _argv and "--resume" not in _argv)
 
 # Tắt bộ tự cập nhật: Javis chạy `grok` headless trên VPS/container, để nó tự tải bản mới giữa
@@ -863,7 +863,7 @@ grok_cli.find_grok_cli = _that_find
 
 _CLAUDEMD = Path(ROOT, "CLAUDE.md").read_text(encoding="utf-8")
 check("CANARY: CLAUDE.md đã kể tên bộ não mới "
-      "(câu này vào system prompt MỖI LƯỢT CHAT, sai là Javis nói sai với mọi người dùng)",
+      "(câu này vào system prompt MỖI LƯỢT CHAT, sai là Civi nói sai với mọi người dùng)",
       "Grok Build" in _CLAUDEMD and "Eleven brains" in _CLAUDEMD)
 check("và đã đếm lại số engine CLI", "three CLI engines" in _CLAUDEMD)
 check("CANARY: Gemini CLI đã gỡ khỏi system prompt (đường đó đã chết)",

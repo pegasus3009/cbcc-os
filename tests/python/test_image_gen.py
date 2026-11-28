@@ -71,7 +71,7 @@ _raw_goc = base64.b64decode(_PNG_B64)
 _raw_luu = open(saved["abs_path"], "rb").read()
 _IHDR_END = 8 + 12 + int.from_bytes(_raw_goc[8:12], "big")   # hết chunk IHDR
 
-check("ảnh lưu ra có gắn nhãn javisos.com", b"javisos.com" in _raw_luu and b"Javis OS" in _raw_luu)
+check("ảnh lưu ra có gắn nhãn javisos.com", b"javisos.com" in _raw_luu and b"CBCC OS" in _raw_luu)
 # Gắn nhãn = CHỈ CHÈN chunk giữa IHDR và phần còn lại. Đầu và đuôi file phải y nguyên,
 # tức pixel không bị đụng vào và không chunk nào bị gỡ.
 check("phần đầu (chữ ký PNG + IHDR) y nguyên", _raw_luu[:_IHDR_END] == _raw_goc[:_IHDR_END])

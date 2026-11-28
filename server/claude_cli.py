@@ -257,7 +257,7 @@ _BIN_NHO = {"data": None}
 
 
 def _state_dir() -> Path:
-    """Thư mục state của Javis. Đọc env trực tiếp để claude_cli không phải import config."""
+    """Thư mục state của Civi. Đọc env trực tiếp để claude_cli không phải import config."""
     d = os.getenv("JAVIS_STATE_DIR", "").strip()
     return Path(d) if d else Path(__file__).resolve().parent
 
@@ -338,7 +338,7 @@ def native_claude_exe(cli: Optional[str]) -> Optional[str]:
     """The native `claude.exe` to run instead of npm's `claude.cmd` shim on Windows, else `cli` unchanged.
 
     claude-agent-sdk refuses to spawn a .cmd/.bat as the CLI (cmd.exe re-parses the command line,
-    so arguments can inject commands: the "BatBadBut" class). Javis handed the SDK whatever PATH
+    so arguments can inject commands: the "BatBadBut" class). Civi handed the SDK whatever PATH
     resolved, and `npm install -g` puts `claude.cmd` there, so once the SDK updated itself every
     Claude turn on such a machine died with "Refusing to execute batch script" (owner, 2026-11-10).
     The executable is nearly always on the machine already: recent npm packages ship it next to
@@ -688,11 +688,11 @@ def sort_models(ids) -> list:
 
 
 def merge_models(live, shipped) -> list:
-    """The catalog read from the installed `claude` binary, plus the models this Javis release ships with.
+    """The catalog read from the installed `claude` binary, plus the models this Civi release ships with.
 
-    Owner report 2026-11-10: Fable 5.2 was out and Javis did not list it. The binary's catalog was the ONLY list
+    Owner report 2026-11-10: Fable 5.2 was out and Civi did not list it. The binary's catalog was the ONLY list
     shown, so a machine whose Claude Code had not updated yet (Docker waits for a new image, the daily updater can
-    fail) never saw a model that the Javis release already knew. The union means either side can bring a new model.
+    fail) never saw a model that the Civi release already knew. The union means either side can bring a new model.
     """
     return sort_models(list(live or []) + list(shipped or []))
 
@@ -826,7 +826,7 @@ _AUTH_TTL_LOI = 30.0
 
 
 def _ten_goi_dong(goi: str, email: str = "", folder=None, chi_ten_that: bool = False) -> str:
-    """Name a Claude plan the way Anthropic names it now, never from a table Javis keeps.
+    """Name a Claude plan the way Anthropic names it now, never from a table Civi keeps.
 
     `claude auth status` only gives a CODE ("max" covers both Max and the renamed Ultra since
     2026-10-30). The CLI also stores the profile's `plan_display_name` in `.claude.json`; that wins.
@@ -1132,17 +1132,17 @@ def _login_verify() -> dict:
     if sys.platform == "darwin":
         msg = localefmt.chu(
             "Claude báo đăng nhập xong nhưng không lưu được phiên vào Keychain của Mac, nên máy vẫn chưa đăng nhập. "
-            "Mở Terminal trên máy chạy Javis, gõ: claude auth login (nếu Keychain đang khoá thì mở khoá trước: "
+            "Mở Terminal trên máy chạy Civi, gõ: claude auth login (nếu Keychain đang khoá thì mở khoá trước: "
             "security unlock-keychain), xong bấm Kiểm tra lại.",
             "Claude said the sign-in worked but could not save it to the Mac Keychain, so this machine is still "
-            "signed out. Open Terminal on the machine running Javis and run: claude auth login (if the Keychain is "
+            "signed out. Open Terminal on the machine running Civi and run: claude auth login (if the Keychain is "
             "locked, unlock it first: security unlock-keychain), then click Check again.")
     else:
         msg = localefmt.chu(
             "Claude báo đăng nhập xong nhưng không lưu được phiên đăng nhập, nên máy vẫn chưa đăng nhập. Mở terminal "
-            "trên máy chạy Javis, gõ: claude auth login, xong bấm Kiểm tra lại.",
+            "trên máy chạy Civi, gõ: claude auth login, xong bấm Kiểm tra lại.",
             "Claude said the sign-in worked but could not save it, so this machine is still signed out. Open a "
-            "terminal on the machine running Javis and run: claude auth login, then click Check again.")
+            "terminal on the machine running Civi and run: claude auth login, then click Check again.")
     tail = _login_tail()
     return {"ok": False, "error": msg + (f" ({tail})" if tail else "")}
 
@@ -1373,7 +1373,7 @@ def mcp_open_auth_terminal():
         return {"ok": False, "error": cau_thieu_cli("claude", "Claude")}
     try:
         if os.name == "nt":
-            subprocess.Popen('start "Javis - Xac thuc MCP (go /mcp)" cmd /k claude', shell=True)
+            subprocess.Popen('start "Civi - Xac thuc MCP (go /mcp)" cmd /k claude', shell=True)
         else:
             for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xterm"):
                 if shutil.which(term):
@@ -1489,11 +1489,11 @@ def _compact_window():
 
 
 def javis_claude_settings(settings: str = None) -> str:
-    """Claude Code settings JSON for every Javis run (0.345.0), merged over `settings`.
+    """Claude Code settings JSON for every Civi run (0.345.0), merged over `settings`.
 
     - `claudeMdExcludes`: a native install keeps brains under the repo (BRAINS_DIR defaults to
       <repo>/brains), and Claude Code walks up from its cwd loading every CLAUDE.md it meets. The
-      repo one IS the Javis system prompt, which Javis already appends, so each turn paid for it
+      repo one IS the Civi system prompt, which Civi already appends, so each turn paid for it
       twice (about 12k tokens, measured on a plain "chào em").
     - `autoCompactWindow`: see CLAUDE_COMPACT_WINDOW. Must be a number: "200k" is ignored here.
     - `fastMode` stays explicit false unless the caller set it.
@@ -1564,7 +1564,7 @@ def _home_dir() -> Path:
 
     Không dựa mỗi USERPROFILE: khi server được bật lại bởi tự-cập-nhật, dịch vụ Windows
     hay tác vụ nền, biến này có thể trống - lúc đó home thành Path("") nên mọi đường dẫn
-    ~/.codex/... hoá ra tương đối và không tồn tại, khiến Javis báo nhầm "chưa cài Codex CLI"
+    ~/.codex/... hoá ra tương đối và không tồn tại, khiến Civi báo nhầm "chưa cài Codex CLI"
     dù binary vẫn nằm đó. Thử lần lượt các nguồn rồi mới chịu thua.
     """
     cands = [os.environ.get("USERPROFILE"), os.environ.get("HOME")]
@@ -1834,7 +1834,7 @@ def codex_mcp_open_login_terminal(name):
         return {"ok": False, "error": localefmt.chu("Tên server không hợp lệ", "Invalid server name")}
     try:
         if os.name == "nt":
-            subprocess.Popen(f'start "Javis - Dang nhap MCP Codex" cmd /k codex mcp login {safe}',
+            subprocess.Popen(f'start "Civi - Dang nhap MCP Codex" cmd /k codex mcp login {safe}',
                              shell=True, env=codex_env())
         else:
             for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xterm"):
@@ -1862,14 +1862,14 @@ def codex_mcp_open_login_terminal(name):
 _SANDBOX_HONG = re.compile(r"bwrap:|Failed to make / slave", re.I)
 
 _NOTE_SANDBOX_HONG = (
-    "⚠ Javis tự kiểm: rào sandbox riêng của Codex (ChatGPT) KHÔNG khởi động được trong môi "
+    "⚠ Civi tự kiểm: rào sandbox riêng của Codex (ChatGPT) KHÔNG khởi động được trong môi "
     "trường này, nên mọi lệnh đọc/ghi file của nó đều bị chặn ngay từ đầu. Đây là giới hạn của "
     "container chứ không phải lỗi của lượt chạy, và thử lại bao nhiêu lần cũng vậy. Hai lối ra: "
     "đặt biến môi trường JAVIS_CODEX_SANDBOX=off để Codex chạy không có rào riêng (chính "
     "container vẫn là rào), hoặc chuyển việc nền này sang bộ não Claude."
 )
 _NOTE_SANDBOX_HONG_EN = (
-    "⚠ Javis self-check: Codex's own sandbox (ChatGPT) CANNOT start in this "
+    "⚠ Civi self-check: Codex's own sandbox (ChatGPT) CANNOT start in this "
     "environment, so every file read/write command it runs is blocked from the start. This is a limit of "
     "the container, not a failure of this run, and retrying will not change it. Two ways out: "
     "set the environment variable JAVIS_CODEX_SANDBOX=off so Codex runs without its own sandbox (the "
@@ -1878,7 +1878,7 @@ _NOTE_SANDBOX_HONG_EN = (
 
 
 def codex_sandbox_cho_mode(mode: str) -> Optional[str]:
-    """Cờ `--sandbox` của Codex cho một mức quyền của Javis. None = không đặt rào riêng.
+    """Cờ `--sandbox` của Codex cho một mức quyền của Civi. None = không đặt rào riêng.
 
     `JAVIS_CODEX_SANDBOX=off` bỏ hẳn rào của Codex ở MỌI mức. Cần cho Docker, nơi bubblewrap
     không chạy nổi nên rào đó không phải là "chặt hơn" mà là "chết hẳn". Đánh đổi phải nói rõ:
@@ -1923,7 +1923,7 @@ def codex_windows_sandbox_config(sandbox: Optional[str], codex_home=None) -> lis
     """`-c` overrides that make `--sandbox` mean what it says on Windows (#1133).
 
     On Windows, with no `[windows] sandbox` in config.toml, Codex quietly downgrades `workspace-write` to `read-only`:
-    every background job at `auto` could read but not write, and stopped as if waiting for the owner. Javis asks for the
+    every background job at `auto` could read but not write, and stopped as if waiting for the owner. Civi asks for the
     unelevated Windows sandbox (no admin prompt) whenever it sets a sandbox. A choice already made in config.toml of
     that Codex home (for example `elevated`) is kept: an override would beat it. Nothing on other systems, nothing when
     no sandbox is set (full access)."""
@@ -1958,7 +1958,7 @@ def _mark_env(env, tag):
 
 
 def codex_env(codex_home: Optional[str] = None) -> dict:
-    """Biến môi trường cho MỌI tiến trình Codex mà Javis bật.
+    """Biến môi trường cho MỌI tiến trình Codex mà Civi bật.
 
     `codex_home`: the folder of an extra ChatGPT account (plan_accounts, 0.353.0). None = account 1, as before."""
     env = dict(os.environ)
@@ -2005,29 +2005,29 @@ def codex_error_text(returncode, stderr_lines) -> str:
     hub = next((str(l).strip() for l in stderr_lines if CODEX_REQUIRED_FAIL in str(l)), "")
     if hub:
         return localefmt.chu(
-            "Cổng công cụ của Javis (hub) không lên kịp nên Codex không mở phiên, việc chưa chạy. "
+            "Cổng công cụ của Civi (hub) không lên kịp nên Codex không mở phiên, việc chưa chạy. "
             "Chi tiết từ Codex (exit {code}): {ly_do}",
-            "The Javis tool hub did not come up in time, so Codex did not open a session and the job "
+            "The Civi tool hub did not come up in time, so Codex did not open a session and the job "
             "did not run. Details from Codex (exit {code}): {ly_do}",
             code=returncode, ly_do=hub[hub.find(CODEX_REQUIRED_FAIL):][:240])
     if any("could not find home directory" in str(l).lower() for l in stderr_lines):
         return localefmt.chu(
             "Codex không tìm thấy thư mục người dùng trên máy này nên không đọc được đăng nhập "
-            "ChatGPT. Hay gặp khi Windows đang dùng hồ sơ tạm hoặc Javis được bật bằng một tài "
+            "ChatGPT. Hay gặp khi Windows đang dùng hồ sơ tạm hoặc Civi được bật bằng một tài "
             "khoản khác. Đăng xuất Windows rồi đăng nhập lại (hoặc khởi động lại máy), sau đó bật "
-            "lại Javis bằng chính tài khoản đó.\n\nChi tiết từ Codex (exit "
+            "lại Civi bằng chính tài khoản đó.\n\nChi tiết từ Codex (exit "
             + str(returncode) + "):\n" + raw,
             "Codex could not find the user folder on this computer, so it cannot read the ChatGPT "
-            "sign-in. This usually happens when Windows is on a temporary profile or Javis was "
+            "sign-in. This usually happens when Windows is on a temporary profile or Civi was "
             "started under another account. Sign out of Windows and back in (or restart), then "
-            "start Javis again from that same account.\n\nDetails from Codex (exit "
+            "start Civi again from that same account.\n\nDetails from Codex (exit "
             + str(returncode) + "):\n" + raw)
     return "Codex lỗi (exit " + str(returncode) + "):\n" + raw
 
 
 def _codex_dung_provider_rieng() -> bool:
     """Người dùng tự trỏ Codex sang provider khác (proxy, Ollama...) trong config.toml thì
-    Javis không được giành lấy: provider HTTPS của Javis chỉ thay cho `openai` mặc định."""
+    Civi không được giành lấy: provider HTTPS của Civi chỉ thay cho `openai` mặc định."""
     try:
         import tomllib
         with open(_codex_home() / "config.toml", "rb") as f:
@@ -2063,7 +2063,7 @@ def codex_transport() -> str:
 
 
 def codex_http_config() -> list:
-    """Các `-c` khai provider HTTPS của Javis và chọn nó."""
+    """Các `-c` khai provider HTTPS của Civi và chọn nó."""
     p = f"model_providers.{CODEX_HTTP_PROVIDER}"
     return [f'{p}.name="OpenAI"',
             f'{p}.base_url="https://chatgpt.com/backend-api/codex"',

@@ -200,9 +200,9 @@ def render_usage_block(today_total: dict) -> str:
     _t = today_total
     if _t.get("in") or _t.get("out"):
         _c = f", ~${_t.get('cost', 0):.4f}" if _t.get("cost") else ""
-        return (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Javis) ===\n"
+        return (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Civi) ===\n"
                 f"{_t.get('in', 0):,} tokens in + {_t.get('out', 0):,} tokens out over "
-                f"{_t.get('turns', 0)} turns{_c}. Javis MEASURES these tokens ITSELF; they are NOT the "
+                f"{_t.get('turns', 0)} turns{_c}. Civi MEASURES these tokens ITSELF; they are NOT the "
                 f"subscription plan's quota (most providers do not expose account quotas through the "
                 f"API). Per-provider detail is in the 'Usage' panel of the dashboard.")
     return ""

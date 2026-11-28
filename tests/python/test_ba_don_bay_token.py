@@ -3,24 +3,24 @@
     python tests/run.py ba_don_bay_token
 
 Bối cảnh, đo trên máy thật của chủ repo. Sau khi chế độ tiết kiệm chạy đúng (0.13.2 tới
-0.13.4), số liệu cho thấy phần Javis gọt được NHỎ hơn tưởng tượng rất nhiều:
+0.13.4), số liệu cho thấy phần Civi gọt được NHỎ hơn tưởng tượng rất nhiều:
 
-  - Bộ luật + bộ nhớ 9.749 token, mô tả công cụ 896 token. Tổng phần Javis gói vào khoảng
+  - Bộ luật + bộ nhớ 9.749 token, mô tả công cụ 896 token. Tổng phần Civi gói vào khoảng
     10.600 token.
   - Nhưng token VÀO thật của mỗi lượt chạy từ 35.720 tới 412.730, và bảng đo 24 giờ ghi
     Đầy đủ 103.997 so với Tối ưu 90.743, tức chỉ giảm 13%.
   - Cột "Ra" chỉ 266 tới 1.496 token. Vào gấp Ra từ 88 tới 340 lần.
   - Cột "Lệch" âm 86% tới 96%.
 
-Ba con số đó cùng chỉ về một chỗ: phần lớn token KHÔNG nằm ở thứ Javis gói, mà ở vòng lặp
+Ba con số đó cùng chỉ về một chỗ: phần lớn token KHÔNG nằm ở thứ Civi gói, mà ở vòng lặp
 agentic của engine gói thuê bao. Codex nhận prompt rồi tự gọi model nhiều vòng, mỗi vòng gửi
-lại toàn bộ ngữ cảnh đã tích. Javis không nhìn thấy các vòng đó, chỉ nhận tổng ở cuối. Nên ba
+lại toàn bộ ngữ cảnh đã tích. Civi không nhìn thấy các vòng đó, chỉ nhận tổng ở cuối. Nên ba
 đòn bẩy còn lại, theo đúng thứ tự tác động:
 
   1. ĐƯỜNG TẮT cho câu hỏi không cần tra cứu: đi thẳng một vòng thay vì cả vòng lặp. Trước
      bản này đường tắt chỉ chạy trên engine API key, nên mức "Siêu tiết kiệm" chỉ là cái tên
      với người dùng gói ChatGPT.
-  2. XOAY MẠCH khi mạch hội thoại phình: engine thuê bao tự quản transcript, Javis chỉ có
+  2. XOAY MẠCH khi mạch hội thoại phình: engine thuê bao tự quản transcript, Civi chỉ có
      đúng con số token vào của lượt trước làm dấu hiệu.
   3. HIỆU CHỈNH BỘ ĐOÁN: đoán thấp hơn thật bảy lần thì hàng rào chặn-trước-khi-vượt gần như
      không tồn tại.
@@ -362,8 +362,8 @@ check("CANARY: đường gọi thẳng của gói ChatGPT cũng bóc",
 _msgs = [{"role": "user" if _i % 2 == 0 else "assistant",
           "content": f"noi dung luot {_i} " * 200} for _i in range(120)]
 _moi = compaction.bootstrap_prompt(_msgs, "cau hoi moi")
-_giu = _moi.count("<User>") + _moi.count("<Javis>")
-_giu_cu = (lambda p: p.count("<User>") + p.count("<Javis>"))(
+_giu = _moi.count("<User>") + _moi.count("<Civi>")
+_giu_cu = (lambda p: p.count("<User>") + p.count("<Civi>"))(
     compaction.bootstrap_prompt(_msgs, "cau hoi moi", max_chars=60_000))
 check("CANARY: trần mồi lại đủ dày cho phiên làm việc dài",
       compaction.CODEX_BOOTSTRAP_MAX_CHARS >= 300_000)
@@ -373,11 +373,11 @@ check("câu hỏi hiện tại luôn còn nguyên, không bị cắt", _moi.ends
 # Tóm tắt đã nén đại diện cho hàng chục lượt đã rơi khỏi ngân sách. Bỏ nó để nhét thêm hai
 # lượt thô là đổi sai chiều, nên nó đứng TRƯỚC transcript và không bị cắt.
 _co_tt = compaction.bootstrap_prompt(_msgs, "cau hoi moi",
-                                     summary="Hai ben da chot kien truc Javis Gateway.")
+                                     summary="Hai ben da chot kien truc Civi Gateway.")
 check("CANARY: bản tóm tắt đã nén được mang theo khi mồi lại",
-      "Javis Gateway" in _co_tt)
+      "Civi Gateway" in _co_tt)
 check("và đứng TRƯỚC phần transcript thô",
-      _co_tt.find("Javis Gateway") < _co_tt.find("<User>"))
+      _co_tt.find("Civi Gateway") < _co_tt.find("<User>"))
 check("phiên chưa có tóm tắt vẫn chạy y như cũ",
       compaction.bootstrap_prompt(_msgs, "x", summary="") == compaction.bootstrap_prompt(_msgs, "x"))
 check("tóm tắt rác không làm hỏng gì",

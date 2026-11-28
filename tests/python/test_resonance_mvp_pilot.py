@@ -1,4 +1,4 @@
-"""Resonance M3: pilot thật một mục tiêu có sự kiện tiếp tục, qua đường host thật của Javis.
+"""Resonance M3: pilot thật một mục tiêu có sự kiện tiếp tục, qua đường host thật của Civi.
 
     JAVIS_RESONANCE_PILOT=1 JAVIS_RESONANCE_PILOT_SETTINGS=<settings.json thật> python tests/run.py resonance_mvp_pilot -v
 

@@ -4,11 +4,11 @@
 
 Vì sao có file này
 ==================
-Javis tự mã hoá Web Push thay vì cài `pywebpush` - gói đó kéo theo `http-ece`, thứ chỉ phát
-hành dạng mã nguồn và phải biên dịch lúc cài, tức là có máy sẽ cài Javis không lên được.
+Civi tự mã hoá Web Push thay vì cài `pywebpush` - gói đó kéo theo `http-ece`, thứ chỉ phát
+hành dạng mã nguồn và phải biên dịch lúc cài, tức là có máy sẽ cài Civi không lên được.
 Đổi lại, phần mã hoá thành TRÁCH NHIỆM CỦA MÌNH, và nó là loại code hỏng rất im: sai một
 bước dẫn khoá thì hàm vẫn trả về đủ byte, server đẩy vẫn nhận 201, chỉ có trình duyệt là
-lặng lẽ không hiện gì. Không ai truy ra được từ phía Javis.
+lặng lẽ không hiện gì. Không ai truy ra được từ phía Civi.
 
 Nên test này không kiểm "có ra bytes". Nó kiểm ba thứ THẬT:
 
@@ -61,13 +61,13 @@ ua_pub = ua.public_key().public_bytes(serialization.Encoding.X962,
                                       serialization.PublicFormat.UncompressedPoint)
 p256dh = webpush.b64u(ua_pub)
 auth = webpush.b64u(os.urandom(16))
-tin = "Javis: doanh thu hôm nay 12 đơn 🎉".encode("utf-8")
+tin = "Civi: doanh thu hôm nay 12 đơn 🎉".encode("utf-8")
 
 body = webpush.ma_hoa(tin, p256dh, auth)
 check("giải mã ngược ra ĐÚNG bản gốc (ECDH+HKDF+AESGCM khớp cả hai chiều)",
       webpush.giai_ma(body, ua, auth) == tin)
 check("giữ nguyên tiếng Việt có dấu và emoji",
-      webpush.giai_ma(body, ua, auth).decode("utf-8") == "Javis: doanh thu hôm nay 12 đơn 🎉")
+      webpush.giai_ma(body, ua, auth).decode("utf-8") == "Civi: doanh thu hôm nay 12 đơn 🎉")
 
 check("khung RFC8188 - salt 16 byte", len(body[:16]) == 16)
 check("khung RFC8188 - record size 4096", struct.unpack("!L", body[16:20])[0] == 4096)

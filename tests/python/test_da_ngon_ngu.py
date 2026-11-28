@@ -4,7 +4,7 @@
 
 Bệnh thật đo được trên mã trước khi có tầng này (0.34.1):
 
-    "tóm tắt đơn hàng"    -> bị chặn đúng, đi đường đầy đủ, Javis gọi tool lấy số thật
+    "tóm tắt đơn hàng"    -> bị chặn đúng, đi đường đầy đủ, Civi gọi tool lấy số thật
     "summarize my orders" -> LỌT qua đường tắt tiết kiệm token. Đường tắt cố ý KHÔNG phát
                              tool nào, nên model không có cách nào biết số đơn hàng, và nó
                              làm cái tệ nhất: bịa ra một con số nghe hợp lý.

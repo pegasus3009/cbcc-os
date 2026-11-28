@@ -123,7 +123,7 @@ class Hook:
 check("webhook transport with no task counts as running", chatbot_runtime._trang_thai_poller(Hook()).get("state") == "running",
       chatbot_runtime._trang_thai_poller(Hook()))
 src = (SERVER / "chatbot_runtime.py").read_text(encoding="utf-8")
-check("runtime hands the Javis bot id as javis_bot_id (never bot_id)", "tb.javis_bot_id = bot_id" in src and "tb.bot_id = bot_id" not in src)
+check("runtime hands the Civi bot id as javis_bot_id (never bot_id)", "tb.javis_bot_id = bot_id" in src and "tb.bot_id = bot_id" not in src)
 check("runtime skips its own receipt when the transport defers it", '(meta or {}).get("_defer_delivery")' in src)
 check("no channel-specific branch left for zernio in the core", "zernio" not in src.lower()
       and "zernio" not in (SERVER / "routes" / "channels.py").read_text(encoding="utf-8").lower())

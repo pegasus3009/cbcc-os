@@ -3,7 +3,7 @@
     python tests/run.py hostinger_khong_traefik      (no Docker needed: the gateway script runs under sh with stubs)
 
 Owner question 24/10/2026: the "Ubuntu 24 + Docker" template on Hostinger ships Traefik on ports 80/443, a plain
-Ubuntu 26 does not, so the same link gave Javis but never HTTPS. The `gateway` service in docker-compose.hostinger.yml
+Ubuntu 26 does not, so the same link gave Civi but never HTTPS. The `gateway` service in docker-compose.hostinger.yml
 runs Caddy only when 80/443 are free. Checks:
   1. the service shape: host networking (never publishes 80/443, so a Traefik VPS never gets "port is already
      allocated"), no new Environment field, Traefik ignores it, certificates kept in a volume;
@@ -97,7 +97,7 @@ STATUS = {"v": ""}
 
 if SH:
     out, cf, cd = run(None)
-    check("no DOMAIN_NAME: idle, says how to reach Javis", "DOMAIN_NAME chua dat" in out and not cd, out)
+    check("no DOMAIN_NAME: idle, says how to reach Civi", "DOMAIN_NAME chua dat" in out and not cd, out)
     out, cf, cd = run("localhost")
     check("DOMAIN_NAME=localhost (the default): idle", "DOMAIN_NAME chua dat" in out and not cd)
     out, cf, cd = run("bad domain;rm")

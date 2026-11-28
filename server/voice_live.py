@@ -22,7 +22,7 @@ Ba nhà cung cấp:
   bằng `conversation.item.truncate` (trình duyệt báo số ms đã phát).
 - GPTLive (`wss://api.openai.com/v1/live/sessions`, 09/2026): song công toàn phần, model tự
   quyết ngắt lời, KHÔNG có sự kiện interrupted / turn_done; ủy nhiệm kiểu `client`: model phát
-  `session.delegation.created`, Javis chạy bộ não chính rồi trả kết quả bằng
+  `session.delegation.created`, Civi chạy bộ não chính rồi trả kết quả bằng
   `session.commentary.append` (model tự thuật lại), tiến độ bằng `session.thinking.append`.
   Khuôn sự kiện lấy từ SDK openai 3.13 (`openai/types/live/*`). CHƯA chạy thật.
 
@@ -72,7 +72,7 @@ PROVIDERS = {
 
 ASK_JAVIS_TOOL = {
     "name": "ask_javis",
-    "description": ("Hỏi bộ não chính của Javis khi cần dữ liệu thật (số liệu kinh doanh, lịch, email, file, "
+    "description": ("Hỏi bộ não chính của Civi khi cần dữ liệu thật (số liệu kinh doanh, lịch, email, file, "
                     "ghi chú, ký ức), giao việc, nhắc hẹn, mở trang hay app, hoặc bất cứ hành động nào ra "
                     "ngoài. Truyền yêu cầu đầy đủ bằng ngôn ngữ người dùng. Kết quả trả về là chữ, hãy "
                     "thuật lại ngắn gọn."),
@@ -80,7 +80,7 @@ ASK_JAVIS_TOOL = {
 }
 
 SYSTEM_PROMPT = (
-    "Bạn là Javis, trợ lý cá nhân, đang nói chuyện trực tiếp bằng giọng. "
+    "Bạn là Civi, trợ lý cá nhân, đang nói chuyện trực tiếp bằng giọng. "
     "Nói ngắn, tự nhiên. Không bịa dữ liệu: cần dữ liệu "
     "thật hay hành động thì gọi tool ask_javis "
     "rồi thuật lại kết quả. Đang được ngắt lời thì dừng ngay và nghe. "
@@ -123,7 +123,7 @@ def turn_preset(value) -> str:
 
 # GPT-Live không có tool: nó ỦY NHIỆM. Prompt hội thoại ngắn, nói rõ khi nào giao việc.
 GPT_LIVE_PROMPT = (
-    "Bạn là Javis, trợ lý cá nhân, đang nói chuyện bằng giọng. Nói ngắn và "
+    "Bạn là Civi, trợ lý cá nhân, đang nói chuyện bằng giọng. Nói ngắn và "
     "tự nhiên. Chuyện phiếm, hỏi đáp thường thì trả lời ngay. Câu nào cần dữ liệu thật (số liệu "
     "kinh doanh, lịch, email, file, ghi chú, ký ức), cần làm việc, nhắc hẹn, mở trang hay app, hay "
     "bất cứ hành động nào ra ngoài thì GIAO cho bộ não chính (delegate), nói một câu ngắn như 'để "
@@ -732,10 +732,10 @@ class OpenAIRealtime(LiveProvider):
 
 
 class GPTLive(LiveProvider):
-    """OpenAI GPT-Live, ủy nhiệm kiểu client: Javis là backend.
+    """OpenAI GPT-Live, ủy nhiệm kiểu client: Civi là backend.
 
     Không có tool theo nghĩa cũ: model tự quyết giao việc và phát `session.delegation.created`
-    (chỉ có metadata, KHÔNG có nội dung việc), nên Javis dựng yêu cầu từ chữ người dùng vừa nói.
+    (chỉ có metadata, KHÔNG có nội dung việc), nên Civi dựng yêu cầu từ chữ người dùng vừa nói.
     Trả kết quả bằng `session.commentary.append` (model tự thuật lại), tiến độ bằng
     `session.thinking.append`. Không có sự kiện interrupted (model tự quyết ngắt lời) lẫn
     turn_done; turn_done được suy ra khi người dùng bắt đầu nói mà trợ lý đang có chữ dở.
@@ -879,7 +879,7 @@ class GPTLive(LiveProvider):
 # ChatGPT Live (docs/dev/2026-10-voice-call-spec.md mục 3.3): model nói chuyện của OpenAI lo chuyện
 # trò, việc cần dữ liệu thì GIAO cho bộ não Javis. Xưng hô theo người dùng, không ép cố định.
 CHATGPT_LIVE_PROMPT = (
-    "Bạn là Javis, trợ lý cá nhân, đang nói chuyện với người dùng qua cuộc gọi bằng giọng nói. "
+    "Bạn là Civi, trợ lý cá nhân, đang nói chuyện với người dùng qua cuộc gọi bằng giọng nói. "
     "Nói tự nhiên như người qua điện thoại, ngắn 1 đến 2 câu. Xưng hô đúng theo cách người dùng đang "
     "xưng với bạn (phần bộ nhớ bên dưới cho biết nếu có), không tự đổi. Chuyện trò, hỏi thăm, giải "
     "thích kiến thức chung thì trả lời thẳng. Mọi câu cần dữ liệu thật hay hành động (doanh thu, đơn "
@@ -1485,7 +1485,7 @@ def make_provider(cfg: dict, system: str = "", recognition_lang: str = "vi-VN", 
     """Dựng nhà cung cấp Live từ settings. Ném RuntimeError có câu người đọc hiểu được.
 
     `persona`: (name, identity block) of the partner the call talks to (a call from a partner's chat, see
-    voice_persona). The provider's own prompt then speaks as that partner instead of plain Javis."""
+    voice_persona). The provider's own prompt then speaks as that partner instead of plain Civi."""
     # Partner calls have their own instructions and agent memory in persona[1].
     # Do not append the entire main Brain memory index: it can contain unrelated
     # business context and pull the first voice response outside the agent's remit.

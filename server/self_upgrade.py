@@ -1,7 +1,7 @@
-"""Improve on the owner's request: an assistant changes itself, the brain, and Javis's own code (2026-11-15).
+"""Improve on the owner's request: an assistant changes itself, the brain, and Civi's own code (2026-11-15).
 
 Owner, 14/11/2026: "khi anh yêu cầu nó cải tiến thì nó cũng có thể thay đổi được chính nó và cải tiến toàn bộ hệ
-thống được", then chose the widest scope: everything in the brain AND Javis's source code.
+thống được", then chose the widest scope: everything in the brain AND Civi's source code.
 
 Before this module an assistant at Full access could already write its own file, any skill or workflow, by hand. Three
 things were missing, and this is what the tool `javis_improve` (system/plugins/javis-improve) adds on top:
@@ -13,7 +13,7 @@ things were missing, and this is what the tool `javis_improve` (system/plugins/j
 2. Backup and undo. Every save keeps the previous bytes, gets an id, and `undo` puts them back (an undo is itself a
    change, so it can be undone). Chat edits had no undo before: the change receipt under an answer only removes NEW
    items.
-3. A path for Javis's own code. `attach_source` attaches the official repo to the chat through GitHub in chat
+3. A path for Civi's own code. `attach_source` attaches the official repo to the chat through GitHub in chat
    (github_repos.attach): the server checks, pushes, opens the PR, follows CI and merges on green as for any repo, then
    the Release workflow numbers the version. Only on an install whose GitHub account can push to it (its
    maintainers); every other install gets a prefilled issue link instead (`report_url`, 2026-11-20). Putting that
@@ -93,8 +93,8 @@ def resolve(brain_root: str, path: str) -> tuple:
     try:
         rel = full.relative_to(root).as_posix()
     except ValueError:
-        raise ImproveError(_c("Chỉ sửa được file trong brain. Mã nguồn Javis sửa qua op=source.",
-                              "Only files inside the brain. Javis's own code goes through op=source."))
+        raise ImproveError(_c("Chỉ sửa được file trong brain. Mã nguồn Civi sửa qua op=source.",
+                              "Only files inside the brain. Civi's own code goes through op=source."))
     parts = tuple(rel.split("/"))
     if any(x.startswith(".") for x in parts) or parts[-1] in _DENY_NAMES:
         raise ImproveError(_c(f"Không được sửa {rel}.", f"{rel} cannot be changed here."))
@@ -357,7 +357,7 @@ def source_status(sid: str, brain_root: str) -> dict:
 def can_write_source() -> bool:
     """True only when GitHub says the connected account may push to the official repo, i.e. a maintainer's install.
 
-    Every install ships `op=source`, so before 2026-11-20 a user's Javis cloned the public repo, edited it for a whole
+    Every install ships `op=source`, so before 2026-11-20 a user's Civi cloned the public repo, edited it for a whole
     turn and then failed the push with "account X cannot write to blogminhquy/javis-os". Owner, 20/11/2026: keep the
     value (users sending fixes) without that dead end, the smallest way: no write access means no clone and no edit,
     the model writes a bug report instead (`report_url`). Not connected, or GitHub not answering who may push
@@ -397,7 +397,7 @@ def report_url(title: str, body: str, version: str = "") -> str:
                               "Missing title: one line saying what the bug or proposal is."))
     body = str(body or "").strip()
     if version:
-        body += f"\n\n---\nJavis v{version}"
+        body += f"\n\n---\nCivi v{version}"
     base = f"https://github.com/{SOURCE_REPO}/issues/new?title={quote(title, safe='')}&body="
     room = REPORT_URL_MAX - len(base)
     if len(quote(body, safe="")) <= room:

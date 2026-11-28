@@ -9,7 +9,7 @@ Bố trí thư mục skill trong 1 brain:
         <brain>/.agents/<slug>          - vị trí rất cũ
   - Skill TẮT: <base>/.disabled/<slug>
 
-Nguyên tắc độc lập engine: đây là router do Javis SỞ HỮU. Mọi engine (Claude/Codex/OpenRouter/
+Nguyên tắc độc lập engine: đây là router do Civi SỞ HỮU. Mọi engine (Claude/Codex/OpenRouter/
 OpenAI/Anthropic API) dùng skill qua router này (list bơm vào system prompt + tool javis_use_skill),
 KHÔNG phụ thuộc cơ chế native của Claude. `.claude/skills` chỉ là bản mirror phái sinh (bonus).
 
@@ -116,7 +116,7 @@ def theo_ngon_ngu(meta: dict, khoa: str, lang: str = "") -> str:
     được cả hai), còn mô tả rỗng thì skill BIẾN MẤT khỏi router - hỏng nặng hơn hẳn.
 
     Đây cũng là lý do bản dịch mô tả skill là bước TUỲ CHỌN khi thêm một ngôn ngữ mới: thiếu
-    nó Javis vẫn chạy đúng, chỉ là danh sách skill hiện chữ Việt.
+    nó Civi vẫn chạy đúng, chỉ là danh sách skill hiện chữ Việt.
     """
     if not isinstance(meta, dict):
         return ""
@@ -385,7 +385,7 @@ def xep_theo_uu_tien(metas: list, root=None) -> list:
     Vì sao cần. Danh sách skill bị CẮT khi quá trần (xem SKILL_LIST_MAX), mà `list_skills` trả
     theo thứ tự thư mục, tức thứ tự bảng chữ cái. Cắt theo thứ tự đó là để một skill quan
     trọng biến mất khỏi router chỉ vì tên nó vần cuối - hỏng im lặng, và người dùng chỉ thấy
-    "Javis tự dưng không biết làm việc X nữa".
+    "Civi tự dưng không biết làm việc X nữa".
 
     `skill_usage` đã đếm sẵn số lần dùng cho đúng việc này, chỉ là chưa ai đọc nó ở đây.
 

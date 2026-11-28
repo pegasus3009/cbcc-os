@@ -1,6 +1,6 @@
-"""Regression #1722: Codex refused every Javis hub tool call whenever Javis put it in a sandbox.
+"""Regression #1722: Codex refused every Civi hub tool call whenever Civi put it in a sandbox.
 
-Javis never runs Codex interactively: `codex exec --ask-for-approval never`, app-server `approvalPolicy: "never"`.
+Civi never runs Codex interactively: `codex exec --ask-for-approval never`, app-server `approvalPolicy: "never"`.
 Under a sandbox (read-only for suggest jobs and restricted workflow steps, workspace-write for auto jobs and gated
 Team steps) Codex asks for approval before an MCP tool call, so every hub call ended in "MCP tool call requires
 approval, but approval policy is never" and background jobs on Codex read no data. Fix: the hub entry of the Codex

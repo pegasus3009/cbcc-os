@@ -1,6 +1,6 @@
 """Antigravity chat turns on one agy process per conversation, kept warm between turns (2026-11-24).
 
-The owner measured it on agy 1.5.15 with Javis's real 58 KB context (gemini-4-hydrogen-high):
+The owner measured it on agy 1.5.15 with Civi's real 58 KB context (gemini-4-hydrogen-high):
 
     one process per turn, whole prompt every time ....... first word 11.6 s, turn 14.7 s, cache 0%
     --conversation on a new process, message only ...... first word 3.7 s, turn 4.4 s, cache 85%
@@ -426,8 +426,8 @@ async def run(cli, prompt: str) -> AsyncIterator[dict]:
             tail = lines.stderr_tail()
             if agy._la_loi_chua_dang_nhap(tail):
                 errors.append(localefmt.chu(
-                    "Antigravity CLI chưa đăng nhập. Gõ `agy` một lần trên máy chạy Javis.",
-                    "Antigravity CLI is not signed in. Type `agy` once on the machine running Javis."))
+                    "Antigravity CLI chưa đăng nhập. Gõ `agy` một lần trên máy chạy Civi.",
+                    "Antigravity CLI is not signed in. Type `agy` once on the machine running Civi."))
             else:
                 errors.append(tail[:1500] or localefmt.chu("Antigravity CLI dừng giữa lượt.",
                                                            "Antigravity CLI stopped mid-turn."))

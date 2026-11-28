@@ -109,7 +109,7 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
                         include_skills: bool = True,
                         lang: "lang_mod.LangDecision | str | None" = None,
                         project_id: str = "", session_id: str = "") -> str:
-    """CLAUDE.md + nạp MEMORY.md của vault đang chọn → Javis luôn nhớ ngữ cảnh.
+    """CLAUDE.md + nạp MEMORY.md của vault đang chọn → Civi luôn nhớ ngữ cảnh.
 
     `project_id`: hội thoại đang nằm trong project nào. Có thì ghép thêm hướng dẫn riêng +
     danh sách tài liệu của project đó (xem `_project_block`).
@@ -151,7 +151,7 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
         except Exception:
             pass
         base += _javis_core_block(session_id)
-    # Đường dẫn lớp Agentic của vault đang làm việc (để Javis tạo agent/workflow/loop qua chat)
+    # Đường dẫn lớp Agentic của vault đang làm việc (để Civi tạo agent/workflow/loop qua chat)
     root = _brain_root(brain)
     system_sync.ensure_synced(root)   # brain nào cũng có đủ năng lực hệ thống (1 lần/process, rẻ)
     try:
@@ -208,14 +208,14 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
     # mỗi lần trên brain 30 skill. Lỗi thì để None và mỗi khối tự quét như cũ.
     # Quét LUÔN, kể cả khi bỏ khối router. Khối "NĂNG LỰC JAVIS HIỆN CÓ" chỉ ĐẾM skill và
     # liệt kê tên nhóm (vài chục ký tự), nên nó không phải chỗ tốn token; nhưng đưa cho nó một
-    # danh sách rỗng thì Javis sẽ tự khai là mình không có skill nào - một câu SAI, và sai theo
+    # danh sách rỗng thì Civi sẽ tự khai là mình không có skill nào - một câu SAI, và sai theo
     # hướng khiến nó đi tạo lại thứ đã có.
     try:
         _skills = skill_router.list_skills(root, _lma)
     except Exception:
         _skills = None
     try:
-        base += _javis_capability_summary(brain, _skills)   # chỉ mục năng lực LIVE (mọi engine biết Javis có gì)
+        base += _javis_capability_summary(brain, _skills)   # chỉ mục năng lực LIVE (mọi engine biết Civi có gì)
     except Exception:
         pass
     try:
@@ -224,7 +224,7 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
     except Exception:
         pass
     # Đồng hồ. Cùng một dòng với capsule của đường tiết kiệm (context_compiler.dong_ho), để
-    # bật hay tắt tiết kiệm thì Javis vẫn biết bây giờ mấy giờ y như nhau. Model không có
+    # bật hay tắt tiết kiệm thì Civi vẫn biết bây giờ mấy giờ y như nhau. Model không có
     # đồng hồ, và tool `javis_now` thì không phải đường nào cũng phát tool.
     # Khối NGÔN NGỮ + đồng hồ đi CÙNG NHAU và đi CUỐI, sát chỗ model bắt đầu trả lời.
     # Ngôn ngữ đặt ở cuối vì luật càng gần chỗ sinh chữ thì model càng ít trôi; đồng hồ
@@ -232,13 +232,13 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
     base += "\n\n# === BÂY GIỜ ===\n" + context_compiler.dong_ho(lang=_lma)
     base += lang_mod.khoi_ngon_ngu(_lq or lang_mod.LangDecision(_lma, "default", 1.0, True))
     try:
-        # 1 dòng MỨC DÙNG để Javis TRẢ LỜI được khi user hỏi "token tiêu bao nhiêu" (chi tiết ở panel).
+        # 1 dòng MỨC DÙNG để Civi TRẢ LỜI được khi user hỏi "token tiêu bao nhiêu" (chi tiết ở panel).
         _t = usage_store.summary().get("today", {}).get("total", {})
         if _t.get("in") or _t.get("out"):
             _c = f", ~${_t.get('cost', 0):.4f}" if _t.get("cost") else ""
-            base += (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Javis) ===\n"
+            base += (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Civi) ===\n"
                      f"{_t.get('in', 0):,} tokens in + {_t.get('out', 0):,} tokens out over "
-                     f"{_t.get('turns', 0)} turns{_c}. Javis MEASURES these tokens ITSELF; they are NOT the "
+                     f"{_t.get('turns', 0)} turns{_c}. Civi MEASURES these tokens ITSELF; they are NOT the "
                      f"subscription plan's quota (most providers do not expose account quotas through the "
                      f"API). Per-provider detail is in the 'Usage' panel of the dashboard.")
     except Exception:
@@ -246,7 +246,7 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
     return base
 
 def _javis_capability_summary(brain: str, skills=None) -> str:
-    """Bản LIVE gọn (capped) chèn vào system prompt: để engine nào cũng biết Javis có gì.
+    """Bản LIVE gọn (capped) chèn vào system prompt: để engine nào cũng biết Civi có gì.
     Skill nhiều -> chỉ đếm + nhóm (chi tiết ở Javis/index.md), tránh phình context.
     skills: cây skill đã quét sẵn, xem _gather_capabilities."""
     try:
@@ -524,8 +524,8 @@ class MainRenderingTests(unittest.TestCase):
         self.assertEqual(R.render_clock_language("FIXED CLOCK", "\nLANGUAGE"), "\n\n# === BÂY GIỜ ===\nFIXED CLOCK\nLANGUAGE")
         self.assertEqual(R.render_usage_block({}), "")
         self.assertEqual(R.render_usage_block({"in": 0, "out": 0, "turns": 2, "cost": 3.0}), "")
-        expected = ("\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Javis) ===\n"
-                    "1,234 tokens in + 5 tokens out over 2 turns, ~$0.1200. Javis MEASURES these tokens ITSELF; they "
+        expected = ("\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Civi) ===\n"
+                    "1,234 tokens in + 5 tokens out over 2 turns, ~$0.1200. Civi MEASURES these tokens ITSELF; they "
                     "are NOT the subscription plan's quota (most providers do not expose account quotas through the "
                     "API). Per-provider detail is in the 'Usage' panel of the dashboard.")
         self.assertEqual(R.render_usage_block({"in": 1234, "out": 5, "turns": 2, "cost": 0.12}), expected)

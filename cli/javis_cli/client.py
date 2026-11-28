@@ -1,4 +1,4 @@
-"""Lớp gọi HTTP tới máy chủ Javis. Không biết gì về cách hiển thị."""
+"""Lớp gọi HTTP tới máy chủ Civi. Không biết gì về cách hiển thị."""
 import json
 
 import httpx
@@ -12,7 +12,7 @@ class Client:
     def __init__(self, url: str, token: str = "", timeout: float = 900.0):
         if not url:
             raise LoiJavis(
-                "Chưa biết Javis của bạn ở đâu.\n"
+                "Chưa biết Civi của bạn ở đâu.\n"
                 "Chạy:  javis login <địa-chỉ>      ví dụ: javis login https://javis.example.com\n"
                 "Hoặc đặt biến môi trường JAVIS_URL.")
         self.url = url.rstrip("/")
@@ -85,5 +85,5 @@ class Client:
     def _loi_mang(self, e) -> str:
         return (f"Không kết nối được tới {self.url}.\n"
                 f"Chi tiết: {type(e).__name__}: {e}\n"
-                "Kiểm tra: Javis có đang chạy không, địa chỉ có đúng không, "
+                "Kiểm tra: Civi có đang chạy không, địa chỉ có đúng không, "
                 "và máy này có ra được tới đó không.")

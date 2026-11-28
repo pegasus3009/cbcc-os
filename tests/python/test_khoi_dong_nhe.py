@@ -47,7 +47,7 @@ def check(name, cond):
 # STARTUP_PACKAGES at the end catches a heavy library nobody has named here yet.
 NANG_PHAI_LUOI = {
     "edge_tts": "TTS (giọng đọc) - 944ms, kéo theo cả aiohttp",
-    "aiohttp": "chỉ đi kèm edge_tts, không code nào của Javis dùng trực tiếp",
+    "aiohttp": "chỉ đi kèm edge_tts, không code nào của Civi dùng trực tiếp",
     # 0.59.18: jsonschema ~50ms, chỉ hai hàm của capability_executor và một hàm của
     # readonly_orchestrator dùng, và cả ba chỉ chạy khi thật sự cấp/kiểm một capability lease.
     "jsonschema": "kiểm schema capability lease - ~50ms, chỉ dùng khi có lease",

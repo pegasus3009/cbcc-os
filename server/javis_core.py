@@ -1,20 +1,20 @@
-"""Javis Core: the built-in system assistant pinned in every brain (0.185.0).
+"""Civi: the built-in system assistant pinned in every brain (0.185.0).
 
 One definition for the whole platform, `system/agents/javis-core.md`, shipped with the app and read
 from there. It is never copied into a brain, so a release updates every brain at once, and nothing a
 person keeps in a brain (memory, lessons, chats) is touched by that update.
 
-Javis Core is not a persona agent. A chat with it is a normal Javis turn (CLAUDE.md, the brain's
+Civi is not a persona agent. A chat with it is a normal Civi turn (CLAUDE.md, the brain's
 MEMORY.md, every tool) plus one short block with its role (`prompt_block`). Its sessions live on the
 channel `agent:javis-core` so the Partners page, the inbox and the chat history treat them like an
 assistant's chats, while `workflow_chat.persona_cua_phien` reports no persona for that channel.
 
-Each brain has one DEFAULT Javis Core chat, the place reports without a target chat land in. The
+Each brain has one DEFAULT Civi chat, the place reports without a target chat land in. The
 pointer to it is kept in `STATE_DIR/javis_core.json` ({brain_key: session_id}). When that chat is
 deleted or archived, the next call makes a new empty one: deleted content is not brought back, and a
 new report never lands in a chat the person put away.
 
-Javis Core has no account of its own and grants no rights. Its turns run with the rights of the turn
+Civi has no account of its own and grants no rights. Its turns run with the rights of the turn
 that called it, like any other chat.
 """
 from __future__ import annotations
@@ -29,10 +29,10 @@ import fastyaml
 
 SLUG = "javis-core"
 CHANNEL = "agent:" + SLUG
-NAME = "Javis Core"
+NAME = "Civi"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFINITION_PATH = PROJECT_ROOT / "system" / "agents" / f"{SLUG}.md"
-BLOCK_TITLE = "JAVIS CORE"
+BLOCK_TITLE = "CIVI"
 
 _lock = threading.RLock()
 _def_cache: Dict[str, Any] = {"mtime": None, "value": None}
@@ -81,8 +81,8 @@ def definition() -> Dict[str, str]:
 
 
 def prompt_block(root: Any = None) -> str:
-    """The role block added to a Javis Core turn. With `root` (the brain the turn runs in) the instructions, name and
-    skills come from that brain's Javis Core file (owner, 05/11/2026), else from the platform definition. Empty when
+    """The role block added to a Civi turn. With `root` (the brain the turn runs in) the instructions, name and
+    skills come from that brain's Civi file (owner, 05/11/2026), else from the platform definition. Empty when
     there are no instructions at all."""
     if not root:
         body = definition()["body"]
@@ -97,8 +97,8 @@ def prompt_block(root: Any = None) -> str:
 
 def list_entry(last_chat_at: float = 0.0, root: Any = None) -> Dict[str, Any]:
     """The row GET /agents puts first. Same shape as a brain agent, plus the system flags. With `root` the name, role,
-    skills and avatar come from that brain's Javis Core file. The caller picks the role text for the screen language
-    (`role_text`). `system_name` is always "Javis Core"."""
+    skills and avatar come from that brain's Civi file. The caller picks the role text for the screen language
+    (`role_text`). `system_name` is always "Civi"."""
     d = definition()
     meta = read_core(root)[0] if root else {}
     me = identity(root) if root else {"name": "", "style": ""}
@@ -142,7 +142,7 @@ def _usable(row: Optional[dict], brain_key: str, same_brain: Callable[[str, str]
 
 def default_session(store: Any, brain_key: str, *, title: str = NAME,
                     same_brain: Optional[Callable[[str, str], bool]] = None) -> str:
-    """The id of this brain's default Javis Core chat, made when missing. Safe to call concurrently:
+    """The id of this brain's default Civi chat, made when missing. Safe to call concurrently:
     the check and the create run under one lock, so two callers never make two chats."""
     brain_key = str(brain_key or "")
     same = same_brain or (lambda a, b: a == b)
@@ -261,7 +261,7 @@ def ensure_file(root: Any) -> Optional[Path]:
 
 
 def read_core(root: Any):
-    """(meta, body) of the brain's Javis Core file, made when missing. ({}, definition body) without a brain."""
+    """(meta, body) of the brain's Civi file, made when missing. ({}, definition body) without a brain."""
     path = ensure_file(root)
     if path is None:
         return {}, definition()["body"]
@@ -302,7 +302,7 @@ def _read_extra(root: Any) -> Dict[str, Any]:
 
 
 def identity(root: Any) -> Dict[str, Any]:
-    """{'name', 'style', 'asked'} of Javis Core in the brain at `root`. Empty name = still called Javis Core."""
+    """{'name', 'style', 'asked'} of Civi in the brain at `root`. Empty name = still called Civi."""
     out: Dict[str, Any] = {"name": "", "style": "", "asked": False}
     if not str(root or "").strip():
         return out
@@ -352,12 +352,12 @@ def identity_block(root: Any) -> str:
     lines = []
     if me["name"]:
         lines.append(f"Your name in this brain: **{me['name']}** (set by the user). Call yourself by this name; "
-                     "\"Javis Core\" is now only the name of the system role.")
+                     "\"Civi Core\" is now only the name of the system role.")
     elif not me["asked"]:
         lines.append("You have NO name of your own yet. In your first answer, finish what the user asked (if "
                      "anything), then ask ONE short, friendly question: what they would like to call you, with 2-3 "
                      "suggested names that suit them. Call `javis_core_name` op=asked in that same turn. If they pick "
-                     "a name, save it with op=set name=...; if they skip it, keep the name Javis Core and do not ask "
+                     "a name, save it with op=set name=...; if they skip it, keep the name Civi and do not ask "
                      "again.")
     else:
         lines.append("You have no name of your own yet. Whenever the user gives you one, save it with "

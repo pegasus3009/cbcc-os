@@ -52,7 +52,7 @@ function duPhong(html) {
     duongDan(h) === THU_MUC + "/anh.jpg", duongDan(h));
   check("vẫn còn đường lui về gốc brain (note cũ đang trỏ kiểu đó)",
     duPhong(h).indexOf("anh.jpg") >= 0, duPhong(h).join(", "));
-  check("và đường lui vào attachments (nơi Javis cất ảnh nó sinh ra)",
+  check("và đường lui vào attachments (nơi Civi cất ảnh nó sinh ra)",
     duPhong(h).indexOf("attachments/anh.jpg") >= 0, duPhong(h).join(", "));
   check("có dựng ra thẻ <img> thật, không phải chữ trơ", /<img[^>]*class="chat-img"/.test(h));
 }

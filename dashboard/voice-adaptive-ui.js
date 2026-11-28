@@ -82,8 +82,8 @@
         if(mode==='observe'){controller.reset();return false;}
         if(!running())return false;
         if(controller.state==='SAVED_DRAFT') {
-          if(/^(?:javis|jarvis)(?:\s|[,!?]|$)/i.test(text.trim())) {
-            const addition=text.trim().replace(/^(?:javis|jarvis)(?:\s+ơi)?[\s,!?]*/i,'');
+          if(/^(?:civi|xi vi|si vi|javis|jarvis)(?:\s|[,!?]|$)/i.test(text.trim())) {
+            const addition=text.trim().replace(/^(?:civi|xi vi|si vi|javis|jarvis)(?:\s+ơi)?[\s,!?]*/i,'');
             resume();
             if(addition) input(addition);
           }

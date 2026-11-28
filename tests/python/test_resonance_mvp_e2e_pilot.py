@@ -7,7 +7,7 @@
 Không đặt JAVIS_RESONANCE_E2E thì bỏ qua (CI và tests/run.py không gọi gì). Kịch bản, hạn mức và kết quả các lần
 chạy ở docs/dev/resonance-mvp-e2e-pilot-plan.md.
 
-Bộ chạy dựng server Javis THẬT từ checkout này (tiến trình riêng, cổng 7791), JAVIS_STATE_DIR và BRAINS_DIR tạm,
+Bộ chạy dựng server Civi THẬT từ checkout này (tiến trình riêng, cổng 7791), JAVIS_STATE_DIR và BRAINS_DIR tạm,
 brain mặc định ("Brain Default", dashboard gọi tắt là "brain") bật Resonance, dữ liệu mô phỏng.
 
 An toàn chi phí (review e2e P1-1, P1-2), kiểm TRƯỚC khi gửi tin:
@@ -221,7 +221,7 @@ def auth_gate(cli: str) -> dict:
 
 
 class Server:
-    """Server Javis thật của checkout này. kill() giết CẢ CÂY tiến trình (mô phỏng sập máy, không tắt êm)."""
+    """Server Civi thật của checkout này. kill() giết CẢ CÂY tiến trình (mô phỏng sập máy, không tắt êm)."""
 
     def __init__(self, cli: str):
         self.n, self.proc, self.cli, self.started = 0, None, cli, []

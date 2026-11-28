@@ -1,17 +1,17 @@
-"""Javis KHÔNG được giẫm lên phiên đăng nhập Codex CLI giữ trong ~/.codex/auth.json (0.59.34).
+"""Civi KHÔNG được giẫm lên phiên đăng nhập Codex CLI giữ trong ~/.codex/auth.json (0.59.34).
 
     python tests/run.py codex_auth_khong_giam_len_nhau
 
 Lỗi gốc: `write_codex_auth()` ghi đè file đó VÔ ĐIỀU KIỆN ở MỖI lượt chat và chưa bao giờ đọc
-thứ đang nằm sẵn. Cộng với việc Javis tự refresh bằng bản sao trong settings.json, ta có hai
+thứ đang nằm sẵn. Cộng với việc Civi tự refresh bằng bản sao trong settings.json, ta có hai
 bên cùng ôm MỘT refresh_token. OpenAI huỷ mã cũ ngay khi nó được dùng, nên:
 
-    Javis ghi RT vào auth.json
+    Civi ghi RT vào auth.json
         -> Codex CLI chạy, tự refresh bằng RT đó, OpenAI cấp RT-moi và huỷ RT
-        -> settings.json của Javis vẫn giữ RT (đã chết)
-        -> lượt sau Javis refresh -> hỏng -> valid_creds trả access token HẾT HẠN
+        -> settings.json của Civi vẫn giữ RT (đã chết)
+        -> lượt sau Civi refresh -> hỏng -> valid_creds trả access token HẾT HẠN
         -> write_codex_auth ghi cặp token CHẾT đè lên RT-moi
-        -> cả Javis lẫn Codex CLI cùng mất phiên
+        -> cả Civi lẫn Codex CLI cùng mất phiên
 
 Đúng câu lỗi vụ 30/07 mà repo đã ghi lại: "your refresh token was already used. Please log out
 and sign in again" (xem CHANGELOG và test_connect_health.py).
@@ -98,7 +98,7 @@ check("auth.json nằm dưới CODEX_HOME chứ không phải ~/.codex cứng",
 _dat_javis("RT-cu", con_han=False)          # access token hết hạn -> lượt sau sẽ đi refresh
 _dat_dia("RT-moi")                           # Codex CLI vừa xoay, mã của Javis đã chết
 ok = openai_oauth.write_codex_auth()
-check("Codex xoay token rồi thì Javis KÉO VỀ, không ghi đè", ok is True)
+check("Codex xoay token rồi thì Civi KÉO VỀ, không ghi đè", ok is True)
 check("  -> auth.json giữ nguyên mã mới của Codex", _dia().get("refresh_token") == "RT-moi",
       _dia().get("refresh_token"))
 check("  -> settings.json đã đồng bộ sang mã mới", _javis().get("refresh_token") == "RT-moi",
@@ -124,7 +124,7 @@ ok = openai_oauth.write_codex_auth()
 check("phiên của tài khoản khác thì không ghi đè", ok is False)
 check("  -> auth.json vẫn là của tài khoản kia",
       _dia().get("refresh_token") == "RT-nguoi-khac" and _dia().get("account_id") == "acc-2", _dia())
-check("  -> và không kéo tài khoản lạ vào settings của Javis",
+check("  -> và không kéo tài khoản lạ vào settings của Civi",
       _javis().get("refresh_token") == "RT-javis", _javis().get("refresh_token"))
 
 # ---- 4. Javis CHƯA kết nối: phiên trên đĩa là của máy, không tự nhận ----
@@ -132,7 +132,7 @@ cfg = cfgmod.read_settings(); cfg["model"]["openai_oauth"] = openai_oauth._empty
 _dat_dia("RT-cua-may", account="acc-9")
 ok = openai_oauth.write_codex_auth()
 check("chưa kết nối thì không đụng vào phiên của máy", ok is False)
-check("  -> và KHÔNG tự nhận nó thành kết nối của Javis",
+check("  -> và KHÔNG tự nhận nó thành kết nối của Civi",
       not (_javis().get("refresh_token") or ""), _javis())
 
 # ---- 5. Đường THƯỜNG vẫn phải chạy: token còn hạn, đĩa trống -> ghi như cũ ----

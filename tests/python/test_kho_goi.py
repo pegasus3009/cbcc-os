@@ -4,7 +4,7 @@
 
 Không cần pytest, KHÔNG chạm mạng thật (mọi lần tải đều thay bằng hàm giả).
 
-Đây là đường đầu tiên trong Javis mà SERVER TỰ ĐI GỌI một địa chỉ nó không nghĩ ra, tức bề mặt
+Đây là đường đầu tiên trong Civi mà SERVER TỰ ĐI GỌI một địa chỉ nó không nghĩ ra, tức bề mặt
 SSRF đầu tiên. Rất cụ thể: `mcp_hub` đặt hub ở `http://127.0.0.1:7777/hub/mcp` và hub cầm toàn
 bộ khoá của người dùng; trên máy ảo đám mây thì `169.254.169.254` trả credential của chính máy
 đó. Nên phần lớn test này canh đúng một câu hỏi: có địa chỉ nào lọt vào trong nhà không.
@@ -265,7 +265,7 @@ check("và mọi địa chỉ tải trong đó là tuyệt đối, trỏ sang kh
 check("danh mục cũ tự nói là đã đông lại, để không ai thêm nhầm vào đó",
       "ĐÔNG LẠI" in (idx.get("_doc") or ""))
 # Gói thật đã dọn sang repo kho, nên repo này không còn ôm tệp .zip nào nữa.
-check("repo Javis OS không còn giữ tệp gói", not (ROOT / "system" / "packs").exists())
+check("repo CBCC OS không còn giữ tệp gói", not (ROOT / "system" / "packs").exists())
 
 # ============================================================
 # 4. Kho là MỘT kho, vào được từ tab của bốn trang năng lực
@@ -356,7 +356,7 @@ check("nút cài từ tệp .zip nằm trên thanh công cụ của lưới",
       src_js.index('data-kho-zip="1"') < src_js.index('id="pkGrid"'))
 # 0.384.0: the page header (VIEW_META) already reads "Javis Store", so the page body must not
 # repeat it as a second heading (owner, 2026-10-28).
-check("không lặp tiêu đề Javis Store trong thân trang", "◆ Javis Store" not in src_js)
+check("không lặp tiêu đề Kho CBCC OS trong thân trang", "◆ Kho CBCC OS" not in src_js)
 check("thanh tab của kho cố định khi cuộn",
       ".kho-thanh { position: sticky;" in (DASHBOARD / "console.css").read_text(encoding="utf-8"))
 check("phân trang 18 mục một trang", "const MOI_TRANG = 18;" in src_js)

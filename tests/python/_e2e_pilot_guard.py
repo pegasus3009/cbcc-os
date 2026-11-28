@@ -2,7 +2,7 @@
 gói thuê bao, không có đường sang API trả phí hay nhà cung cấp đám mây chưa duyệt.
 
 Ba lớp, đều không gọi model:
-1. clean_env: môi trường cho server sandbox như một Javis bình thường của người dùng (bỏ biến của phiên Claude Code
+1. clean_env: môi trường cho server sandbox như một Civi bình thường của người dùng (bỏ biến của phiên Claude Code
    đang chạy bộ chạy, khoá và bộ chọn nhà cung cấp).
 2. scan_settings: soát các nguồn settings Claude Code mà engine chat nạp (`setting_sources` user, project, local, và
    managed) tìm `apiKeyHelper`, lệnh làm mới credential đám mây, hay `env` chọn khoá/nhà cung cấp/đường gọi. Chỉ ghi

@@ -97,14 +97,14 @@ import config as cfgmod  # noqa: E402
 main_before = cfgmod.read_settings().get("model", {}).get("reasoning")
 r = client.post("/agents/javis-core/reasoning", data={"level": "low", "brain": B})
 mcfg = cfgmod.read_settings().get("model", {})
-check("Javis Core keeps its own level", r.status_code == 200 and mcfg.get("core_reasoning") == "low", (r.status_code, mcfg))
+check("Civi keeps its own level", r.status_code == 200 and mcfg.get("core_reasoning") == "low", (r.status_code, mcfg))
 check("...and the main chat's level is untouched", mcfg.get("reasoning") == main_before, mcfg)
-check("Javis Core follows the main chat's level until it has its own (owner 22/10/2026)",
+check("Civi follows the main chat's level until it has its own (owner 22/10/2026)",
       main._core_reasoning({"reasoning": "high"}) == "high" and main._core_reasoning({"reasoning": "high", "core_reasoning": "x"}) == "high"
       and main._core_reasoning({"reasoning": "high", "core_reasoning": "low"}) == "low")
 sc = main.get_store().create_session(brain=main._brain_key(B), engine="cli", channel="agent:javis-core")
 mc = client.get(f"/sessions/{sc}/meta").json()
-check("the model bar of a Javis Core chat reads Javis Core's level", mc.get("agent_slug") == "javis-core"
+check("the model bar of a Civi chat reads Civi's level", mc.get("agent_slug") == "javis-core"
       and mc.get("agent_reasoning") == "low", mc)
 sm = main.get_store().create_session(brain=main._brain_key(B), engine="cli")
 check("a main chat is not an assistant's chat", "agent_slug" not in client.get(f"/sessions/{sm}/meta").json())
@@ -165,7 +165,7 @@ src = (ROOT / "server" / "main.py").read_text(encoding="utf-8")
 check("an assistant's chat turn uses its own level",
       'return _agent_reasoning(_read_md(_agents_dir(row.get("brain") or "brain") / f"{persona[1]}.md")[0])' in src
       and "reasoning = _session_reasoning(mcfg," in src)
-check("a Javis Core chat turn uses Javis Core's level", "return _core_reasoning(mcfg or {})" in src)
+check("a Civi chat turn uses Civi's level", "return _core_reasoning(mcfg or {})" in src)
 
 print()
 if fails:

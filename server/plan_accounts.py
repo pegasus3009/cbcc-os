@@ -163,7 +163,7 @@ def _share_claude_mcp(src_home: Path, folder: Path) -> None:
 
 
 def mark_signed_in(provider: str, folder) -> None:
-    """Remember that Javis saw this account finish signing in (Claude on macOS keeps the token in the Keychain,
+    """Remember that Civi saw this account finish signing in (Claude on macOS keeps the token in the Keychain,
     so no file in the folder proves it)."""
     if not folder:
         return

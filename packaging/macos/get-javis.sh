@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# JAVIS OS - one-line install for macOS, no "cannot be opened" block
+# CBCC OS - one-line install for macOS, no "cannot be opened" block
 #
 #   curl -fsSL https://raw.githubusercontent.com/blogminhquy/javis-os/main/packaging/macos/get-javis.sh | bash
 #
@@ -21,7 +21,7 @@ cleanup() { [ -n "${MNT}" ] && hdiutil detach -quiet "${MNT}" 2>/dev/null; rm -r
 trap cleanup EXIT
 
 echo ""
-echo "  JAVIS OS: dang tai bo cai... (downloading)"
+echo "  CBCC OS: dang tai bo cai... (downloading)"
 curl -fL --progress-bar -o "${TMP}/JavisOS-macOS.dmg" "${URL}"
 MNT="$(hdiutil attach -nobrowse -readonly "${TMP}/JavisOS-macOS.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}')"
 [ -d "${MNT}/JAVIS OS.app" ] || { echo "The disk image has no JAVIS OS.app"; exit 1; }
@@ -33,14 +33,14 @@ DEST="/Applications"
 rm -rf "${DEST}/JAVIS OS.app"
 cp -R "${MNT}/JAVIS OS.app" "${DEST}/"
 xattr -dr com.apple.quarantine "${DEST}/JAVIS OS.app" 2>/dev/null || true
-echo "  Da chep JAVIS OS vao ${DEST} (copied to ${DEST})"
+echo "  Da chep CBCC OS vao ${DEST} (copied to ${DEST})"
 
 APP="${DEST}/JAVIS OS.app"
 if [ -d "${HOME}/JavisOS/.git" ] && [ -x "${HOME}/JavisOS/.venv/bin/python" ]; then
-  echo "  Javis da cai san, dang mo... (already installed, opening)"
+  echo "  Civi da cai san, dang mo... (already installed, opening)"
   open "${APP}"
   exit 0
 fi
 # First install in THIS window. stdin is the curl pipe, so give the installer the keyboard
-# back: install.sh asks for the Javis admin account and may ask for the Mac password.
+# back: install.sh asks for the Civi admin account and may ask for the Mac password.
 bash "${APP}/Contents/Resources/bootstrap.sh" < /dev/tty

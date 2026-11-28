@@ -240,7 +240,7 @@ def test_update_workflow_sua_dung_file_cu(tmp_path):
     assert fm["name"] == "Chuỗi bài chuẩn của tôi", "tên chủ đặt phải giữ nguyên"
     assert fm["status"] == "active", "workflow chủ đang bật thì sửa xong vẫn bật"
     assert fm["ghi_chu_rieng"] == "chủ tự thêm field này", "field lạ của chủ không được nuốt"
-    assert fm["learned_updated"], "phải đánh dấu Javis từng sửa"
+    assert fm["learned_updated"], "phải đánh dấu Civi từng sửa"
     assert "Mô tả của chủ." in body, "thân file chủ viết phải giữ"
     assert "## Lịch sử (tự học)" in body and "bước nghiên cứu thừa" in body
 

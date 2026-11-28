@@ -15,7 +15,9 @@ Trợ lý AI công vụ cho cán bộ, công chức, viên chức UBND xã, phư
 | Tên, logo | Tiêu đề, thanh trên, thanh bên, ứng dụng cài trên điện thoại (PWA), trình cài Windows đổi thành **CBCC OS**; logo mới | 0.1 |
 | Connector ẩn mặc định | Bản cài mới ẩn: Botcake, Google Ads, Google Analytics, Search Console, Substack, Cloudflare. Cài lại được từng cái ở trang Kết nối | 0.1 |
 | Kênh cập nhật | Nút Cập nhật, kiểm tra bản mới, bộ cài lấy mã từ **`pegasus3009/cbcc-os`**, không từ Javis gốc (kéo từ Javis gốc sẽ ghi đè mọi thay đổi công vụ) | 0.1 |
-| Bộ cài Windows | Cài vào `%USERPROFILE%\CBCCOS`, AppId riêng, tên CBCC OS | 0.1 |
+| Bộ cài Windows | Cài vào `%USERPROFILE%\CBCCOS`, AppId riêng, tên CBCC OS; tệp cài `CBCCOS-Setup.exe` | 0.1 |
+| Tên trợ lý | Mọi chữ hiển thị (giao diện, i18n, prompt hệ thống CLAUDE.md, thông báo) gọi trợ lý là **Civi**; "Javis OS" thành "CBCC OS", "Javis Store" thành "Kho CBCC OS". Từ đánh thức giọng nói nhận thêm "Civi" | 0.1 |
+| Lời mời gắn sao | Tắt mặc định (lời mời gắn sao repo Javis gốc) | 0.1 |
 
 Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
 
@@ -26,7 +28,7 @@ Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
 ```powershell
 irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 ```
-Hoặc tải `CBCCOS-Setup.exe` ở trang Releases (tên tệp giữ như Javis trong bản 0.1).
+Hoặc tải `CBCCOS-Setup.exe` ở trang Releases.
 
 **Sau khi cài:**
 1. Trình cài đặt lần đầu: đặt tài khoản, chọn mô hình AI, bấm "Tiếp: khai báo hồ sơ công vụ".
@@ -42,8 +44,9 @@ Hoặc tải `CBCCOS-Setup.exe` ở trang Releases (tên tệp giữ như Javis 
 ## Giới hạn đã biết
 - **Không cài chung một máy với Javis OS**: hai bản dùng chung cổng 7777 và tên mục tự khởi động `JavisOS`.
 - Trang hồ sơ công vụ lưu vào **brain mặc định**; tool `cbcc_ho_so` lưu vào brain của lượt chat.
-- Bộ cài vẫn tên `CBCCOS-Setup.exe`, bản cho macOS chưa đổi tên; linh vật ngôi sao của Javis vẫn hiện ở thanh bên (đổi được trong Cài đặt).
-- Phần lớn chữ trong giao diện vẫn gọi trợ lý là "Javis"; trợ lý Core đặt tên lại được ngay trong chat.
+- Bản cho macOS vẫn tên `JavisOS-macOS.dmg`.
+- Giữ nguyên chữ "Javis" có chủ đích: tên tool (`javis_*`), biến môi trường `JAVIS_*`, thư mục `<brain>/Javis/`, mã nguồn, tài liệu `docs/` và ghi công tác giả gốc. Đổi những thứ này sẽ làm hỏng brain cũ và khó kéo bản mới từ Javis.
+- Sửa tên khi nhận giọng nói (nghe nhầm thành "Giá vít"...) vẫn sửa về "Javis", chưa có bộ sửa riêng cho "Civi".
 - Rào Zalo không phân biệt "người dùng bấm đồng ý" với "model tự gửi trong lượt chat của chủ". Chốt chặn chính vẫn là mức quyền kết nối.
 - Đọc bộ đệm tin chung (`zalo_get_messages`) không lọc theo nhóm: tài khoản phụ chỉ nên tham gia nhóm công việc.
 

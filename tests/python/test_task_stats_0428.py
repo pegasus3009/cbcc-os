@@ -1,4 +1,4 @@
-"""Tasks page stats (0.428.0): what Javis did next to what the owner did, over any date range.
+"""Tasks page stats (0.428.0): what Civi did next to what the owner did, over any date range.
 
 Expected:
   - Kanban jobs count from their events (done, asked the owner, stopped, retried), with the assistant that ran them;
@@ -6,9 +6,9 @@ Expected:
   - reminders and page watches count from work_log (one line per run), plus the last run of a reminder fired before
     the log existed, never twice;
   - the owner's side counts one-off tasks done, repeating ticks (habits apart), and appointments that are over;
-  - Javis's share, time given back (minutes per kind, editable), the previous period of the same length, 8 weeks,
-    the 84-day map, habits' 30-day rate, projects, tasks moved twice or more and ideas Javis could take over;
-  - moving a one-off task to a later day counts a move; "Give to Javis" counts a hand-off.
+  - Civi's share, time given back (minutes per kind, editable), the previous period of the same length, 8 weeks,
+    the 84-day map, habits' 30-day rate, projects, tasks moved twice or more and ideas Civi could take over;
+  - moving a one-off task to a later day counts a move; "Give to Civi" counts a hand-off.
 
 Run:
     python tests/python/test_task_stats_0428.py
@@ -123,17 +123,17 @@ check("loops: one run done, the run starting with Lỗi counts as failed", ai["b
 check("reminders: the logged run counts once, the old one by its last run",
       ai["by_kind"]["reminder"]["n"] == 2 and ai["by_kind"]["notify"]["n"] == 1, ai["by_kind"])
 check("page watches count their alerts", ai["by_kind"]["watch"]["n"] == 1)
-check("Javis done = everything that finished well", ai["done"] == 2 + 1 + 2 + 1 + 1, ai["done"])
+check("Civi done = everything that finished well", ai["done"] == 2 + 1 + 2 + 1 + 1, ai["done"])
 check("time given back follows the minutes per kind",
       ai["saved"] == 2 * 20 + 5 + 2 * 10 + 2 + 3, ai["saved"])
 ag = {x["key"]: x for x in ai["agents"]}
-check("the assistant that ran a job is named, the rest is Javis Core",
+check("the assistant that ran a job is named, the rest is Civi",
       ag["kho"]["name"] == "Trợ lý Kho" and ag["kho"]["n"] == 1 and ag["core"]["n"] == ai["done"] - 1, ag)
 check("average run time from the jobs that report it", ai["avg_seconds"] in (40, 73), ai["avg_seconds"])
 check("owner: one task, four habit ticks, three chore ticks, one appointment", me["done"] == 1 + 4 + 3 + 1, me["done"])
-check("a tick Javis made on the owner's word is counted apart", me["javis_ticks"] == 1)
+check("a tick Civi made on the owner's word is counted apart", me["javis_ticks"] == 1)
 check("on time: the task done a day late is late", me["on_time"] is not None and me["on_time"] < 100)
-check("Javis's share", ai["share"] == round(100 * ai["done"] / (ai["done"] + me["done"])))
+check("Civi's share", ai["share"] == round(100 * ai["done"] / (ai["done"] + me["done"])))
 check("hand-offs are counted", ai["handoffs"] == 1)
 check("the map covers 84 days ending on the last day", len(me["heat"]) == 84 and me["heat"][-1]["d"] == d(0))
 check("8 weeks, the last one ending on the last day", len(s["weeks"]) == 8 and s["weeks"][-1]["to"] == d(0)

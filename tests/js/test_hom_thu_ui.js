@@ -53,7 +53,7 @@ check("CANARY: mở thư gọi JavisSessions.open (quay về hội thoại đã 
   /window\.JavisSessions\.open\(item\.session_id\)/.test(noti));
 check("CANARY: KHÔNG mở hội thoại mới khi đọc thư",
   noti.indexOf("JavisSessions.new()") === -1);
-check("0.191.0: thư không gắn hội thoại thì mở trong Javis Core (chép sang đó một lần, kèm nguồn)",
+check("0.191.0: thư không gắn hội thoại thì mở trong Civi (chép sang đó một lần, kèm nguồn)",
   /if \(!item\.session_id\) \{ closePanel\(\); hoiCore\("inbox", item\.id\); return; \}/.test(noti));
 
 // ---- 3. Đã-đọc nằm ở server ----
@@ -112,7 +112,7 @@ check("trả kèm Service-Worker-Allowed: /", main.indexOf('"Service-Worker-Allo
 check("client đăng ký đúng /sw.js với scope /", /register\("\/sw\.js", \{ scope: "\/" \}\)/.test(push));
 check("sw.js có handler push + notificationclick",
   sw.indexOf('addEventListener("push"') !== -1 && sw.indexOf('addEventListener("notificationclick"') !== -1);
-check("CANARY: bấm thông báo thì FOCUS tab Javis đang mở, không đẻ tab thứ hai",
+check("CANARY: bấm thông báo thì FOCUS tab Civi đang mở, không đẻ tab thứ hai",
   sw.indexOf("c.focus()") !== -1 && sw.indexOf("matchAll") !== -1);
 // 0.418.0: một ngoại lệ HẸP (chủ repo duyệt 30/10/2026, giai đoạn 3 hiệu năng): chỉ trang "/" và từ điển i18n, LUÔN hỏi
 // máy chủ trước, bản đã giữ chỉ dùng khi máy chủ không với tới được. Hành vi chạy thật ở test_hieu_nang_gd3.js.

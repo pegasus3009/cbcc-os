@@ -104,7 +104,7 @@ check("và đường dẫn theo TRẦN để giao diện mở thẳng được",
       == main._files_rel(_ceil, broot / "05 - Projects" / "ke-hoach.md"))
 
 # ---- 3. Link -----------------------------------------------------------------
-check("link của Javis có", "https://elegant.vn/" in links)
+check("link của Civi có", "https://elegant.vn/" in links)
 check("link người dùng gửi cũng có", "https://moc-viet.vn/bang-gia" in links)
 check("link nhắc hai lần chỉ hiện một dòng", links.count("https://moc-viet.vn/bang-gia") == 1)
 _vai = {l["url"]: l["vai"] for l in d.get("links", [])}

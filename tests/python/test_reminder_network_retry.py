@@ -120,7 +120,7 @@ async def run():
     check("error is recorded on the record", "getaddrinfo" in rec.get("error", ""))
     check("the run carried the reminder's ledger job",
           seen == [reminders.ledger_job("r_net", rem["due_at"])])
-    check("one warning went to Javis Core (empty chat id) saying it will retry",
+    check("one warning went to Civi (empty chat id) saying it will retry",
           len(sent) == 1 and sent[0]["chat_id"] == ""
           and ("try again" in sent[0]["text"].lower() or "thử lại" in sent[0]["text"]))
     check("the chat card of the warning is failed", sent[0]["viec"]["status"] == "failed")

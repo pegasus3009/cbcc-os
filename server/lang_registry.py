@@ -268,7 +268,7 @@ def reply_code(code: str) -> str:
     """A reply-language code ("ja", "zh-tw") for any spelling ("ja-JP", "zh_Hant", "FIL"), "" when unknown.
 
     Wider than `chuan_hoa`, which only knows the languages with a full registry entry. Use this
-    where a person NAMES the language Javis answers in; use `chuan_hoa` for the interface.
+    where a person NAMES the language Civi answers in; use `chuan_hoa` for the interface.
     """
     s = str(code or "").strip().lower().replace("_", "-")
     if not s:

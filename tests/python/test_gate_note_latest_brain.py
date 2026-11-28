@@ -1,4 +1,4 @@
-"""Javis Gate notes open in the brain the owner used last, not in a pinned chat's brain (#1726).
+"""Civi Gate notes open in the brain the owner used last, not in a pinned chat's brain (#1726).
 
     python tests/run.py gate_note_latest_brain -v      (no network)
 

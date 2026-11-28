@@ -5,7 +5,7 @@
 The .exe and .dmg are only built on Windows and macOS runners (desktop-installers.yml, which
 also does a real install on Windows). This Linux test guards the invariants whose breakage
 installs fine and fails later, where nobody looks:
-- the shortcut must open Javis WITHOUT restarting it (start-javis.vbs always kills first);
+- the shortcut must open Civi WITHOUT restarting it (start-javis.vbs always kills first);
 - the code must be a git clone in a folder the app and the uninstaller agree on, or the
   Update button stops working and the uninstaller loses track of the brain;
 - Windows script files must stay ASCII (PowerShell 5.1 and wscript read them as ANSI), and the
@@ -71,7 +71,7 @@ check("every wscript shortcut in the installer runs open-javis.vbs, never start-
       shortcut_lines)
 check("the 'open now' checkbox also uses open-javis.vbs and only after a good bootstrap",
       re.search(r'^Filename: "\{sys\}\\wscript\.exe";.*open-javis\.vbs.*postinstall.*Check: BootstrapOk', iss, re.M) is not None)
-check("CANARY: macOS launcher hands an installed Javis to bin/javis-start.sh (opens, never restarts)",
+check("CANARY: macOS launcher hands an installed Civi to bin/javis-start.sh (opens, never restarts)",
       'exec "${JAVIS_HOME}/bin/javis-start.sh"' in launcher)
 
 # ---- one folder, agreed on everywhere ----
@@ -90,7 +90,7 @@ for name, src in (("bootstrap.ps1", boot), ("bootstrap.sh", boot_sh)):
     check(f"{name} does not shallow-clone (--depth breaks the updater merge)",
           not any("git clone" in ln and "--depth" in ln for ln in src.splitlines()))
     check(f"{name} leaves an existing clone alone (it holds the brain)", ".git" in src and "giu nguyen" in src)
-    check(f"{name} refuses to clone over a non-empty folder", "khong phai ban Javis" in src)
+    check(f"{name} refuses to clone over a non-empty folder", "khong phai ban Civi" in src)
 check("bootstrap.ps1 hands over to install.ps1 -NoStart and checks its exit code",
       '-File `"$inst`" -NoStart"' in boot and "if ($instCode -ne 0)" in boot.split("install.ps1")[-1])
 check("bootstrap.sh runs install.sh", "bash ./install.sh" in boot_sh)
@@ -99,7 +99,7 @@ check("bootstrap.sh runs install.sh", "bash ./install.sh" in boot_sh)
 m = re.search(r'_AUTOSTART_NAME = "([^"]+)"', main_py)
 check("uninstaller removes the same Run entry the app writes",
       m is not None and f"CurrentVersion\\Run', '{m.group(1)}'" in iss, m and m.group(1))
-check("uninstaller stops Javis first", "stop-javis.ps1" in iss and "usUninstall" in iss)
+check("uninstaller stops Civi first", "stop-javis.ps1" in iss and "usUninstall" in iss)
 check("uninstaller keeps the brain folder and says where it is", "DataKept" in iss and "[UninstallDelete]" in iss
       and "JavisOS" not in iss.split("[UninstallDelete]")[1].split("[Code]")[0])
 
@@ -214,7 +214,7 @@ check("CI signs only with the certificate secrets and checks the signature",
 check("CI never prints the certificate to the log (written to a file, removed after)",
       "WriteAllBytes($pfx" in wf and "Remove-Item $pfx" in wf)
 build_dmg = BUILD_DMG.read_text(encoding="utf-8")
-check(".dmg mounts with the Javis icon (.VolumeIcon.icns + custom-icon flag)",
+check(".dmg mounts with the Civi icon (.VolumeIcon.icns + custom-icon flag)",
       ".VolumeIcon.icns" in build_dmg and "-a C" in build_dmg and "UDRW" in build_dmg)
 
 # ---- one-line installs, no SmartScreen / Gatekeeper block (0.439.1) ----
@@ -450,7 +450,7 @@ check("the code signing policy carries the SignPath wording, the team roles and 
       "[SignPath Foundation](https://signpath.org/)" in policy
       and "Committers and reviewers" in policy and "Approvers" in policy and "## Privacy policy" in policy
       and "will not transfer any information to other networked systems unless specifically requested" in policy)
-check("the privacy policy says what Javis fetches on its own, auto-updates included",
+check("the privacy policy says what Civi fetches on its own, auto-updates included",
       "pypi.org" in privacy and "raw.githubusercontent.com" in privacy and "JAVIS_CLAUDE_AUTO_UPDATE=0" in privacy
       and "JAVIS_AGY_AUTO_UPDATE=0" in privacy)
 check("the privacy policy names switches that exist",

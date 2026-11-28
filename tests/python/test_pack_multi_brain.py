@@ -62,7 +62,7 @@ try:
     check("both brains count", pack_vault.con_lai(pid)["present"] == 4
           and pack_vault.con_lai(pid, str(brain_a))["present"] == 2)
     so = pack_vault.doc_so(pid)
-    check("the old top-level keys mirror the first brain for an older Javis",
+    check("the old top-level keys mirror the first brain for an older Civi",
           so.get("brain") == str(brain_a) and "skills/humanizer" in (so.get("items") or {}), so.keys())
     check("the Auto registry sees the pack's agent in each brain",
           pack_vault.agent_packs(str(brain_a)).get("bien-tap") == pid

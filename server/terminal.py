@@ -3,7 +3,7 @@
 
 Vì sao có file này
 ------------------
-Javis chạy phần lớn trên VPS. Rất nhiều việc vặt của chủ máy (kéo code mới, xem log, chạy
+Civi chạy phần lớn trên VPS. Rất nhiều việc vặt của chủ máy (kéo code mới, xem log, chạy
 `agy` để đăng nhập Antigravity, cài một CLI) vẫn phải mở SSH ở một cửa sổ khác. Tab Code đưa
 đúng cái terminal đó vào trong dashboard.
 
@@ -106,7 +106,7 @@ def shell_argv() -> list[str]:
 
 
 def _khong_co_trinh_duyet() -> bool:
-    """Máy chạy Javis có mở nổi một trình duyệt mà NGƯỜI DÙNG NHÌN THẤY không.
+    """Máy chạy Civi có mở nổi một trình duyệt mà NGƯỜI DÙNG NHÌN THẤY không.
 
     Câu hỏi này quyết định luồng đăng nhập OAuth của mọi CLI chạy trong tab Code, xem `_env`.
 
@@ -195,7 +195,7 @@ def _lenh_moi_dau() -> str:
     Windows mặc định trả output theo codepage OEM của máy (tiếng Việt hay là cp1258/cp437),
     trong khi ở đây output được giải mã bằng UTF-8. Không bảo nó đổi thì mọi dòng có dấu về
     tới trình duyệt là một mớ ký tự lạ - hỏng lặng lẽ, và hỏng đúng với người dùng chính của
-    Javis. Một dòng lệnh chữa được, nên chữa.
+    Civi. Một dòng lệnh chữa được, nên chữa.
 
     Chưa chạy thử được trên Windows từ môi trường này. Nếu bản PowerShell nào không nuốt được
     câu lệnh, người dùng thấy MỘT dòng lỗi ở đầu màn hình rồi mọi thứ chạy tiếp - lộ ra chứ
@@ -523,7 +523,7 @@ class Phien:
 
         Đây là câu hỏi phải hỏi trước mỗi `killpg`, và nó không thừa: lúc viết test cho nhánh
         ống trên Linux, `killpg` đã bắn SIGHUP vào nhóm của chính tiến trình gọi và giết luôn
-        cả lượt chạy test. Trong Javis thật thì nhánh POSIX luôn setsid nên chuyện đó không
+        cả lượt chạy test. Trong Civi thật thì nhánh POSIX luôn setsid nên chuyện đó không
         tới được - nhưng "không tới được" mà sai thì mất cả server, nên chốt bằng điều kiện
         chứ không bằng niềm tin."""
         try:

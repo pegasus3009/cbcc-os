@@ -1,7 +1,7 @@
 ' ============================================
-'  JAVIS OS - open like an app (what the Desktop and Start menu shortcuts run)
+'  CBCC OS - open like an app (what the Desktop and Start menu shortcuts run)
 '
-'  Javis already running: only opens the window. Not running: starts it hidden through
+'  Civi already running: only opens the window. Not running: starts it hidden through
 '  start-javis.vbs /open, which waits for the server and then opens the window.
 '
 '  Why not point the shortcut straight at start-javis.vbs: that script ALWAYS stops the old

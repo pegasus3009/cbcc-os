@@ -110,12 +110,12 @@ check("nhận hơi rộng là CỐ Ý (tên nối bằng khoảng trắng vẫn 
 cfg = {"name": "Nori VQT Piano", "reply_policy": {"aliases": ["cô Nori"]}}
 b7 = bot(cfg_fn=lambda: cfg)
 b7.bot_username = "bot.baMmUmzw"
-check("#885: a tag by display name (Zalo's 'Bot ' prefix + Javis name) is a call",
+check("#885: a tag by display name (Zalo's 'Bot ' prefix + Civi name) is a call",
       b7._co_nhac_ten({"text": "@Bot Nori VQT Piano cho hỏi lịch học"}))
 check("#885: double spaces inside the tag still match", b7._co_nhac_ten({"text": "@Bot  Nori   VQT Piano ơi"}))
-check("#885: a tag by the exact Javis name or an owner alias is a call",
+check("#885: a tag by the exact Civi name or an owner alias is a call",
       b7._co_nhac_ten({"text": "@Nori VQT Piano"}) and b7._co_nhac_ten({"text": "hỏi @cô Nori nhé"}))
-check("#885: the Javis name without '@' is not a tag (a person may share it)",
+check("#885: the Civi name without '@' is not a tag (a person may share it)",
       not b7._co_nhac_ten({"text": "Nori VQT Piano học hôm nay vui lắm"}))
 check("#885: a longer name glued on is not this bot", not b7._co_nhac_ten({"text": "@Bot Nori VQT PianoX"}))
 check("#885: the handle still works", b7._co_nhac_ten({"text": "bot.baMmUmzw ơi"}))

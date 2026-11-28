@@ -6,13 +6,13 @@ Customer report 2026-10-04 (Windows, 0.71.0): every ChatGPT turn died with
 "Codex lỗi (exit 1): WARNING: proceeding, even though we could not create PATH aliases: Could not
 find home directory". Codex finds home with `dirs::home_dir()`, which on Windows asks the user
 profile API and ignores USERPROFILE, so a broken or temporary profile leaves Codex blind while
-Javis (which reads USERPROFILE/HOME) still sees the ChatGPT sign-in. Javis now hands Codex an
+Civi (which reads USERPROFILE/HOME) still sees the ChatGPT sign-in. Civi now hands Codex an
 explicit CODEX_HOME on every spawn.
 
 Checks:
   1. codex_env sets CODEX_HOME to <home>/.codex and creates it (Codex canonicalizes it).
   2. A CODEX_HOME the user set is left alone.
-  3. Javis not knowing home either adds nothing.
+  3. Civi not knowing home either adds nothing.
   4. CodexCLI.query really passes it: a fake Codex that fails exactly like the customer's
      without CODEX_HOME answers normally.
   5. The home-directory failure shows a plain-language message, raw Codex lines kept.

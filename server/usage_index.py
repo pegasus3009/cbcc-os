@@ -1180,13 +1180,13 @@ def luot_theo_ngay(period: str = "this_month", nguon: tuple = ("javis",),
 
     Vi sao khong dung thang `summary()["timeseries"]["turns"]`: no cong turns cua MOI dong,
     trong do co source='manual' - la nhung phien nguoi dung tu mo `claude` trong terminal o
-    bat ky repo nao tren cung may. Nhung luot do KHONG di qua prompt cua Javis, nen che do
-    tiet kiem cua Javis khong he lam chung re di. Nhan chung vao la thoi phong con so tiet
-    kiem len nhieu lan, va tren mot may vua dung Javis vua dung Claude Code tay thi phan thoi
+    bat ky repo nao tren cung may. Nhung luot do KHONG di qua prompt cua Civi, nen che do
+    tiet kiem cua Civi khong he lam chung re di. Nhan chung vao la thoi phong con so tiet
+    kiem len nhieu lan, va tren mot may vua dung Civi vua dung Claude Code tay thi phan thoi
     phong con lon hon phan that.
 
     Bo luon 'subagent': agent con do engine tu de ra mang prompt rieng cua no, khong phai goi
-    ngu canh ma muc tiet kiem cua Javis cat. Tha dem thieu con hon khoe thua.
+    ngu canh ma muc tiet kiem cua Civi cat. Tha dem thieu con hon khoe thua.
     """
     (cs, ce), _prev = resolve_period(period, today)
     where = ["day BETWEEN ? AND ?"]

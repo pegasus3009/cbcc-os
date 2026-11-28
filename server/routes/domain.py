@@ -68,9 +68,9 @@ def _domain_deploy_target(request: Request = None):
 
 def _detect_public_ip():
     """This server's public address, or None. BLOCKING (DNS plus up to three HTTPS requests): call it in a thread,
-    never on the event loop. Owner report 25/10/2026: every page that opened Javis asked /domain/status, which ran this
+    never on the event loop. Owner report 25/10/2026: every page that opened Civi asked /domain/status, which ran this
     on the loop; on a server whose DNS or outbound HTTPS is slow that froze the whole server for 12 to 24 seconds, and
-    everyone else's live socket missed its pong ("Mất kết nối" as soon as another person opened Javis)."""
+    everyone else's live socket missed its pong ("Mất kết nối" as soon as another person opened Civi)."""
     import time as _t
     c = _PUBLIC_IP_CACHE
     if c["ip"] and _t.time() - c["ts"] < PUBLIC_IP_TTL:
@@ -115,9 +115,9 @@ def hostinger_names(base: str, label: str) -> list:
 
     `label.base`, then for the default instance the bare `base` too. 0.304.0: no DNS guessing any more. 0.302.0 picked
     ONE name by comparing addresses, and the gateway's lookup read the VPS's /etc/hosts first (Ubuntu maps its own
-    hostname to 127.0.1.1), so Caddy got a certificate for srv123.hstgr.cloud while Javis checked javis.srv123...:
+    hostname to 127.0.1.1), so Caddy got a certificate for srv123.hstgr.cloud while Civi checked javis.srv123...:
     nobody was moved to https (owner report 24/10/2026, Ubuntu 26). The gateway now serves both names; whichever DNS
-    sends to this VPS gets a certificate, and Javis tries them in this order.
+    sends to this VPS gets a certificate, and Civi tries them in this order.
     """
     if not base:
         return []
@@ -144,7 +144,7 @@ def hostinger_suggestion(ip, ptr_lookup=None) -> str:
 
     0.302.0 (owner 24/10/2026: Open in hPanel led to localhost). Hostinger does not tell a pasted compose its VPS
     hostname (TRAEFIK_HOST and HOSTNAME are not set for Compose-from-URL), so the owner had to dig the
-    srv<id>.hstgr.cloud name out of hPanel. Hostinger's reverse DNS of the VPS IP carries that name, so Javis can
+    srv<id>.hstgr.cloud name out of hPanel. Hostinger's reverse DNS of the VPS IP carries that name, so Civi can
     offer the exact line to paste.
     """
     names = hostinger_names(_hostinger_base(ip, ptr_lookup), _instance_label())
@@ -202,7 +202,7 @@ async def _answers_as_me(url: str) -> bool:
 
 
 async def _auto_link() -> str:
-    """The first candidate link that answers as THIS Javis over valid https, or "" (cached a few minutes)."""
+    """The first candidate link that answers as THIS Civi over valid https, or "" (cached a few minutes)."""
     import asyncio as _aio
     import time as _t
     now = _t.time()
@@ -242,7 +242,7 @@ PROBE_CODES = ("ok", "no_route", "cert_pending", "bad_gateway", "other_javis", "
 
 
 def _classify_answer(status: int, body: str, verified: bool) -> str:
-    """Code for an HTTP answer to /tls-check. Pure, so tests can feed it real Traefik and Javis answers."""
+    """Code for an HTTP answer to /tls-check. Pure, so tests can feed it real Traefik and Civi answers."""
     text = (body or "").strip()
     javis_json = text.startswith("{") and '"ok"' in text
     if status == 200 and javis_json and '"ok": true' in text.replace('":true', '": true'):
@@ -270,23 +270,23 @@ def _probe_reason(code: str, hostinger: bool) -> str:
         return localefmt.chu("DNS đã tới máy chủ nhưng proxy phía trước chưa có đường cho tên miền này.",
                              "DNS reaches the server but the proxy in front has no route for this domain.")
     if code == "cert_pending":
-        return localefmt.chu("Đường đã thông tới Javis nhưng chứng chỉ chưa cấp xong. Đợi vài phút rồi Kiểm tra lại; "
+        return localefmt.chu("Đường đã thông tới Civi nhưng chứng chỉ chưa cấp xong. Đợi vài phút rồi Kiểm tra lại; "
                              "lâu hơn 10 phút thì xem cổng 80 có mở cho Let's Encrypt không.",
-                             "The route reaches Javis but the certificate is not issued yet. Wait a few minutes and "
+                             "The route reaches Civi but the certificate is not issued yet. Wait a few minutes and "
                              "check again; after 10 minutes, check that port 80 is open for Let's Encrypt.")
     if code == "bad_gateway":
-        return localefmt.chu("Proxy đã nhận tên miền nhưng không gọi được Javis (502). Kiểm tra container Javis đang "
+        return localefmt.chu("Proxy đã nhận tên miền nhưng không gọi được Civi (502). Kiểm tra container Civi đang "
                              "chạy và nhãn loadbalancer.server.port=7777.",
-                             "The proxy knows the domain but cannot reach Javis (502). Check that the Javis "
+                             "The proxy knows the domain but cannot reach Civi (502). Check that the Civi "
                              "container is running and loadbalancer.server.port=7777.")
     if code == "other_javis":
-        return localefmt.chu("Tên miền này đang mở một bản Javis KHÁC (ví dụ stack thứ hai trên cùng VPS). Kiểm tra "
+        return localefmt.chu("Tên miền này đang mở một bản Civi KHÁC (ví dụ stack thứ hai trên cùng VPS). Kiểm tra "
                              "DOMAIN_NAME của từng stack.",
-                             "This domain opens a DIFFERENT Javis (for example a second stack on the same VPS). "
+                             "This domain opens a DIFFERENT Civi (for example a second stack on the same VPS). "
                              "Check each stack's DOMAIN_NAME.")
     if code in ("other_site", "cert_invalid"):
-        return localefmt.chu("Tên miền đang mở một trang khác, không phải Javis này. Kiểm tra bản ghi DNS và cấu hình "
-                             "proxy.", "The domain opens another site, not this Javis. Check the DNS record and the "
+        return localefmt.chu("Tên miền đang mở một trang khác, không phải Civi này. Kiểm tra bản ghi DNS và cấu hình "
+                             "proxy.", "The domain opens another site, not this Civi. Check the DNS record and the "
                              "proxy setup.")
     if hostinger:
         return localefmt.chu("Không kết nối được cổng 443 của VPS.", "Cannot connect to the VPS on port 443.")
@@ -341,16 +341,16 @@ def _make_router() -> APIRouter:
 
     @router.get("/domain/whoami")
     async def domain_whoami():
-        """Public: lets /domain/auto tell this Javis apart from anything else answering on a candidate link."""
+        """Public: lets /domain/auto tell this Civi apart from anything else answering on a candidate link."""
         return JSONResponse({"id": _WHOAMI})
 
     @router.get("/domain/auto")
     async def domain_auto(request: Request):
-        """Public: the https link a browser that opened Javis by IP should move to, or "" (0.302.0).
+        """Public: the https link a browser that opened Civi by IP should move to, or "" (0.302.0).
 
         Owner 24/10/2026: "khi cài nó tự cài 1 đường dẫn của vps hostinger sẵn để khách hàng mở luôn". hPanel's Open
         reaches http://<ip>:7777; the page asks here and moves to https://javis.srv<id>.hstgr.cloud (served by the
-        gateway, or by Traefik with DOMAIN_NAME) once that link answers as THIS Javis over a valid certificate.
+        gateway, or by Traefik with DOMAIN_NAME) once that link answers as THIS Civi over a valid certificate.
         Hostinger stack only, cached a few minutes.
         """
         if _domain_deploy_target(request) != "hostinger":
@@ -435,8 +435,8 @@ def _make_router() -> APIRouter:
             return JSONResponse({
                 "ok": False,
                 "error": localefmt.chu(
-                    "Hostinger quản lý HTTPS bằng Traefik. Hãy đặt DOMAIN_NAME trong Docker Manager rồi Redeploy; Javis không thể sửa route của hPanel từ bên trong container.",
-                    "Hostinger manages HTTPS with Traefik. Set DOMAIN_NAME in Docker Manager and Redeploy; Javis cannot change hPanel routes from inside the container."),
+                    "Hostinger quản lý HTTPS bằng Traefik. Hãy đặt DOMAIN_NAME trong Docker Manager rồi Redeploy; Civi không thể sửa route của hPanel từ bên trong container.",
+                    "Hostinger manages HTTPS with Traefik. Set DOMAIN_NAME in Docker Manager and Redeploy; Civi cannot change hPanel routes from inside the container."),
                 "hostinger": True,
                 "domain": custom,
                 "docs": "https://github.com/blogminhquy/javis-os/blob/main/docs/15-thuong-hieu-ten-mien.md",

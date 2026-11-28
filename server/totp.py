@@ -1,4 +1,4 @@
-"""Mã xác thực 2 lớp (TOTP - RFC 6238) cho cổng đăng nhập Javis.
+"""Mã xác thực 2 lớp (TOTP - RFC 6238) cho cổng đăng nhập Civi.
 
 Module này CỐ Ý thuần tuý: chỉ toán và chuỗi, không đọc/ghi cấu hình, không import `config`.
 Nơi lưu secret và mã khôi phục là `config.py`; nơi ráp vào cổng đăng nhập là `main.py`. Tách
@@ -93,7 +93,7 @@ def _sach(s: str) -> str:
     return "".join(ch for ch in s if ch.isprintable() and ch != ":").strip()
 
 
-def otpauth_uri(secret: str, ten_dang_nhap: str, ten_workspace: str = "Javis OS") -> str:
+def otpauth_uri(secret: str, ten_dang_nhap: str, ten_workspace: str = "CBCC OS") -> str:
     """Chuỗi `otpauth://` để app Authenticator quét QR hoặc nhập tay.
 
     CHỈ kèm `algorithm`/`digits`/`period` khi chúng KHÁC mặc định. Ba giá trị SHA1 / 6 số /

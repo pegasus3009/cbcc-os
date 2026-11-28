@@ -2,7 +2,7 @@
 
     python tests/run.py messenger_post_card
 
-A user asked why Javis answered a Facebook comment without showing which post it was under, while Pancake shows the
+A user asked why Civi answered a Facebook comment without showing which post it was under, while Pancake shows the
 post's picture, its first words and a link to it. No network: Graph is faked. Guarded:
 
   1. Reading the card: a Facebook post gives its words, link and picture; a post with no words of its own takes its

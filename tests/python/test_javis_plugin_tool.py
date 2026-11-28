@@ -1,4 +1,4 @@
-"""javis_plugin: Javis creates, reads and edits user plugins in place from chat (2026-10-25).
+"""javis_plugin: Civi creates, reads and edits user plugins in place from chat (2026-10-25).
 
     python tests/run.py javis_plugin_tool
 

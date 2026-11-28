@@ -1,10 +1,10 @@
-"""Cài được NHIỀU bản Javis trên cùng một VPS, mỗi bản một link riêng.
+"""Cài được NHIỀU bản Civi trên cùng một VPS, mỗi bản một link riêng.
 
     python tests/run.py nhieu_ban
 
 Không cần pytest, không cần Docker, không chạm mạng.
 
-Bối cảnh (chủ repo báo, 2026-08-12): "Javis đang không cài được nhiều bản trên cùng 1 VPS".
+Bối cảnh (chủ repo báo, 2026-08-12): "Civi đang không cài được nhiều bản trên cùng 1 VPS".
 Bản thân app đã đa-bản-được từ lâu (JAVIS_PORT, JAVIS_STATE_DIR đều đọc từ biến môi trường);
 chỗ chặn nằm hết ở FILE CÀI ĐẶT, và đều là cùng một loại lỗi: một cái tên hoặc một con số bị
 đóng cứng ở nơi Docker/Traefik/systemd định danh theo phạm vi TOÀN MÁY.

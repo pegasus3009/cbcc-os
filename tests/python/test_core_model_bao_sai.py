@@ -1,10 +1,10 @@
-"""Javis Core chọn model và bớt thông báo đăng nhập báo sai (0.402.0; chủ repo 29/10/2026: "Jarvis Core đang không có cài
+"""Civi chọn model và bớt thông báo đăng nhập báo sai (0.402.0; chủ repo 29/10/2026: "Jarvis Core đang không có cài
 đặt được model", "nhiều thông báo đặt là sign in nhưng mà nó vẫn hiện thông báo").
 
     python tests/run.py core_model_bao_sai
 
 Spec: docs/dev/2026-10-javis-core-chi-huy-thong-bao.md mục 1 và 2. Không mạng, không model.
-- Mọi chat Javis Core theo ghim của Core (`model.core_provider/core_model`), không ghim thì theo model chính, ghim riêng
+- Mọi chat Civi theo ghim của Core (`model.core_provider/core_model`), không ghim thì theo model chính, ghim riêng
   của một chat bị bỏ qua; chọn model trên thanh model của chat Core là ghim cho cả Core; "Theo model chính" gỡ ghim;
   chat Core không bị đóng dấu model ở lượt đầu; meta trả ghim của Core.
 - Đèn não chỉ dò lỗi đăng nhập trong lượt lỗi hoặc kết quả một dòng ngắn; cờ "đã báo" còn sau khi khởi động lại.
@@ -64,7 +64,7 @@ check("a Core chat with no Core pin follows the main model, its own old stamp is
 
 client = TestClient(main.app, base_url="http://127.0.0.1:8080")
 r = client.post(f"/sessions/{core}/model", data={"provider": "groq", "model": "qwen3-32b"})
-check("picking a model in a Core chat pins Javis Core as a whole", r.status_code == 200 and r.json().get("scope") == "core" and
+check("picking a model in a Core chat pins Civi as a whole", r.status_code == 200 and r.json().get("scope") == "core" and
       mcfg().get("core_provider") == "groq" and mcfg().get("core_model") == "qwen3-32b", r.text)
 check("...and clears the chat's own old stamp", not (store.get_session(core) or {}).get("pinned_provider"))
 core2 = store.create_session(brain="brain", channel=javis_core.CHANNEL)

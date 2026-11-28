@@ -2,7 +2,7 @@
 
     python tests/run.py model_moi
 
-Lỗi thật chủ repo báo 05/09/2026: "Javis đang không có bản claude 5.1 fable, ngày trước tôi
+Lỗi thật chủ repo báo 05/09/2026: "Civi đang không có bản claude 5.1 fable, ngày trước tôi
 nhớ tôi làm live tự động có các phiên bản mới nhất khi nhà cung cấp cập nhật mà giờ khi lên
 phiên bản lại không được."
 
@@ -19,7 +19,7 @@ sách trông bình thường, chỉ là thiếu mất dòng model mới:
 2. **Danh sách đã nhớ ĐÈ danh sách mặc định.** `_remember_catalog` ghi bản live vào
    `settings.json`, mà `config._deep_merge` thì THAY danh sách chứ không nối. Nên kể từ lần
    ghi đầu tiên, bản mặc định mới trong `config.py` không bao giờ tới được người dùng nữa:
-   nâng cấp Javis bao nhiêu lần cũng vô ích, trừ khi sửa tay `settings.json`. Nay hai danh
+   nâng cấp Civi bao nhiêu lần cũng vô ích, trừ khi sửa tay `settings.json`. Nay hai danh
    sách HỢP với nhau.
 
 3. **Dịch alias sang id thật lấy "cái đầu tiên gặp".** Alias có nghĩa là "bản mới nhất của

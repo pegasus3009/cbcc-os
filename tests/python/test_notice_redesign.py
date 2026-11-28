@@ -1,4 +1,4 @@
-"""The bell redesign, step 1 (owner, 19/11/2026: "the notices are hard to read, people skip them, Javis sends far too
+"""The bell redesign, step 1 (owner, 19/11/2026: "the notices are hard to read, people skip them, Civi sends far too
 many, even when there is nothing to do"; then: "answers of partners, chats and teams need no notification, a red dot on
 the menu is enough").
 
@@ -58,8 +58,8 @@ check("without the block the headline is the first reporting line",
 check("the summary is the next reporting line", NT.summary(clean, NT.headline(clean)) == "Chị Lan: gia hạn")
 # Owner, 22/11/2026: a raw markdown link in a bell card ran its unbroken URL past the card's edge. A card line keeps
 # only the link's words.
-_link = "Xong.\nVào [Javis OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5z) lúc 20:00"
-check("a card line keeps a markdown link's words only", NT.summary(_link, "Xong.") == "Vào Javis OS K8 Buổi 2 lúc 20:00",
+_link = "Xong.\nVào [CBCC OS K8 Buổi 2](https://www.google.com/calendar/event?eid=a2E4dTM4Zm5z) lúc 20:00"
+check("a card line keeps a markdown link's words only", NT.summary(_link, "Xong.") == "Vào CBCC OS K8 Buổi 2 lúc 20:00",
       NT.summary(_link, "Xong."))
 check("a headline keeps a markdown link's words only",
       NT.headline("[Báo cáo tuần](https://x.io/r?id=1) đã xong") == "Báo cáo tuần đã xong")
@@ -158,7 +158,7 @@ run(main._bao_nhac_hen("", "Doanh thu hôm nay 12 đơn", brain=str(BR),
                        notice={"title": "Doanh thu hôm nay: 12 đơn", "group": "job", "level": "info"}))
 it = items().get("Doanh thu hôm nay: 12 đơn") or {}
 check("a scheduled job's result still goes to the owner's Telegram", "111" in [o[0] for o in out], out)
-check("... lands in Javis Core's chat (its own red dot), not in the bell, no push",
+check("... lands in Civi's chat (its own red dot), not in the bell, no push",
       any(o[0].startswith("web:") for o in out) and not it and not pushes, (it, out, pushes))
 out.clear()
 run(main._bao_nhac_hen("", "Khách Lan khiếu nại", brain=str(BR),

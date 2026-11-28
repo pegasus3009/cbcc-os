@@ -611,11 +611,11 @@ def tim(root: Any, cau_hoi: str, k: int = 4, extra: Optional[List[dict]] = None,
 # an earlier photo rides along (`channels/zalo_personal.py`). They are not the customer's words. Issue #1701
 # (2026-11-21): the 30 words of the hand-over note went into the document search with the question, diluted it below
 # `PHU_SAN`, and the bot answered "no information" about a schedule that was in its documents.
-_JAVIS_NOTE = re.compile(r"^[ \t]*\[(?:Ghi chú của Javis|Kèm ảnh khách gửi lúc)[^\n]*$", re.M)
+_JAVIS_NOTE = re.compile(r"^[ \t]*\[(?:Ghi chú của Civi|Kèm ảnh khách gửi lúc)[^\n]*$", re.M)
 
 
 def customer_words(text: Any) -> str:
-    """`text` without the note lines Javis added to the turn: what the customer actually wrote, for searching."""
+    """`text` without the note lines Civi added to the turn: what the customer actually wrote, for searching."""
     return _JAVIS_NOTE.sub("", str(text or "")).strip()
 
 
@@ -627,7 +627,7 @@ def thu_thap(root: Any, cau_hoi: str, k: int = 4, extra: Optional[List[dict]] = 
     khớp - lúc đó prompt phải nói thẳng ra như vậy thay vì im lặng đưa một khối rỗng, vì im
     lặng thì model tự lấp bằng trí nhớ chung của nó.
 
-    Only the customer's words are searched: notes Javis added to the turn are dropped first (`customer_words`).
+    Only the customer's words are searched: notes Civi added to the turn are dropped first (`customer_words`).
     """
     cau_hoi = customer_words(cau_hoi)
     try:

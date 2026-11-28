@@ -412,7 +412,7 @@ p = chatbot_runtime.build_bot_prompt({"name": "Bot CSKH", "agent": {"brain": "br
 check("prompt lấy TÊN từ Agent", "Hoa CSKH" in p)
 check("prompt lấy VAI TRÒ từ Agent", "Trả lời khách về sản phẩm" in p)
 check("prompt lấy THÂN file Agent", "Luôn hỏi khách đã mua chưa." in p)
-check("prompt KHÔNG mang system prompt điều phối của Javis",
+check("prompt KHÔNG mang system prompt điều phối của Civi",
       "javis_schedule" not in p and "Kanban" not in p)
 
 

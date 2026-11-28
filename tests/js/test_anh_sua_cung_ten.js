@@ -55,7 +55,7 @@ check("markdownToHtml chuyển anhV sang chat-render",
   /function markdownToHtml\(text, brain, anhV\) \{[\s\S]{0,200}window\.mdToHtml\(text, brain, anhV \? \{ anhV: String\(anhV\) \} : undefined\)/.test(app));
 check("bong bóng stream có phiên bản riêng, giữ suốt lượt", /function createStreamingBubble\(\) \{[\s\S]{0,160}div\.dataset\.anhV = String\(Date\.now\(\)\);/.test(app));
 check("tin dựng lại từ lịch sử dùng mốc giờ của chính nó", /div\.dataset\.anhV = String\(ts === undefined \? Date\.now\(\) : \(ts \|\| ""\)\);/.test(app));
-check("mọi chỗ vẽ lại bong bóng của Javis đều chuyển phiên bản",
+check("mọi chỗ vẽ lại bong bóng của Civi đều chuyển phiên bản",
   /markdownToHtml\(t\.text, undefined, t\.bubble\.dataset\.anhV\)/.test(app)
   && /markdownToHtml\(shownText, undefined, msgEl\.dataset\.anhV\)/.test(app)
   && /markdownToHtml\(s\.text, undefined, s\.el\.dataset\.anhV\)/.test(app)

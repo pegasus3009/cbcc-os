@@ -23,7 +23,7 @@ const doc = {
 const host = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
 const pack = (o) => Object.assign({
   id: "javis.x", kind: "skill", name: { vi: "X" }, description: { vi: "mo ta" }, tier: "data", verified: true,
-  nguon: "kho", author: { name: "Javis" }, version: "1.0.0", installed: false,
+  nguon: "kho", author: { name: "Civi" }, version: "1.0.0", installed: false,
   download: { url: "https://x/y.zip", sha256: "a" }, nhom: "Ban hang", upstream: {},
 }, o);
 const CRM = pack({ id: "javis.crm", kind: "bundle", tier: "code", name: { vi: "Quan ly khach hang (CRM)" } });

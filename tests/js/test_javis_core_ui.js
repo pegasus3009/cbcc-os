@@ -23,12 +23,12 @@ function check(name, cond, extra) {
   if (!cond) fails++;
 }
 
-const core = { slug: "javis-core", name: "Javis Core", system: true, protected: true, pinned: true, last_chat_at: 0 };
+const core = { slug: "javis-core", name: "Civi", system: true, protected: true, pinned: true, last_chat_at: 0 };
 const ags = [{ slug: "b", name: "Bống", pinned: true, last_chat_at: 99 }, { slug: "c", name: "Cam", last_chat_at: 500 }, core];
-check("sorting: Javis Core first, even ahead of pinned and more recent ones",
+check("sorting: Civi first, even ahead of pinned and more recent ones",
   W.sapXep(ags, "last_chat_at").map(x => x.slug).join(",") === "javis-core,b,c");
 const blocks = W.gomNhom(W.sapXep(ags, "last_chat_at"), "*", [], (x) => x.slug === "c");
-check("blocks: Javis Core alone in the first block, above needs-you and pinned",
+check("blocks: Civi alone in the first block, above needs-you and pinned",
   blocks[0].he === true && blocks[0].items.map(x => x.slug).join() === "javis-core"
   && blocks[1].can === true && blocks[2].ghim === true
   && blocks.reduce((n, b) => n + b.items.length, 0) === 3, JSON.stringify(blocks.map(b => Object.keys(b))));
@@ -76,8 +76,8 @@ check("CSS for the badge", css.includes(".ws-sys {") && !css.includes(".ws-core-
 const subSrc = src.slice(src.indexOf("  var CHIP_TOI_DA = 3;"), src.indexOf("  // HTML của MỘT hàng."));
 const subCtx = vm.createContext({ t: (k) => k, esc: (s) => String(s), tagsCua: (x) => x.tags || [] });
 vm.runInContext(subSrc + "\nglobalThis.cardSubHtml = cardSubHtml;", subCtx);
-const coreSub = subCtx.cardSubHtml({ name: "Javis Core", tags: ["Ops"] }, true);
-check("Javis Core card: System badge on the line under the name, then its tags",
+const coreSub = subCtx.cardSubHtml({ name: "Civi", tags: ["Ops"] }, true);
+check("Civi card: System badge on the line under the name, then its tags",
   coreSub.startsWith('<span class="ws-item-sub"><span class="ws-sys">ws.system_badge</span><span class="ws-tags"')
   && coreSub.includes('title="Ops"') && subCtx.cardSubHtml({ name: "X" }, false) === ""
   && !/<\/strong>' \+\s*\(he \? '<span class="ws-sys">/.test(src), coreSub);

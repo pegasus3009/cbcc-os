@@ -2,7 +2,7 @@
 
     python tests/run.py doi_ten_brain      (KHÔNG mạng)
 
-Nhóm chat của chủ (2026-10-19): "cái brain đó ko đổi tên đc ạ" / "sao lại fix cứng thế". Javis nhận diện một bộ não bằng
+Nhóm chat của chủ (2026-10-19): "cái brain đó ko đổi tên đc ạ" / "sao lại fix cứng thế". Civi nhận diện một bộ não bằng
 THƯ MỤC ("brain" = Brain Default, còn lại `path:<thư mục>`), và địa chỉ đó nằm khắp nơi: trình duyệt, bot, nhắc việc,
 vòng lặp, việc nền, sao lưu git, link `/brains/<thư mục>/...` trong note. Đổi tên thư mục là cắt hết. Nên đổi tên chỉ đổi
 TÊN HIỂN THỊ, lưu trong chính bộ não (`Javis/brain.json`), thư mục giữ nguyên.

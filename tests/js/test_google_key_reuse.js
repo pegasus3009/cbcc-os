@@ -93,7 +93,7 @@ check("no JSON drop zone on a Meta form", api.jsonDropHtml(cat["meta-ads-graph"]
 
 const row = api.reuseHtml(api.reuseDonors(cat["google-calendar"], ctx), cat["google-calendar"]);
 check("the reuse row carries its explanation behind (i)", row.includes("<i-btn>") && row.includes("<i-body>"));
-check("an OAuth form explains the Javis redirect address", api.reuseInfoKey(cat.gmail) === "cs.cn_reuse_info_oauth");
+check("an OAuth form explains the Civi redirect address", api.reuseInfoKey(cat.gmail) === "cs.cn_reuse_info_oauth");
 check("a local-sign-in form (Tasks) explains the localhost:8000 address", api.reuseInfoKey(cat["google-tasks"]) === "cs.cn_reuse_info_local");
 check("a service-account form explains sharing with its email", api.reuseInfoKey(cat["google-search-console"]) === "cs.cn_reuse_info_sa");
 for (const k of ["cs.cn_reuse_info_oauth", "cs.cn_reuse_info_local", "cs.cn_reuse_info_sa"]) {

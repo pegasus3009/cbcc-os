@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-# JAVIS OS - publish the desktop installers on the fixed "desktop" release.
+# CBCC OS - publish the desktop installers on the fixed "desktop" release.
 #
 #   bash packaging/publish-desktop.sh <folder holding CBCCOS-Setup.exe and JavisOS-macOS.dmg>
 #   bash packaging/publish-desktop.sh --plan
@@ -85,14 +85,14 @@ if [ "$mode" = plan ]; then
   exit 0
 fi
 
-notes="Desktop installers for JAVIS OS. They install the newest Javis on first run.
+notes="Desktop installers for CBCC OS. They install the newest Civi on first run.
 
 - Windows 10/11: CBCCOS-Setup.exe (built from ${exe_v})
 - macOS 11+: JavisOS-macOS.dmg (built from ${v})
 
 Steps: QUICKSTART.md (Tiếng Việt) or QUICKSTART.en.md (English)."
 if [ "$exists" = 0 ]; then
-  gh release create desktop --title "JAVIS OS - Windows & macOS installers" --notes "$notes" --latest=false
+  gh release create desktop --title "CBCC OS - Windows & macOS installers" --notes "$notes" --latest=false
 else
   gh release edit desktop --notes "$notes"
 fi

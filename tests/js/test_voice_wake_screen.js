@@ -84,7 +84,7 @@ const { create } = require("../../dashboard/screen-awake.js");
   assert.ok(!/id="vcFocus"/.test(html) && !/vcFocus/.test(con), "the Focus switch is gone from Settings");
   assert.ok(!("settings.vc_focus" in vi) && !("settings.vc_focus_hint" in en));
   assert.ok(!/gọi/i.test(vi["call.waiting_wake"]) && /nói/.test(vi["call.waiting_wake"]), "the call bar says: just speak");
-  assert.ok(!/say "?Javis/i.test(en["call.waiting_wake"]));
+  assert.ok(!/say "?Civi/i.test(en["call.waiting_wake"]));
   // 0.65.24: lúc chờ, câu trọn ý chốt sau 0,7 giây; câu dở dang giữ độ chờ dài của đạo diễn.
   assert.match(app, /endpointDelay: text => doTreChotCauCho\(text\)/);
   const fnSrc = app.slice(app.indexOf("const CHOT_CAU_CHO_MS"), app.indexOf("function noiSom()"));

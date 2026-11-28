@@ -160,7 +160,7 @@ class _Resp:
     status_code = 200
 
     def json(self):
-        return {"text": "Javis ơi mở Claude Code"}
+        return {"text": "Civi ơi mở Claude Code"}
 
 
 class _Client:
@@ -180,12 +180,12 @@ class _Client:
 _goc_client = stt.httpx.AsyncClient
 stt.httpx.AsyncClient = _Client
 try:
-    out = asyncio.run(stt.openai_nghe(b"x" * 4000, "v.webm", "sk-test", "", "", hotwords="Javis, ChatGPT."))
+    out = asyncio.run(stt.openai_nghe(b"x" * 4000, "v.webm", "sk-test", "", "", hotwords="Civi, ChatGPT."))
     check("openai_nghe posts to OpenAI transcriptions with gpt-4o-transcribe, the key and the prompt",
           sent.get("url") == stt.OPENAI_STT_URL and sent["form"].get("model") == "gpt-4o-transcribe"
-          and sent.get("auth") == "Bearer sk-test" and sent["form"].get("prompt") == "Javis, ChatGPT."
+          and sent.get("auth") == "Bearer sk-test" and sent["form"].get("prompt") == "Civi, ChatGPT."
           and "language" not in sent["form"])
-    check("openai_nghe returns the text in the shared shape", out == {"ok": True, "text": "Javis ơi mở Claude Code",
+    check("openai_nghe returns the text in the shared shape", out == {"ok": True, "text": "Civi ơi mở Claude Code",
                                                                       "model": "gpt-4o-transcribe"})
     out = asyncio.run(stt.openai_nghe(b"x" * 4000, "v.webm", "", ""))
     check("no OpenAI key -> thieu_key, no request", out["ly_do"] == "thieu_key")

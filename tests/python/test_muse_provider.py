@@ -10,7 +10,7 @@ Locks:
 2. Tools through text: the gateway gets no `tools` field and always a last message from the user; earlier calls and
    results come back as plain text; a <tool_calls> block (or fenced JSON) naming a real tool becomes an OpenAI call;
    a JSON sample in an ordinary answer, or a call to a tool that was not offered, never does.
-3. The shared tool loop runs Muse end to end: Muse asks for a tool in text, Javis runs it, Muse answers.
+3. The shared tool loop runs Muse end to end: Muse asks for a tool in text, Civi runs it, Muse answers.
 4. The Models page routes: connect with a cookie puts Muse in the usage order, removing the last account or
    Disconnect takes it out, the gateway address must be a plain address, and neither the admin key nor a cookie ever
    comes back in /settings.
@@ -110,13 +110,13 @@ NAMES = muse.tool_names(TOOLS_OAI)
 p = muse.tools_prompt(TOOLS_OAI, "required")
 check("prompt lists the tools and the block", "javis_read_file" in p and "<tool_calls>" in p and "MUST call" in p)
 msgs = muse.gateway_messages([
-    {"role": "system", "content": "You are Javis."},
+    {"role": "system", "content": "You are Civi."},
     {"role": "user", "content": "Read a.md"},
     {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function",
                                                          "function": {"name": "javis_read_file",
                                                                       "arguments": "{\"path\": \"a.md\"}"}}]},
     {"role": "tool", "tool_call_id": "c1", "content": "hello"},
-    {"role": "system", "content": "Note from Javis"},
+    {"role": "system", "content": "Note from Civi"},
 ], TOOLS_OAI, None)
 check("tools prompt goes first", msgs[0]["role"] == "system" and "TOOLS" in msgs[0]["content"])
 check("no tool role reaches the gateway", all(m["role"] in ("system", "user", "assistant") for m in msgs))
@@ -126,7 +126,7 @@ check("a result is a user message naming the tool", any(m["role"] == "user" and
                                                         m["content"].startswith("[tool result: javis_read_file]")
                                                         for m in msgs))
 check("the last message is the user's (trailing note folded in)", msgs[-1]["role"] == "user"
-      and "Note from Javis" in msgs[-1]["content"])
+      and "Note from Civi" in msgs[-1]["content"])
 check("a lone system message still ends with a user one", muse.gateway_messages([{"role": "system", "content": "x"}])[-1]["role"] == "user")
 
 before, calls = muse.parse_tool_calls('Ok.\n<tool_calls>\n[{"name": "javis_read_file", "arguments": {"path": "b.md"}}]\n</tool_calls>', NAMES)
@@ -254,7 +254,7 @@ cfgmod.write_settings({**cfgmod.read_settings(), "model": {**(cfgmod.read_settin
 evs = asyncio.run(_collect(engine.muse_chat_with_mcp(KEY, "", [{"role": "user", "content": "What is in notes/a.md?"}],
                                                      "off", TOOLS, {"javis_read_file": {"call": _read}})))
 final = "".join(e.get("content", "") for e in evs if e.get("type") == "text")
-check("Muse called the tool in text and Javis ran it", CALLED == [{"path": "notes/a.md"}], CALLED)
+check("Muse called the tool in text and Civi ran it", CALLED == [{"path": "notes/a.md"}], CALLED)
 check("the turn shows the tool call", any(e.get("type") == "tool_call" and "javis_read_file" in str(e.get("name"))
                                           for e in evs), evs[:4])
 check("Muse's final answer comes through", "hello from the brain" in final, final)

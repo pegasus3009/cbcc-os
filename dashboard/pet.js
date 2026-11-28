@@ -450,7 +450,7 @@
     el.dataset.out = "0";
     el.dataset.menu = "0";
     el.innerHTML =
-      '<button type="button" class="pet-body" aria-label="Javis">' +
+      '<button type="button" class="pet-body" aria-label="Civi">' +
         '<svg viewBox="0 0 320 320" aria-hidden="true">' +
           '<defs><clipPath id="javisPetClip"><path class="pet-clip"></path></clipPath></defs>' +
           '<g class="pet-rig">' +
@@ -1308,7 +1308,7 @@
       '<div class="aa-upload pet-upload"><button type="button" class="gcard-btn ghost" data-pet-upload>' +
       (typeof window.ic === "function" ? window.ic("image") : "") + " " +
       esc(t(coAnh ? "settings.pet_image_change" : "settings.pet_image_upload", "Upload a picture")) + '</button>' +
-      (coAnh ? '<button type="button" class="gcard-btn ghost" data-pet-unimg>' + esc(t("settings.pet_image_remove", "Use the Javis face")) + '</button>' : "") +
+      (coAnh ? '<button type="button" class="gcard-btn ghost" data-pet-unimg>' + esc(t("settings.pet_image_remove", "Use the Civi face")) + '</button>' : "") +
       '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-pet-file hidden></div>' +
       '<div class="aa-upload-msg pet-upload-msg" role="status" aria-live="polite"></div>';
     if (coAnh) {

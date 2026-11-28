@@ -1,6 +1,6 @@
 """Slack gateway over Socket Mode (0.71.0).
 
-Why Socket Mode instead of the Events API webhook: Socket Mode makes Javis open the connection
+Why Socket Mode instead of the Events API webhook: Socket Mode makes Civi open the connection
 OUT to Slack over a WebSocket, so it works on a laptop or behind NAT with no public URL, the
 same way Telegram and Zalo long-polling do. The Events API would need a public HTTPS endpoint
 and a signing secret for every install.
@@ -513,7 +513,7 @@ class SlackBot(HangLuot):
                 # the message on with the flags and let the precheck say no.
         if self.chat_ids and meta["user_id"] not in self.chat_ids and chat not in self.chat_ids:
             await self._send(client, chat, localefmt.chu(
-                "Bạn không có quyền dùng bot Javis này.", "You are not allowed to use this Javis bot."))
+                "Bạn không có quyền dùng bot Civi này.", "You are not allowed to use this Civi bot."))
             return
         text = await self._inbound(client, self._strip_mention(ev.get("text")))
         # Slack claims every message that starts with "/" as a slash command and refuses it

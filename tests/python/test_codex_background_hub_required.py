@@ -1,4 +1,4 @@
-"""Regression: a scheduled background job on Codex gets the Javis hub, or fails for real.
+"""Regression: a scheduled background job on Codex gets the Civi hub, or fails for real.
 
 Canary 2026-10-08/09 (one VPS, 0.84.4 to 0.86.102, two read-only scheduled reminders): 4 of 12 runs had no
 `mcp__javis__*` tool. Codex 0.161.0 waits only `mcp_optional_startup_grace_ms` (default 1 s,

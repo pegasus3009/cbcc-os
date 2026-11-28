@@ -59,7 +59,7 @@ def _da_go():
 
     Import lazy và bọc try/except có chủ ý: `mcp_catalog` là module nền mà nửa server phụ
     thuộc vào, nên một file JSON lạ trong STATE_DIR không được phép làm nó ngừng nạp. Suy biến
-    nghiêng về "thấy đủ năng lực" chứ không phải "Javis trống rỗng"."""
+    nghiêng về "thấy đủ năng lực" chứ không phải "Civi trống rỗng"."""
     try:
         import core_off
         return core_off.da_go("connectors")
@@ -416,7 +416,7 @@ def build_env(connector, secrets):
     Thứ hạng: ô đăng nhập user gõ > env tĩnh catalog; và env user tự đặt ở connection
     thắng cả hai (mcp_store.resolved đặt env connection trước rồi mới setdefault).
     Có khối này để KHỎI đẻ thêm ô nhập bắt user gõ URL kỹ thuật, cũng khỏi bắt user chạy
-    lệnh login ngoài Javis."""
+    lệnh login ngoài Civi."""
     env = {}
     for k, v in ((connector or {}).get("env") or {}).items():
         if k and v not in (None, ""):

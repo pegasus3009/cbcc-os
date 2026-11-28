@@ -20,9 +20,9 @@ function check(name, cond, extra) {
 }
 
 // ───────────── bóc khối ─────────────
-const raw = 'Javis đã lập mục tiêu.\n<!-- JAVIS_RESONANCE: {"goal_id": "g_abc", "revision": 2, "report": "outbox:7"} -->';
+const raw = 'Civi đã lập mục tiêu.\n<!-- JAVIS_RESONANCE: {"goal_id": "g_abc", "revision": 2, "report": "outbox:7"} -->';
 const t1 = RS.tach(raw);
-check("bóc khối: chữ còn lại sạch, không lộ khối", t1.clean === "Javis đã lập mục tiêu." && !/JAVIS_RESONANCE/.test(t1.clean));
+check("bóc khối: chữ còn lại sạch, không lộ khối", t1.clean === "Civi đã lập mục tiêu." && !/JAVIS_RESONANCE/.test(t1.clean));
 check("bóc khối: lấy đúng goal_id, revision, khoá báo cáo",
       t1.cards.length === 1 && t1.cards[0].goal_id === "g_abc" && t1.cards[0].revision === 2 && t1.cards[0].report === "outbox:7");
 const t2 = RS.tach("Chữ <!-- JAVIS_RESONANCE: {hỏng -->");

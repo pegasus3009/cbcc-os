@@ -7,7 +7,7 @@
 #   NO_DMG=1 bash packaging/macos/build-dmg.sh # any OS: only assemble the .app (tests use it)
 #
 # The app stays tiny: launcher.sh + bootstrap.sh + icon. The first launch clones the newest
-# Javis into ~/JavisOS (see bootstrap.sh), so this .dmg never goes stale.
+# Civi into ~/JavisOS (see bootstrap.sh), so this .dmg never goes stale.
 # Not signed with an Apple Developer ID: macOS asks once to allow it under
 # System Settings > Privacy & Security > Open Anyway (QUICKSTART explains it).
 # ============================================================
@@ -33,8 +33,8 @@ cat > "${APP}/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>JAVIS OS</string>
-    <key>CFBundleDisplayName</key><string>JAVIS OS</string>
+    <key>CFBundleName</key><string>CBCC OS</string>
+    <key>CFBundleDisplayName</key><string>CBCC OS</string>
     <key>CFBundleIdentifier</key><string>vn.minhquy.javis-os</string>
     <key>CFBundleVersion</key><string>${VERSION}</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
@@ -58,12 +58,12 @@ fi
 codesign --force --deep --sign - "${APP}" || echo "codesign skipped"
 
 ln -s /Applications "${STAGE}/Applications"
-# The Javis star as the icon of the mounted disk (Finder sidebar and desktop) instead of the
+# The Civi star as the icon of the mounted disk (Finder sidebar and desktop) instead of the
 # generic drive. Needs the volume's "custom icon" flag, which can only be set on a writable
 # image: build read-write, flag it, then compress. Missing SetFile only loses the icon.
 cp "${ROOT}/packaging/assets/javis.icns" "${STAGE}/.VolumeIcon.icns"
 rm -f "${DIST}/JavisOS-macOS.dmg" "${DIST}/rw.dmg"
-hdiutil create -volname "JAVIS OS" -srcfolder "${STAGE}" -ov -format UDRW "${DIST}/rw.dmg"
+hdiutil create -volname "CBCC OS" -srcfolder "${STAGE}" -ov -format UDRW "${DIST}/rw.dmg"
 MNT="$(hdiutil attach -nobrowse -readwrite "${DIST}/rw.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}')"
 if SETFILE="$(xcrun --find SetFile 2>/dev/null)" && [ -n "${MNT}" ]; then
   "${SETFILE}" -a C "${MNT}" && echo "Volume icon set"

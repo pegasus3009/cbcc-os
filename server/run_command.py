@@ -2,7 +2,7 @@
 
 Vì sao KHÔNG dùng PTY của `terminal.py`
 --------------------------------------
-Javis đã có một terminal thật cho NGƯỜI. Không giao nó cho model, vì chính docstring của file
+Civi đã có một terminal thật cho NGƯỜI. Không giao nó cho model, vì chính docstring của file
 đó ghi:
 
     Shell thừa kế env của server (trong đó có API key trong .env) - đúng như mọi terminal
@@ -23,7 +23,7 @@ Lấy thẳng từ chip của phiên Coding (`coding_store`), không phát minh 
   full     chạy đầy đủ
 
 Allowlist của mức `auto` phải VIẾT RA THÀNH DANH SÁCH, không để mỗi lần đoán. Đây là lần đầu
-Javis cần một allowlist lệnh thật: Codex chỉ chặn ở tầng sandbox (`aux_engine.py:18-21`), còn
+Civi cần một allowlist lệnh thật: Codex chỉ chặn ở tầng sandbox (`aux_engine.py:18-21`), còn
 Claude Code có allowlist nhưng là của riêng CLI đó.
 
 Không chạy qua shell
@@ -168,7 +168,7 @@ def kiem_quyen(argv: list[str], muc: str) -> str:
 
     if prog in CHAN_CUNG:
         return (f"'{prog}' bị chặn ở MỌI mức quyền, kể cả toàn quyền. Đây là rào cứng của "
-                f"Javis để một lời gọi sai khuôn không phá được máy. Cần thật thì chủ máy tự "
+                f"Civi để một lời gọi sai khuôn không phá được máy. Cần thật thì chủ máy tự "
                 f"chạy trong terminal.")
 
     if muc == FULL:

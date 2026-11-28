@@ -274,7 +274,7 @@ check("Cloudflare -> proxy on the Docker network: the visitor",
       ip(Req("172.18.0.5", via_cloudflare("198.51.100.7"))) == "198.51.100.7")
 check("Cloudflare -> proxy, IPv6 edge: the visitor",
       ip(Req("172.18.0.5", via_cloudflare("2001:db8::7", edge="2400:cb00:2049:1::a29f:1"))) == "2001:db8::7")
-check("Cloudflare edge straight to Javis: the visitor",
+check("Cloudflare edge straight to Civi: the visitor",
       ip(Req(EDGE, {"CF-Connecting-IP": "198.51.100.7"})) == "198.51.100.7")
 check("cloudflared on the machine: the visitor",
       ip(Req("127.0.0.1", {"CF-Connecting-IP": "198.51.100.7", "X-Forwarded-For": "198.51.100.7"})) == "198.51.100.7")

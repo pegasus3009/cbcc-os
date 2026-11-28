@@ -1,4 +1,4 @@
-"""Messages Javis itself sent into a personal Zalo chat through a Zalo tool (issue #1775).
+"""Messages Civi itself sent into a personal Zalo chat through a Zalo tool (issue #1775).
 
 An engine that calls `zalo_send_message` (or another `zalo_send_*` tool: a link card, a tag, a file, an image) sends
 as the Zalo account itself, so the read loop gets the message back as one of the account's own. Before this, every such
@@ -202,7 +202,7 @@ async def sending(account: str, tool: str, args: Any, call: Callable[[Any], Awai
 
 def take(account: str, ev: dict, now: Optional[float] = None) -> bool:
     """True, and the matching part used up, when `ev` (one of the account's own messages, as the read loop normalised
-    it) is the echo of something Javis sent with a Zalo tool. Matched by Zalo's message id, else by text (equal, or one
+    it) is the echo of something Civi sent with a Zalo tool. Matched by Zalo's message id, else by text (equal, or one
     starts with the other: a long text comes back cut), by the link of a link card, or, for an image or a file, by a
     send of that kind to the same chat. Never raises."""
     try:

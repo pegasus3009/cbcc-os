@@ -1,7 +1,7 @@
 """
-reminders.py - Nhắc hẹn từ chat cho Javis: "30 phút nữa nhắc anh...", "8h30 sáng mai...".
+reminders.py - Nhắc hẹn từ chat cho Civi: "30 phút nữa nhắc anh...", "8h30 sáng mai...".
 
-Vá đúng lỗ hổng người dùng nêu: Javis GỬI được Telegram ngay lúc chat, nhưng CHƯA tự
+Vá đúng lỗ hổng người dùng nêu: Civi GỬI được Telegram ngay lúc chat, nhưng CHƯA tự
 hẹn giờ để thức dậy gửi SAU. Module này thêm hàng đợi nhắc hẹn BỀN (JSON trong vault,
 git-backed) + để scheduler nền (main._scheduler_loop, tick 30s) đánh thức đúng giờ:
   - mode "notify" (mặc định): tới giờ bắn thẳng tin nhắc qua Telegram cho ĐÚNG người đã đặt.
@@ -15,14 +15,14 @@ git-backed) + để scheduler nền (main._scheduler_loop, tick 30s) đánh th�
 Lịch: hẹn 1-lần (delay_min|at|due_at) HOẶC định kỳ bằng biểu thức CRON 5 trường (cron_util.py,
 tự viết, không phụ thuộc lib). Có cron thì mỗi lần fire xong tự tính due_at kế tiếp.
 
-Tạo nhắc: engine (Javis) tự gọi POST /reminders qua Bash curl từ localhost khi user nói
+Tạo nhắc: engine (Civi) tự gọi POST /reminders qua Bash curl từ localhost khi user nói
 "nhắc anh ..." (endpoint được khai báo trong channel_context). Dashboard tạo/sửa/huỷ/xoá được
 qua /reminders, /reminders/update, /reminders/cancel (giữ lịch sử), /reminders/delete (mất hẳn).
 
 ĐỦ ĐIỀU KIỆN MỚI TẠO: notify/task tồn tại chỉ để BÁO cho người, mà kênh báo duy nhất là
 Telegram. Chưa đấu Telegram thì _create ném NotifyNotReady kèm lý do, endpoint trả thêm cờ
 can_force để chỗ gọi hỏi lại người dùng (allow_no_channel=true mới tạo tiếp). Trước đây job cứ
-tạo, cứ chạy đúng giờ, rồi kết quả rơi vào hư không - người dùng tưởng Javis quên việc.
+tạo, cứ chạy đúng giờ, rồi kết quả rơi vào hư không - người dùng tưởng Civi quên việc.
 Thời gian do SERVER tính (giờ VN, UTC+7) từ delay_min | at | due_at → engine chỉ cần map câu
 nói của user, KHỎI cần biết "bây giờ" trong prompt (giữ prompt-cache ổn định).
 
@@ -216,7 +216,7 @@ class NotifyNotReady(ValueError):
     """Chưa có đường gửi kết quả (bot Telegram chưa bật / chưa có Chat ID).
 
     Tách riêng khỏi ValueError thường để endpoint trả thêm cờ can_force: đây KHÔNG phải lỗi cú
-    pháp mà là THIẾU ĐIỀU KIỆN, và người dùng có quyền chọn tạo tiếp (kết quả chỉ lưu trong Javis).
+    pháp mà là THIẾU ĐIỀU KIỆN, và người dùng có quyền chọn tạo tiếp (kết quả chỉ lưu trong Civi).
     """
 
     def __init__(self, reason: str):
@@ -236,11 +236,11 @@ SILENT_MARK = "[SILENT]"
 
 def _bell_notice(outcome: str, name: str, text: str, meta: dict, at: str = "") -> dict:
     """What the bell shows for one firing of a scheduled job (owner, 2026-11-19: "the notices are hard to read, people
-    skip them, and Javis sends far too many, even when there is nothing to do").
+    skip them, and Civi sends far too many, even when there is nothing to do").
 
     A job that ran fine is a result, not a reminder: it lands in its chat or channel as before and is filed in the
     bell as already read, without a red dot or a push. It rings only when the run itself says the owner has to act
-    (`act` in its JAVIS_NOTIFY block). A failure the owner has to fix rings; a network error that Javis retries by
+    (`act` in its JAVIS_NOTIFY block). A failure the owner has to fix rings; a network error that Civi retries by
     itself does not. Only a plain reminder (mode notify) keeps the "reminder" group, urgent by default.
 
     Returns {"title", "summary", "group", "level"} for `_notify_owner` (main.py)."""
@@ -1013,9 +1013,9 @@ class RemindersFeature:
                     luc = _fmt_vn(retry_at)[:5]
                     msg = (localefmt.chu("⚠ Nhắc hẹn chưa chạy được nhiệm vụ: ", "⚠ The reminder could not run its task: ")
                            + err[:300] + "\n\n"
-                           + localefmt.chu(f"Có vẻ là lỗi mạng. Javis tự thử lại lúc {luc} "
+                           + localefmt.chu(f"Có vẻ là lỗi mạng. Civi tự thử lại lúc {luc} "
                                            f"(lần 1/{len(RETRY_DELAYS_S)}), việc đã gửi đi rồi thì không gửi lại.",
-                                           f"This looks like a network error. Javis will try again at {luc} "
+                                           f"This looks like a network error. Civi will try again at {luc} "
                                            f"(attempt 1 of {len(RETRY_DELAYS_S)}); anything already sent is not sent again."))
                     notice = _bell_notice("retrying", name, err, meta, at=luc)
                 else:
@@ -1355,7 +1355,7 @@ class RemindersFeature:
                 sysprompt = await asyncio.to_thread(self.deps.build_agent_prompt, brain, agent)
                 as_agent = True
             except Exception as e:
-                print(f"[reminders] assistant '{agent}' unavailable, running as Javis: {type(e).__name__}: {e}",
+                print(f"[reminders] assistant '{agent}' unavailable, running as Civi: {type(e).__name__}: {e}",
                       file=sys.stderr)
                 sysprompt = None
         if sysprompt is None:

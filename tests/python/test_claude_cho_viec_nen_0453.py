@@ -3,7 +3,7 @@
     python tests/run.py claude_cho_viec_nen_0453 -v
 
 Reported from a Windows Server install: when a Claude Code turn started background work (a background shell, a
-sub-agent), the chat turn ended at the first answer and the follow-up that should pick up the result never came. Javis
+sub-agent), the chat turn ended at the first answer and the follow-up that should pick up the result never came. Civi
 disconnected at the first ResultMessage. The wait (claude_bg_wait.py) is wired into the owner's chat lane,
 claude_warm.query, which every dashboard chat turn takes; this test drives that lane. The fake client shares ONE message
 stream across receive_response() calls, like the SDK: a later call reads the messages after the first ResultMessage.
@@ -128,7 +128,7 @@ async def main():
     check("the last final carries both answers (the chat saves the last final)",
           f and "Đang render nền." in f[-1]["content"] and "out.mp4" in f[-1]["content"], f[-1] if f else None)
     check("the follow-up starts a new paragraph in the streamed text", "\n\n" in streamed(evs), streamed(evs))
-    check("Claude Code carried on by itself: Javis did not nudge", c.queries == ["render video"], c.queries)
+    check("Claude Code carried on by itself: Civi did not nudge", c.queries == ["render video"], c.queries)
     check("the connection closes once the work is done", c.closed)
 
     # 2. Tasks done and Claude Code silent: Javis nudges it once.
@@ -145,7 +145,7 @@ async def main():
     c = Client(silent, on_nudge)
     with patch.object(eng, "BG_NUDGE_S", 0.1):
         evs = await run_case(c)
-    check("silent after the tasks finish: Javis asks Claude Code to carry on, once",
+    check("silent after the tasks finish: Civi asks Claude Code to carry on, once",
           len(c.queries) == 2 and c.queries[1] == eng.BG_NUDGE, c.queries)
     check("and the answer to the nudge is the turn's last final", finals(evs) and "Test xanh" in finals(evs)[-1]["content"])
 

@@ -1,10 +1,10 @@
-"""Cài trên Windows hoặc macOS là Javis tự chạy cùng máy và tự mở trình duyệt (0.306.0).
+"""Cài trên Windows hoặc macOS là Civi tự chạy cùng máy và tự mở trình duyệt (0.306.0).
 
     python tests/run.py tu_mo_cung_may
 
 Chủ repo 24/10/2026: "Mặc định cài javis trên win hoặc trên mac os thì em cài khởi động cùng trình duyệt giúp anh".
 Trước bản này tự khởi động phải bật tay (javis-autostart.bat install, ./bin/javis-autostart.sh install, hoặc nút
-trong dashboard) và khi bật thì chỉ chạy NỀN, mở máy lên không thấy Javis đâu. Checks:
+trong dashboard) và khi bật thì chỉ chạy NỀN, mở máy lên không thấy Civi đâu. Checks:
   1. Windows: start-javis.vbs có chế độ /open (chờ /health có giới hạn, mở cửa sổ app, không có Edge/Chrome thì
      trình duyệt mặc định); không /open thì vẫn chạy ngầm như cũ (nút Cập nhật gọi kiểu đó, không được bật tab).
   2. Windows: lệnh của dashboard và của javis-autostart.ps1 là MỘT chuỗi, lệnh cũ không /open không bị báo

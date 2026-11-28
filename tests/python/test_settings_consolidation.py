@@ -38,7 +38,7 @@ boot_block = CONSOLE.split("function boot()", 1)[1]
 # Hợp đồng (chủ chốt, 0.9.260): MỞ APP LÀ VÀO MÀN JAVIS, mọi khổ màn hình. 0.9.182 từng cho
 # lite-mode/mobile tự nhảy sang Trò chuyện; dùng thật thì rối hơn (mỗi lần tải lại rơi vào một
 # trang khác) nên bỏ. Trang Tổng quan cũ cũng không còn chỗ nào trỏ tới.
-check("mở app là vào màn Javis, không tự nhảy trang khác",
+check("mở app là vào màn Civi, không tự nhảy trang khác",
       'active: "home"' in CONSOLE
       and 'navigateTo("chat")' not in boot_block
       and 'navigateTo("overview")' not in CONSOLE)
@@ -46,7 +46,7 @@ check("mở app là vào màn Javis, không tự nhảy trang khác",
 # hàm nào. Từ 0.30.2 nó gọi openVaultPath: file sửa được thì mở thẳng trình sửa, thư mục mới về
 # trang Tệp tin - trước đó thả tất vào thư mục, nên cùng một file .html bấm ở chat thì sửa được
 # mà mở tab mới lại không.
-check("deep-link file vẫn được ưu tiên sau khi vào Javis",
+check("deep-link file vẫn được ưu tiên sau khi vào Civi",
       'const m = /^#open=(.+)$/' in boot_block and "openVaultPath(decodeURIComponent(m[1]))" in boot_block)
 # Soi "wireUpdateManager(el" chứ KHÔNG soi "wireUpdateManager(el)": điều cần canh là trang Cập
 # nhật có gọi bộ máy đó hay không, chứ không phải nó truyền mấy tham số. Khoá cả dấu đóng ngoặc

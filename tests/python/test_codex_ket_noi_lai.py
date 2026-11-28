@@ -7,10 +7,10 @@ Bug 2026-09-28 trên VPS: mỗi lượt chat bằng ChatGPT hiện liền bốn 
 before response.completed)". Hai tầng hỏng:
 
   1. Đó là Codex TỰ thử lại (sau 5 lần nó lùi về HTTPS), lượt chưa hỏng, nhưng `codex exec
-     --json` in nó thành sự kiện `error` và Javis đẩy thẳng lên thành bong bóng lỗi.
+     --json` in nó thành sự kiện `error` và Civi đẩy thẳng lên thành bong bóng lỗi.
   2. `codex exec` là tiến trình mới mỗi lượt nên không nhớ đã lùi: lượt nào cũng mất năm lần
      thử WebSocket trước. Không có cờ tắt (features.responses_websockets đã bị gỡ, provider
-     `openai` cấm ghi đè), nên Javis khai provider riêng cùng địa chỉ ChatGPT với
+     `openai` cấm ghi đè), nên Civi khai provider riêng cùng địa chỉ ChatGPT với
      supports_websockets=false.
 
 File này dựng một Codex CLI giả in đúng khuôn JSONL đó và soi cả hai tầng.

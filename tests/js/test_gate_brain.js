@@ -45,9 +45,9 @@ check("a saved default whose brain is gone stays listed, selected and marked del
 });
 
 const html = G.cardHtml({ ok: true, installed: true, page: "/ext/javis-gate/", brains: brains, default: "ca-nhan" }, H);
-check("the card is a Connections page card named Javis Gate", () => {
+check("the card is a Connections page card named Civi Gate", () => {
   assert.ok(html.includes('class="prov-card conn-card gate-card"'));
-  assert.ok(html.includes(">Javis Gate<"));
+  assert.ok(html.includes(">Civi Gate<"));
 });
 check("one-line label tied to the select, explanation behind (i)", () => {
   assert.ok(/<label for="gateBrainSel">gate\.brain_label<\/label><button class="info-i">/.test(html));
@@ -88,7 +88,7 @@ check("loaded with the Connections page's lazy group", () => {
 });
 check("the card reads and saves through the Gate endpoints", () => {
   assert.ok(SRC.includes('"/gate/brains"') && SRC.includes('"/gate/default-brain"'));
-  assert.ok(SRC.includes("installed"), "no card without the Javis Gate package");
+  assert.ok(SRC.includes("installed"), "no card without the Civi Gate package");
 });
 check("phone: 16px select, 44px tall, full width at 390px", () => {
   assert.ok(/\.gate-brain-sel \{[^}]*font-size: 16px;[^}]*min-height: 44px;/.test(CSS));
@@ -98,7 +98,7 @@ check("every key exists in both dictionaries", () => {
   const keys = ["gate.card_desc", "gate.brain_label", "gate.brain_last", "gate.brain_gone", "gate.brain_info",
                 "gate.open_page", "gate.saved", "gate.err_save"];
   keys.forEach(k => assert.ok(VI[k] && EN[k], k));
-  assert.strictEqual(EN["gate.brain_label"], "Default brain for Javis Gate");
+  assert.strictEqual(EN["gate.brain_label"], "Default brain for Civi Gate");
   assert.strictEqual(EN["gate.brain_last"], "Brain used last");
 });
 check("no em or en dash in the card's code and text", () => {

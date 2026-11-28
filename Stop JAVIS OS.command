@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click in Finder to stop JAVIS OS.
+# Double-click in Finder to stop CBCC OS.
 cd "$(dirname "$0")" || exit 1
 bash "bin/javis-stop.sh"
 echo ""

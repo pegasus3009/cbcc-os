@@ -109,8 +109,8 @@ async function openGuard() {
   } });
   const ended = t.ctx.moPhien({ slug: "javis-core", system: true }, false);
   const res = await Promise.race([ended, wait(400).then(() => "hung")]);
-  check("#1213: the Javis Core POST carries a time limit", sawSignal);
-  check("#1213: a Javis Core POST that hangs ends the open with the error", res === false
+  check("#1213: the Civi POST carries a time limit", sawSignal);
+  check("#1213: a Civi POST that hangs ends the open with the error", res === false
     && t.ident.innerHTML.includes("ws.err_session") && t.ctx.ready === false, { res, html: t.ident.innerHTML });
 
   for (const f of ["dashboard/i18n/vi.json", "dashboard/i18n/en.json"]) {

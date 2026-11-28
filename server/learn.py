@@ -1,5 +1,5 @@
 """
-learn.py - Engine TỰ HỌC của Javis (rewire sau lượt + auto-Wiki + skill + curator).
+learn.py - Engine TỰ HỌC của Civi (rewire sau lượt + auto-Wiki + skill + curator).
 
 Triết lý an toàn (mạnh hơn cả kế hoạch gốc, theo review đối kháng):
   - FORK HỌC LÀ READ-ONLY. Nó chỉ Read/Glob/Grep/LS + trả về 1 MANIFEST JSON. Nó KHÔNG
@@ -1121,18 +1121,18 @@ class LearnFeature:
                 '"priority":1..3,"confidence":0..3}]')
 
         return (
-            "BẠN LÀ VÒNG HỌC READ-ONLY của Javis. TUYỆT ĐỐI KHÔNG ghi/sửa/xoá file, KHÔNG gọi tool ghi. "
+            "BẠN LÀ VÒNG HỌC READ-ONLY của Civi. TUYỆT ĐỐI KHÔNG ghi/sửa/xoá file, KHÔNG gọi tool ghi. "
             "Chỉ ĐỌC (Read/Glob/Grep) để dedup rồi TRẢ VỀ 1 KHỐI JSON DUY NHẤT (không văn xuôi ngoài JSON).\n\n"
             "PHÂN LOẠI ĐA-NHÃN (1 đoạn có thể sinh nhiều loại):\n"
             "• fact (Memory) = sự thật BỀN về CHÍNH user/doanh nghiệp này (bỏ tên riêng thì mất nghĩa).\n"
             "• wiki = KHÁI NIỆM/framework/quy trình TÁI DÙNG (đúng cả với người khác).\n"
-            "• skill = quy trình nhiều bước Javis VỪA TỰ LÀM, có công thức lặp lại.\n"
+            "• skill = quy trình nhiều bước Civi VỪA TỰ LÀM, có công thức lặp lại.\n"
             + ("• agent = VAI chuyên môn user nhờ đi nhờ lại hoặc yêu cầu rõ (vd 'viết email "
                "chăm khách', 'biên tập bài'), đáng đóng thành một vai có system prompt riêng.\n"
                if caps.get("agent") else "")
             + ("• workflow = CHUỖI từ 2 bước trở lên, nhiều vai nối nhau, user đã làm/nhờ lặp lại "
                "theo đúng trình tự đó.\n" if caps.get("workflow") else "")
-            + "• task = VIỆC NỀN cụ thể đáng giao Javis tự làm sau (yêu cầu lặp lại / việc bỏ dở / câu hỏi mở).\n\n"
+            + "• task = VIỆC NỀN cụ thể đáng giao Civi tự làm sau (yêu cầu lặp lại / việc bỏ dở / câu hỏi mở).\n\n"
             "PROVENANCE (bắt buộc, chống bịa): 'user'=user khẳng định; 'source'=trích nguồn có tên; "
             "'assistant'=CHÍNH JAVIS tự nói không nguồn. ⚠ Mục wiki provenance='assistant' sẽ BỊ LOẠI "
             "(đẩy sang cần-xác-minh) → chỉ đưa vào wiki thứ user/nguồn khẳng định.\n"
@@ -1299,7 +1299,7 @@ class LearnFeature:
             f"{s.get('description','')}"
             + (f" | lý do sửa: {str(s.get('reason') or '').strip()[:200]}" if is_update(s) else "")
             for s in skills)
-        prompt = ("Một vòng học đề xuất TẠO hoặc SỬA các SKILL sau (Javis tự quan sát từ việc đã "
+        prompt = ("Một vòng học đề xuất TẠO hoặc SỬA các SKILL sau (Civi tự quan sát từ việc đã "
                   "làm). GIẢ ĐỊNH chúng SAI/thừa. Với mỗi slug, quyết định giữ hay bỏ.\n" + listing +
                   "\nBỎ một bản TẠO nếu quy trình không có thật, không đủ cụ thể, hoặc trùng skill "
                   "có sẵn. BỎ một bản SỬA nếu lý do không dẫn được ra bằng chứng skill cũ đã cho "
@@ -1329,7 +1329,7 @@ class LearnFeature:
         if wfs:
             listing += ("\n" if listing else "") + "\n".join(
                 _dong("workflow", w, f"{len(w.get('steps') or [])} bước") for w in wfs)
-        prompt = ("Một vòng học đề xuất TẠO hoặc SỬA các AGENT/WORKFLOW sau (Javis tự quan sát từ "
+        prompt = ("Một vòng học đề xuất TẠO hoặc SỬA các AGENT/WORKFLOW sau (Civi tự quan sát từ "
                   "hội thoại). GIẢ ĐỊNH chúng SAI/thừa. Với mỗi slug, quyết định giữ hay bỏ.\n"
                   "  • Mục [TẠO]: chỉ giữ vai/chuỗi THẬT SỰ lặp lại, đủ cụ thể, không trùng cái "
                   "có sẵn trong agents/ và workflows/. Trùng một cái đã có mà lại đòi tạo mới → BỎ "
@@ -1448,7 +1448,7 @@ class LearnFeature:
                     if not title or not body or int(w.get("density", 0)) < 2:
                         continue
                     if (w.get("provenance") == "assistant"):
-                        self._append_open_question(brain, wiki_dir, title, "provenance=assistant (Javis tự nói, cần xác minh)", written_paths, root)
+                        self._append_open_question(brain, wiki_dir, title, "provenance=assistant (Civi tự nói, cần xác minh)", written_paths, root)
                         rep["blocked"].append(f"wiki '{title}': assistant-only → cần xác minh"); continue
                     if secret_hits(title + "\n" + body):
                         rep["blocked"].append(f"wiki '{title}': chứa secret"); continue
@@ -2208,7 +2208,7 @@ class LearnFeature:
         """Gỡ khỏi MEMORY.md những dòng mục lục KHÔNG CÒN GIÁ TRỊ. Trả {n, ly_do} hoặc None.
 
         Vì sao đây là việc đáng làm nhất trong "chống rác tri thức": MEMORY.md được nạp
-        TRƯỚC MỌI câu hỏi. Một fact đã bị thay thế mà còn nằm trong mục lục thì Javis vẫn
+        TRƯỚC MỌI câu hỏi. Một fact đã bị thay thế mà còn nằm trong mục lục thì Civi vẫn
         đọc thông tin cũ mỗi lượt, và index vẫn tính vào trần ~150 dòng. Nhánh `supersedes`
         của learn đã biết ghi `superseded_by:` vào file cũ, nhưng CHƯA AI gỡ dòng mục lục
         của nó, nên tri thức "đã nghỉ hưu" ở lại vĩnh viễn.
@@ -2396,7 +2396,7 @@ class LearnFeature:
 
         @router.get("/learn/review")
         def learn_review(brain: str = Query("brain"), limit: int = Query(20)):
-            """Danh sách commit học gần nhất (cho panel 'Javis đã tự học gì') + trạng thái git."""
+            """Danh sách commit học gần nhất (cho panel 'Civi đã tự học gì') + trạng thái git."""
             root = self.deps.brain_root(brain)
             return {"git_repo": git_brain.is_git_checkout(root),
                     "commits": git_brain.list_learn_commits(root, limit)}

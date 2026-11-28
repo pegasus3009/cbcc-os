@@ -125,7 +125,7 @@ async def receiving():
                                                                               "X-Hub-Signature-256": "sha256=00"})
     plain, tp, _ = f.create("/b1", name="Thường", target="task", text="x")
     no_tok = await cl.post(f"/hooks/{plain['id']}", content=b"{}")
-    check("R2 P2-5: a signed GitHub delivery without the Javis token is received (202); a wrong signature is 401 even "
+    check("R2 P2-5: a signed GitHub delivery without the Civi token is received (202); a wrong signature is 401 even "
           "with the token; a hook without a provider still needs its token",
           ok.status_code == 202 and bad.status_code == 401 and tok_bad_sig.status_code == 401
           and no_tok.status_code == 401, (ok.status_code, ok.text[:200], bad.status_code, tok_bad_sig.status_code))

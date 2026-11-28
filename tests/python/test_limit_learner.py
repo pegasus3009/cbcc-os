@@ -235,7 +235,7 @@ check("and it dominates when it is the whole output", ll.subscription_dominates(
 check("a curly apostrophe (You’ve) is read like a straight one",
       bool(ll.parse_subscription_limit("You\u2019ve hit your limit · resets 1:50am (Asia/Bangkok)"))
       and ll.subscription_dominates(_SPEND.replace("'", "\u2019")))
-check("an ads account's spending limit is NOT Javis's plan running out",
+check("an ads account's spending limit is NOT Civi's plan running out",
       ll.parse_subscription_limit("You've reached your spending limit for this ad account.") is None
       and ll.parse_subscription_limit("Campaign paused: account spending limit reached") is None)
 

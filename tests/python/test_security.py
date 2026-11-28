@@ -1,4 +1,4 @@
-"""Test bảo mật lõi Javis (P0). Chạy tay / CI:
+"""Test bảo mật lõi Civi (P0). Chạy tay / CI:
 
     python tests/run.py security
 

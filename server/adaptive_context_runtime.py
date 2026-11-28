@@ -184,7 +184,7 @@ class AdaptiveContextCanary:
 
     @staticmethod
     def _learned_quota(settings: dict, provider: str, model: str) -> dict | None:
-        """Ngân sách dựng từ hạn mức Javis TỰ HỌC được từ lỗi nhà cung cấp.
+        """Ngân sách dựng từ hạn mức Civi TỰ HỌC được từ lỗi nhà cung cấp.
 
         Đây không phải suy đoán hạn mức thương mại - điều mà module này vẫn từ chối làm. Đây
         là con số chính nhà cung cấp vừa nói ra cho ĐÚNG tài khoản này, đáng tin hơn mọi bảng
@@ -491,8 +491,8 @@ class AdaptiveContextCanary:
                 return AdaptiveContextPlan(
                     "reject", quota_reason, feature_status=status, compiler_report=report,
                     rejection_message=(
-                        localefmt.chu("Javis chưa gửi request vì biết trước là sẽ vượt hạn mức. ",
-                                      "Javis did not send the request because it would exceed the limit. ")
+                        localefmt.chu("Civi chưa gửi request vì biết trước là sẽ vượt hạn mức. ",
+                                      "Civi did not send the request because it would exceed the limit. ")
                         + model_limits.blocked_hint(provider, model, needed,
                                                     self._configured_providers())
                     ),

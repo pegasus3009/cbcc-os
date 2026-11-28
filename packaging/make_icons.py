@@ -48,7 +48,7 @@ def _wizard_big(logo: Image.Image, pct: int) -> Image.Image:
     top = round(h * 0.22)
     img.paste(mark, ((w - side) // 2, top), mark)
     font = _font(round(w * 0.15))
-    text = "JAVIS OS"
+    text = "CBCC OS"
     tw = d.textlength(text, font=font)
     d.text(((w - tw) / 2, top + side + round(h * 0.05)), text, font=font, fill=(255, 255, 255))
     return img

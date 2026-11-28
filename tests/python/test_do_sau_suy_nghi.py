@@ -4,12 +4,12 @@
 
 Không cần pytest, không chạm mạng.
 
-Chủ repo (2026-07-31): "phần Effort đang thiếu nhiều cấp độ". Javis vốn chỉ có off/low/medium/
+Chủ repo (2026-07-31): "phần Effort đang thiếu nhiều cấp độ". Civi vốn chỉ có off/low/medium/
 high, trong khi Claude Code cho tới Ultra. Đã thêm hai nấc xhigh + ultra.
 
 Chỗ NGUY HIỂM khi thêm nấc: giá trị này được nhét thẳng vào payload của nhà cung cấp. API chỉ
 nhận low|medium|high; gửi "ultra" là ăn 400 và hỏng CẢ LƯỢT CHAT. Nên phải có một cửa ải dịch
-mức Javis sang giá trị API an toàn, và mọi chỗ gửi đều phải đi qua nó.
+mức Civi sang giá trị API an toàn, và mọi chỗ gửi đều phải đi qua nó.
 
 Chỗ dễ quên thứ hai: đường LƯU và đường ĐỌC có hai whitelist RIÊNG. Sửa một bên thì giao diện
 cho chọn nấc mới mà server lặng lẽ hạ về "off" (đúng lỗi đã đo được trong trình duyệt).
@@ -75,7 +75,7 @@ for _m in ("claude-opus-4-8", "claude-opus-5", "claude-sonnet-5", "claude-fable-
     for _r in engine.REASONING_LEVELS[1:]:
         check(f"{_m} nấc {_r} -> effort Anthropic hợp lệ", _eff(_m, _r) in HOP_LE_ANT,
               _eff(_m, _r))
-check("CANARY: không bao giờ gửi tên nấc RIÊNG của Javis ('ultra') lên Anthropic",
+check("CANARY: không bao giờ gửi tên nấc RIÊNG của Civi ('ultra') lên Anthropic",
       all(_eff(m, "ultra") != "ultra" for m in ("claude-opus-5", "claude-sonnet-4-6")))
 check("CANARY: model đời mới thì xhigh và ultra khác 'high' THẬT, không phải nhãn suông",
       (_eff("claude-opus-5", "xhigh"), _eff("claude-opus-5", "ultra")) == ("xhigh", "max"))
@@ -115,9 +115,9 @@ check("bảng cờ effort phủ đủ mọi nấc bật",
       all(srv._CLI_EFFORT.get(r) for r in engine.REASONING_LEVELS[1:]), srv._CLI_EFFORT)
 check("CANARY: sang cờ thì hai nấc trên cùng KHÁC nhau thật",
       srv._CLI_EFFORT["xhigh"] != srv._CLI_EFFORT["ultra"])
-check("nấc trên cùng của Javis ('ultra') dịch sang tên của Claude Code ('max')",
+check("nấc trên cùng của Civi ('ultra') dịch sang tên của Claude Code ('max')",
       srv._CLI_EFFORT["ultra"] == "max")
-check("CANARY: không gửi tên nấc riêng của Javis cho CLI",
+check("CANARY: không gửi tên nấc riêng của Civi cho CLI",
       "ultra" not in set(srv._CLI_EFFORT.values()))
 
 _HOP_LE_CLI = {"low", "medium", "high", "xhigh", "max"}

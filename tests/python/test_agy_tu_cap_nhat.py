@@ -1,12 +1,12 @@
-"""Antigravity CLI (`agy`) phải tự lên bản mới, để model mới tự hiện trong Javis (0.137.0).
+"""Antigravity CLI (`agy`) phải tự lên bản mới, để model mới tự hiện trong Civi (0.137.0).
 
     python tests/run.py agy_tu_cap_nhat
 
-Báo lỗi 14/10/2026: Gemini 4 Argon ra rồi mà Javis không có. Danh sách model của Antigravity lấy
+Báo lỗi 14/10/2026: Gemini 4 Argon ra rồi mà Civi không có. Danh sách model của Antigravity lấy
 thẳng từ `agy models`, nên thứ kẹt là chính binary: bản Docker cài `agy` một lần vào ổ dữ liệu lúc
 khởi động rồi không bao giờ cập nhật, bản cài trên máy thì chỉ tự cập nhật khi người ta mở `agy` gõ
 tay. Cùng bệnh Claude Code đã chữa ở `claude_update`, khác một điều: đường này chạy cả trong Docker
-vì `agy` nằm ở thư mục của chính user chạy Javis.
+vì `agy` nằm ở thư mục của chính user chạy Civi.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio

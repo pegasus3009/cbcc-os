@@ -99,7 +99,7 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
 {
   const html = fs.readFileSync(path.join(ROOT, "dashboard", "index.html"), "utf8")
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, "");
-  const NGOAI_LE_TEXT = ["Ngọc Thu", "by Javis Foundation", "1.10×"];
+  const NGOAI_LE_TEXT = ["Ngọc Thu", "by Civi Foundation", "1.10×"];
   const ID_JS_TU_QUAN = ["themeToggle", "sslToggle"];
   const tuQuan = (attrs) => ID_JS_TU_QUAN.some((id) => attrs.includes('id="' + id + '"'));
   const chuaGan = [];
@@ -223,7 +223,7 @@ const NGOAI_LE_DU_LIEU = {
   "packs.js": { tran: 11, vi_sao: "tên nhóm của kho gói là khoá lọc data-kho-nhom, nhãn hiện ra đã dịch qua tw()" },
   "ui-context.js": { tran: 4, vi_sao: "khối [NGỮ CẢNH GIAO DIỆN: ...] gửi cho AI, server đọc đúng các nhãn này" },
   "voice-adaptive-ui.js": { tran: 1, vi_sao: "regex bóc lời gọi \"javis ơi\" người dùng nói" },
-  "voice-attention.js": { tran: 1, vi_sao: "regex bắt lời gọi tên Javis nghe nhầm khi nói tiếng Việt" },
+  "voice-attention.js": { tran: 1, vi_sao: "regex bắt lời gọi tên Civi nghe nhầm khi nói tiếng Việt" },
   "voice-chunker.js": { tran: 1, vi_sao: "liên từ tiếng Việt để cắt câu cho giọng đọc" },
   "voice-lang.js": { tran: 2, vi_sao: "Vietnamese letters used to recognise the language of the text being read" },
   "voice-turn-policy.js": { tran: 5, vi_sao: "regex phân loại câu người dùng nói (chờ, gọi, lệnh, chưa nói xong)" },

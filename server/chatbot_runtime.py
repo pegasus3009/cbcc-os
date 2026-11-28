@@ -2,12 +2,12 @@
 
 Ba thứ module này chịu trách nhiệm, và cả ba đều là chỗ dễ hỏng im lặng:
 
-1. **VÒNG ĐỜI.** Bật/tắt phải có tác dụng NGAY, không đòi khởi động lại Javis. Bot chăm sóc
+1. **VÒNG ĐỜI.** Bật/tắt phải có tác dụng NGAY, không đòi khởi động lại Civi. Bot chăm sóc
    khách nói bậy một câu thì phải tắt được trong ba giây. Nên bật = tạo task, tắt = huỷ task,
    sửa token = huỷ RỒI mới tạo lại (đảo thứ tự là có lúc hai poller cùng sống trên một token,
    Telegram trả 409 và CẢ HAI cùng chết).
 
-2. **PROMPT.** Bot KHÔNG dùng system prompt của Javis - prompt đó dạy cách điều phối, ghi
+2. **PROMPT.** Bot KHÔNG dùng system prompt của Civi - prompt đó dạy cách điều phối, ghi
    vault, giao việc, toàn thứ bot khách hàng không được làm. Nó dùng prompt của chính Agent nó
    trỏ tới, cộng luật trả lời khách.
 
@@ -116,7 +116,7 @@ _DA_BAO_NHOM: set = set()
 # gọi bot gần như luôn là chủ hoặc người của chủ đang thử, và thứ họ nhận được là một con bot
 # "hỏng". Một câu, một lần mỗi nhóm, là đủ để biến một lỗi không thể chẩn đoán thành một việc
 # bấm một nút là xong.
-CAU_NHOM_CHUA_BAT = ("Em chưa được bật cho nhóm này ạ. Chủ bot mở trang Chatbot của Javis, "
+CAU_NHOM_CHUA_BAT = ("Em chưa được bật cho nhóm này ạ. Chủ bot mở trang Chatbot của Civi, "
                      "ở thẻ của em sẽ thấy nhóm này đang chờ, bấm **Cho phép** một cái là em "
                      "trả lời được ngay.")
 
@@ -151,7 +151,7 @@ def wire(*, answer, brain_root, read_agent, session_probe=None, session_undo=Non
     đang nói để đọc ngữ cảnh, rồi gỡ dấu vết của lượt nháp khỏi bộ nhớ (xem `manual_answer`). Thiếu thì bản nháp vẫn chạy, chỉ
     không có ngữ cảnh lưu trong kho và không tự dọn.
 
-    `notify(text) -> awaitable` bỏ một mẩu thư vào chuông thông báo của Javis (lượt bot hỏng, xem `_bao_hop_thu`).
+    `notify(text) -> awaitable` bỏ một mẩu thư vào chuông thông báo của Civi (lượt bot hỏng, xem `_bao_hop_thu`).
     Thiếu thì lượt hỏng chỉ còn trong nhật ký bot và báo người trực.
 
     `transcribe(bytes, file name) -> awaitable dict` like `stt.groq_nghe` (0.433.0): hears what is said in a video a
@@ -270,7 +270,7 @@ def engine_notice(text: str) -> str:
 # thẳng file Agent thắng; bot không có Agent, hoặc Agent không nói gì về loại tin đó, vẫn im an toàn.
 IM_LANG = "[IM_LANG]"
 _CAU_ZALO_CA_NHAN = f"""
-## Kênh này là Zalo CÁ NHÂN của chủ (mặc định của Javis)
+## Kênh này là Zalo CÁ NHÂN của chủ (mặc định của Civi)
 
 Bạn đang trả lời tin nhắn ở tài khoản Zalo cá nhân của chủ, và câu bạn gửi đi mang TÊN CHỦ.
 Người nhắn tới có thể là khách, nhưng cũng có thể là bạn bè, người nhà, đồng nghiệp của chủ.
@@ -328,7 +328,7 @@ Chủ đã bật chế độ Tự đánh giá cho bot này. Với tin nhắn ri�
 - Viết `{BAO_CHU}` rồi MỘT câu ngắn cho chủ (người nhắn cần gì, vì sao bạn không tự trả lời) khi tin
   là việc thật cần hồi đáp nhưng bạn KHÔNG trả lời chắc chắn được: hướng dẫn vai và tài liệu không có
   thông tin đó, hoặc việc phải để chủ tự quyết (giá riêng, giảm giá, khiếu nại, hoàn tiền, hẹn lịch,
-  cam kết thay chủ). Đừng đoán, đừng hứa. Người nhắn không nhận được chữ nào từ bạn; Javis báo cho chủ
+  cam kết thay chủ). Đừng đoán, đừng hứa. Người nhắn không nhận được chữ nào từ bạn; Civi báo cho chủ
   để chủ trả lời tay.
 
 Hướng dẫn vai của chủ ở phần dưới LUÔN thắng đoạn này: hướng dẫn vai đã nói cách xử lý một loại tin
@@ -455,7 +455,7 @@ def _bao_chu_bell(cfg: dict, meta: dict, text: str, note: str) -> bool:
 def build_bot_prompt(bot: dict) -> str:
     """System prompt của một lượt bot = ĐÚNG file Agent, cộng tài liệu đã tra sẵn.
 
-    Không thêm luật nào của Javis. Người dùng viết quy định trong file Agent; việc của hàm này
+    Không thêm luật nào của Civi. Người dùng viết quy định trong file Agent; việc của hàm này
     là chuyển nguyên nó xuống, không phải bình luận thêm.
 
     Đọc Agent LÚC CHẠY chứ không chép vào bản ghi bot: sửa Agent ở trang Agents là bot đổi
@@ -753,7 +753,7 @@ async def nghe_cho_bot(meta: dict, cfg: dict) -> str:
 
     async def _one(url: str, i: int) -> str:
         if hear is None:
-            return "(khách gửi một tin thoại nhưng bạn không nghe được: Javis chưa nối bộ nghe. Nhờ khách gõ chữ.) "
+            return "(khách gửi một tin thoại nhưng bạn không nghe được: Civi chưa nối bộ nghe. Nhờ khách gõ chữ.) "
         with tempfile.TemporaryDirectory(prefix="javis-voice-") as d:
             saved, why = await zalo_attachments.fetch_file({"url": url, "name": f"voice{i}.m4a"}, Path(d), AUDIO_MAX_BYTES)
             if not saved:
@@ -1287,7 +1287,7 @@ def staff_yielding(cfg: dict, meta: dict, now: Optional[float] = None) -> bool:
     """True while the bot should stay out of this private chat because a staff member answered from the channel's own
     app less than `staff_yield_seconds` ago.
 
-    `meta["received_at"]` is when the customer's message reached Javis (the transports set it; missing = now). A staff
+    `meta["received_at"]` is when the customer's message reached Civi (the transports set it; missing = now). A staff
     message within STAFF_AUTO_REPLY_S seconds of it is the channel's automatic reply to this very message, recorded
     before the customer's turn got here: it is forgotten and the bot answers."""
     if str((meta or {}).get("chat_type") or "private") != "private":
@@ -1423,7 +1423,7 @@ def _dang_khac(chat_id: str) -> str:
     """Dạng CÒN LẠI của cùng một nhóm Telegram, hoặc "" nếu không có dạng nào khác.
 
     Nhóm thường có id `-123`; nâng lên siêu nhóm thì Telegram đổi thành `-100123`. Việc nâng
-    cấp xảy ra ngoài tầm với của Javis (thêm quản trị viên, bật lịch sử cho thành viên mới,
+    cấp xảy ra ngoài tầm với của Civi (thêm quản trị viên, bật lịch sử cho thành viên mới,
     nhóm đông lên) và không báo ai cả. Chủ khai id lúc còn là nhóm thường, hôm sau bot im -
     đúng kiểu hỏng mà không có manh mối nào để lần.
     """
@@ -2097,7 +2097,7 @@ def _chan_doan_nhom(bot_id: str, chat: str, meta: dict) -> str:
     ra đúng một triệu chứng - "nhắn riêng thì được, trong nhóm tag tên thì im re":
 
       1. Nhóm chưa được chủ cho phép.
-      2. Chế độ riêng tư của Telegram còn bật, nên tin nhắc tên không tới được Javis.
+      2. Chế độ riêng tư của Telegram còn bật, nên tin nhắc tên không tới được Civi.
       3. Bot chưa hỏi được danh tính của chính nó (getMe hỏng), nên không nhận ra tên mình.
 
     Người đứng trong nhóm không phân biệt được ba thứ đó, và ba thứ đó sửa khác nhau hoàn
@@ -2111,7 +2111,7 @@ def _chan_doan_nhom(bot_id: str, chat: str, meta: dict) -> str:
         return dong[0]
 
     if not _nhom_duoc_phep(cfg, chat):
-        dong.append("Nhóm này **chưa được bật** cho em. Chủ bot mở trang Chatbot của Javis, "
+        dong.append("Nhóm này **chưa được bật** cho em. Chủ bot mở trang Chatbot của Civi, "
                     "thẻ của em sẽ thấy nhóm này đang chờ, bấm **Cho phép** một cái là xong.")
     else:
         dong.append("Nhóm này **đã được bật** cho em rồi ạ.")
@@ -2179,7 +2179,7 @@ def _bao_nhan_vien(bot_cfg: dict, chat_id: str, ly_do: str) -> str:
 
 
 def _goi_chu(bot_cfg: dict, ai: str, ly_do: str) -> bool:
-    """Bỏ một mẩu thư "bot cần người thật" vào chuông thông báo của Javis. True nếu bỏ được.
+    """Bỏ một mẩu thư "bot cần người thật" vào chuông thông báo của Civi. True nếu bỏ được.
 
     Thay cho tin Telegram gửi "người trực" (`handoff_to`) trước 0.171.2: chủ repo 16/10/2026 gom mọi
     cảnh báo của bot về một chỗ anh ấy thật sự xem."""
@@ -2292,7 +2292,7 @@ def record_customer_message(cfg: dict, meta: dict, text: str) -> None:
 
 
 def _ghi_loi_tu_dong(bot_id: str, cfg: dict, meta: dict, text: str, loi: str) -> None:
-    """A Tự đánh giá turn failed (0.102.1): record it for the owner and ring the Javis bell once, send nothing.
+    """A Tự đánh giá turn failed (0.102.1): record it for the owner and ring the Civi bell once, send nothing.
 
     Before, the failure went out as "Em đang gặp trục trặc kỹ thuật..." tagged to whoever had written in the group,
     though that person never asked the bot anything."""
@@ -2310,7 +2310,7 @@ def _ghi_loi_tu_dong(bot_id: str, cfg: dict, meta: dict, text: str, loi: str) ->
 
 
 def _bao_hop_thu(bot_id: str, cfg: dict, meta: dict, loi: str) -> None:
-    """Lượt bot hỏng: một mẩu thư vào chuông thông báo của Javis cho chủ, mỗi đợt hỏng một lần.
+    """Lượt bot hỏng: một mẩu thư vào chuông thông báo của Civi cho chủ, mỗi đợt hỏng một lần.
 
     Khách không nhận gì (chủ repo 15/10/2026), nên đây là chỗ DUY NHẤT chủ biết khách vừa nhắn
     mà không được trả lời. Mẩu thư nói ai nhắn, ở đâu, lỗi gì và phải làm gì."""
@@ -2378,7 +2378,7 @@ def record_bot_message(cfg: dict, meta: dict, text: str, error: str = "", files=
 
 async def _tra_tai_lieu(bot_id: str, cfg: dict, text: str, chat_id: str = "") -> dict:
     """Tra brain của bot cho MỘT câu hỏi. Quét đĩa + chấm điểm là việc CHẶN, đẩy sang thread để
-    không chẹn event loop (poller của các bot khác và của cả Javis đều chạy chung một loop).
+    không chẹn event loop (poller của các bot khác và của cả Civi đều chạy chung một loop).
 
     `chat_id` (0.338.0): the chat of the message, from the channel, so that chat's scoped documents join the search
     (see `chatbot_grounding.scoped_docs`). "" searches the shared documents only."""
@@ -3192,7 +3192,7 @@ agent: {slug}
 ---
 # Câu trả lời chủ đã xác nhận
 
-Javis tự ghi vào đây mỗi lần chủ gửi cho khách một câu trả lời mà chủ ra lệnh hoặc tự sửa ở Hộp thư. Mục mới nhất ở trên
+Civi tự ghi vào đây mỗi lần chủ gửi cho khách một câu trả lời mà chủ ra lệnh hoặc tự sửa ở Hộp thư. Mục mới nhất ở trên
 cùng. Hai mục nói khác nhau về cùng một chuyện thì mục mới hơn là đúng. Tên khách trong câu đã gửi chỉ là của người đó,
 không dùng cho người khác. Chủ sửa hay xoá mục nào cũng được.
 """
@@ -3317,7 +3317,7 @@ Write your next message to the customer: give them this answer in your own voice
 as the reply to that question. Do not add details the staff did not give, and do not mention the staff, a request code
 or this note.
 """
-_STAFF_ANSWER_TURN = ("(Note from Javis, the customer does NOT see this: the staff answered the question you were "
+_STAFF_ANSWER_TURN = ("(Note from Civi, the customer does NOT see this: the staff answered the question you were "
                       "checking. Pass the answer on to the customer now, as your instructions say.)")
 
 
@@ -3373,7 +3373,7 @@ async def relay_staff_answer(req: dict) -> dict:
 
     A bot turn runs in the customer's chat with the answer as context (`_staff_answer` in the prompt), so the bot says it
     in its own voice; the result goes out through the channel's normal transport and into the inbox as the bot's
-    message. A chat the owner took over, or set to "Javis drafts", gets it as a draft instead. Any failure rings the
+    message. A chat the owner took over, or set to "Civi drafts", gets it as a draft instead. Any failure rings the
     owner's bell with the staff's answer, so the customer still hears back. Returns `{"ok", "sent", "draft", "error"}`."""
     out = {"ok": False, "sent": False, "draft": False, "error": ""}
     bot_id = str((req or {}).get("bot_id") or "")
@@ -3464,7 +3464,7 @@ class _ReadOnlyPolicyStore:
 
 def try_notes(cfg: dict, meta: dict, st: dict) -> list:
     """Ghi chú kèm kết quả thử mà chủ cần biết về KÊNH THẬT. Hiện chỉ có chế độ riêng tư của Telegram: lượt thử
-    chạy ngay trong Javis nên luôn "tới" được bot, còn ngoài nhóm Telegram thật tin đó bị chặn từ phía Telegram
+    chạy ngay trong Civi nên luôn "tới" được bot, còn ngoài nhóm Telegram thật tin đó bị chặn từ phía Telegram
     nếu không phải lệnh hay tin trả lời thẳng vào bot. Không nói ra thì thử thấy bot trả lời mà nhóm thật vẫn im."""
     notes = []
     co_tg = any(isinstance(a, dict) and a.get("channel") == "telegram" for a in (cfg.get("accounts") or []))

@@ -1,4 +1,4 @@
-"""Hòm thư của Javis - nơi MỌI kết quả chạy nền tìm được đường về với người dùng.
+"""Hòm thư của Civi - nơi MỌI kết quả chạy nền tìm được đường về với người dùng.
 
 Vì sao có file này
 ==================
@@ -100,7 +100,7 @@ def _title_from_text(text: str) -> str:
     nhãn chung chung kiểu "Việc nền đã xong" cho mọi thứ.
 
     Bỏ dấu nhấn markdown ở CẢ HAI ĐẦU chứ không riêng đầu dòng: tiêu đề này đi thẳng ra
-    thông báo đẩy của hệ điều hành, nơi không ai dịch markdown cả. Câu trả lời của Javis hay
+    thông báo đẩy của hệ điều hành, nơi không ai dịch markdown cả. Câu trả lời của Civi hay
     mở đầu bằng "**Nhắc bạn:** ..." nên cắt kiểu cũ (chỉ lstrip) để lại đúng cái đuôi "**"
     lơ lửng giữa tiêu đề trên màn hình khoá điện thoại.
     """
@@ -112,7 +112,7 @@ def _title_from_text(text: str) -> str:
         if s:
             return s[:MAX_TITLE]
     import localefmt
-    return localefmt.chu("Javis vừa gửi một tin", "Javis just sent a message")
+    return localefmt.chu("Civi vừa gửi một tin", "Civi just sent a message")
 
 
 def _same_line(a: str, b: str) -> bool:

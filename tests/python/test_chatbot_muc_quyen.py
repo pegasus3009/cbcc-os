@@ -21,7 +21,7 @@ này từng có, nên file này canh đúng bốn chỗ mà một lần sửa �
    qua bảng dịch nào, và `vault_root` là brain CỦA BOT. Sai một trong hai là hoặc cấp nhầm
    quyền, hoặc mở toang brain của chủ.
 
-4. **Cả tám bộ não đều có tool.** Lời hứa gốc của Javis: đổi bộ não thì năng lực không đổi.
+4. **Cả tám bộ não đều có tool.** Lời hứa gốc của Civi: đổi bộ não thì năng lực không đổi.
    Cấp tool cho sáu engine API rồi bỏ hai gói thuê bao lại là kiểu hỏng im lặng tệ nhất - chủ
    đặt Toàn quyền, bot vẫn lễ phép trả lời, và không làm gì cả.
 """

@@ -94,7 +94,7 @@ check("trước khi cắt lời: đang xử lý và đang đọc", b.processing 
 let a = b.bargeConfirmed("doanh thu tuần này");
 check("cắt lời -> stop_tts + listen, KHÔNG stop_turn",
   has(a, "stop_tts") && has(a, "listen") && !has(a, "stop_turn"));
-check("cắt lời -> lượt vẫn đang chạy (processing giữ nguyên), Javis thôi đọc", b.processing === true && b.speaking === false);
+check("cắt lời -> lượt vẫn đang chạy (processing giữ nguyên), Civi thôi đọc", b.processing === true && b.speaking === false);
 check("app.js: stop_tts lúc lượt còn chạy thì đánh dấu im phần còn lại của lượt",
   /case "stop_tts": \{[\s\S]{0,600}if \(_tLuot && _tLuot\.running\) \{ _tLuot\.imLoa = true; cum\.reset\(\); \}/.test(app));
 check("app.js: lượt đã bị cắt lời thì không đưa chữ ra loa nữa", /function docCum\(chunks, t\) \{\s*\n\s*if \(t && t\.imLoa\) return;/.test(app));

@@ -134,7 +134,7 @@ check("thư mục hệ thống cũng bị loại",
     "# Kỷ luật bản thân\n\nKỷ luật là làm điều đã định kể cả khi hết hứng.\n", encoding="utf-8")
 
 kl = chatbot_grounding.tim(BRAIN, "ba kỷ luật chống wiki rỗng sai là gì", 8)
-check("CANARY: CLAUDE.md của Javis KHÔNG lọt vào tài liệu trả khách",
+check("CANARY: CLAUDE.md của Civi KHÔNG lọt vào tài liệu trả khách",
       all(h["path"].lower() != "claude.md" for h in kl))
 check("AGENTS.md cũng bị loại", all(h["path"].lower() != "agents.md" for h in kl))
 check("file điều hướng wiki bị loại",
@@ -256,7 +256,7 @@ check("dựng prompt ngoài một lượt thật -> không bịa ra khối tài 
 # Javis không nói gì thêm, Agent tự quyết theo quy định người dùng viết. Chỉ chế độ mà người
 # dùng CHỦ ĐỘNG bật mới có một câu chỉ dẫn.
 p_agent = chatbot_runtime.build_bot_prompt({**bot, "nguon_tra_loi": "agent", "_tai_lieu": trong})
-check("CANARY: chế độ mặc định + không có tài liệu -> Javis không thêm chữ nào",
+check("CANARY: chế độ mặc định + không có tài liệu -> Civi không thêm chữ nào",
       p_agent == chatbot_runtime.build_bot_prompt(bot))
 check("CANARY: chế độ mặc định KHÔNG ép bot câm khi thiếu tài liệu",
       "kiến thức chung" not in p_agent)

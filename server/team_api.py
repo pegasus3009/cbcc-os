@@ -429,7 +429,7 @@ class TeamApi:
         return dict(m, sources_state=team_mandate.sources_view(st, m), observing=self.deps.mandate_deps is not None)
 
     def creator(self, team: dict) -> dict:
-        """Người tạo, quản lý nhóm (0.142.0): người thật, không phải trợ lý. Javis có một tài khoản chủ máy nên mọi nhóm,
+        """Người tạo, quản lý nhóm (0.142.0): người thật, không phải trợ lý. Civi có một tài khoản chủ máy nên mọi nhóm,
         kể cả nhóm tạo trước 0.142.0, thuộc chủ đó; tên lấy từ cấu hình đăng nhập của server, không từ client."""
         name = ""
         if self.deps.owner_name is not None:
@@ -506,7 +506,7 @@ class TeamApi:
         await self.core_reports()
 
     async def core_reports(self) -> int:
-        """0.357.0 (issue #826): jobs Javis Core gave a team report back to the chat that asked, once per state worth
+        """0.357.0 (issue #826): jobs Civi gave a team report back to the chat that asked, once per state worth
         reporting (done, cancelled, stopped for the owner). A failed send is retried next tick; the inbox copy dedupes."""
         if self.deps.report is None:
             return 0
@@ -560,7 +560,7 @@ class OpError(Exception):
 
 class TeamOps:
     """Thao tác quản lý nhóm dùng chung cho route `/teams/*` và công cụ `javis_team` (0.173.0): một chỗ duy nhất giữ luật
-    (kiểm trợ lý có thật, khoá `accept_lock`, huỷ việc khi lưu trữ, chạy lại khi mở lại), nên trang web và Javis trong chat
+    (kiểm trợ lý có thật, khoá `accept_lock`, huỷ việc khi lưu trữ, chạy lại khi mở lại), nên trang web và Civi trong chat
     làm y như nhau. Mọi hàm chạy ở luồng phụ (route qua `api.io`, công cụ qua `asyncio.to_thread`). Lỗi: `OpError` hay
     `TeamError` của kho."""
 

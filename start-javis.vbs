@@ -1,5 +1,5 @@
 ' ============================================
-'  Javis OS - chạy NGẦM (ẩn cửa sổ cmd)
+'  CBCC OS - chạy NGẦM (ẩn cửa sổ cmd)
 '  Double-click file này (hoặc start-javis.bat) để bật server ở chế độ nền.
 '  Log ghi vào server\javis.log. Dừng bằng stop-javis.bat.
 ' ============================================

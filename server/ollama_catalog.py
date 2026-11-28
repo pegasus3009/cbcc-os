@@ -9,7 +9,7 @@ lúc nào cũng được.
 
 Nên module này tách làm hai lớp:
 
-  NGUỒN NỀN (`_NEN`, ngay trong file này) - đi kèm app, luôn có, không cần mạng. Javis tự cập
+  NGUỒN NỀN (`_NEN`, ngay trong file này) - đi kèm app, luôn có, không cần mạng. Civi tự cập
   nhật theo từng bản phát hành nên nó không đứng yên mãi.
 
   NGUỒN SỐNG (`dat_nguon_song`) - một hàm cắm thêm, trả về danh sách như `_NEN`. Chưa có bản

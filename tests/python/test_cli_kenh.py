@@ -12,7 +12,7 @@ Bốn thứ file này canh, theo đúng thứ tự rủi ro.
 2. **Token là cửa MỚI vào một máy chủ đang phơi ra Internet.** Nên: băm khi lưu, so bằng
    compare_digest, thu hồi là chết ngay, và KHÔNG được dùng token để đẻ token.
 
-3. **Kênh phải đi tới tận hợp đồng đầu ra.** Thiếu nhánh `cli` thì Javis trả markdown của web
+3. **Kênh phải đi tới tận hợp đồng đầu ra.** Thiếu nhánh `cli` thì Civi trả markdown của web
    và người dùng nhận một đống ký tự gạch dọc trong terminal.
 
 4. **Luật Unix của CLI.** Câu trả lời ra stdout, mọi thứ khác ra stderr. Hỏng luật đó thì
@@ -157,8 +157,8 @@ check("nhánh token đặt sau nhánh cookie",
 # 3. Kênh cli đi tới tận hợp đồng đầu ra
 # ============================================================
 _khoi = channel_context.build_channel_block("cli", {"host": "macbook"})
-check("khối kênh nhận diện đúng nguồn", "Javis CLI" in _khoi)
-check("có tên máy để Javis biết đang nói với ai", "macbook" in _khoi)
+check("khối kênh nhận diện đúng nguồn", "Civi CLI" in _khoi)
+check("có tên máy để Civi biết đang nói với ai", "macbook" in _khoi)
 check("CANARY: cấm bảng markdown trong terminal", "NEVER use tables" in _khoi)
 check("CANARY: cấm nhúng ảnh, bắt in đường dẫn", "ABSOLUTE PATH" in _khoi)
 # Khối của web dạy công thức "chat_id":"web:..." - lọt sang CLI là Javis gắn sai người nhận.

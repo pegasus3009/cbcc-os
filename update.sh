@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# Javis OS - cập nhật lên bản mới nhất từ GitHub.
+# CBCC OS - cập nhật lên bản mới nhất từ GitHub.
 #   ./update.sh            (tự nhận Docker hay native)
 #   ./update.sh docker     (ép chế độ Docker)
 #   ./update.sh native     (ép chế độ native/systemd)
@@ -10,14 +10,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 MODE="${1:-auto}"
 SUDO=""; [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && SUDO="sudo"
 
-# Tên bản Javis Ở THƯ MỤC NÀY. Nhiều bản trên cùng VPS thì mỗi bản một .env riêng; không đọc
+# Tên bản Civi Ở THƯ MỤC NÀY. Nhiều bản trên cùng VPS thì mỗi bản một .env riêng; không đọc
 # .env ở đây thì `./update.sh` của bản này đi restart container/dịch vụ của bản khác.
 if [ -z "${JAVIS_NAME:-}" ] && [ -f .env ]; then
   JAVIS_NAME="$(sed -n 's/^[[:space:]]*JAVIS_NAME[[:space:]]*=[[:space:]]*//p' .env | tail -1)"
 fi
 NAME="${JAVIS_NAME:-javis}"
 
-# A root install runs Javis as a regular account that owns this whole folder (install.sh, 2026-11-12). Root then pulls
+# A root install runs Civi as a regular account that owns this whole folder (install.sh, 2026-11-12). Root then pulls
 # and installs AS that account: git refuses a repository owned by someone else, and files left owned by root would
 # lock the service out of its own folder. Only when the folder, .git and .venv all belong to the same account: a
 # `sudo ./install.sh` inside someone's clone left a root-owned .venv, and that install keeps updating as root.
@@ -85,7 +85,7 @@ else
     TARGET="gui/$(id -u)/${JAVIS_LAUNCHD_LABEL:-com.javis.os}"
     echo "==> launchd ($TARGET) detected → kickstart -k..."
     launchctl kickstart -k "$TARGET"
-    echo "==> Asked launchd to restart Javis. Logs: server/javis.log"
+    echo "==> Asked launchd to restart Civi. Logs: server/javis.log"
   else
     # Mac / Linux không systemd: kill tiến trình đang giữ cổng rồi chạy lại nền (như install.sh)
     PORT="${JAVIS_PORT:-7777}"

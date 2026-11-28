@@ -2,9 +2,9 @@
 
     python tests/run.py cli_agent        (no network, scratch brains)
 
-An integration that runs a fixed job through Javis over HTTP wants the quick version on the
+An integration that runs a fixed job through Civi over HTTP wants the quick version on the
 agent's own model (a faster one) and the full version on the main model. Before this field the
-endpoints silently ignored `agent` and every call ran Javis Core on the main model.
+endpoints silently ignored `agent` and every call ran Civi on the main model.
 
 What is pinned, through the real endpoints and the real CLI shell (`_tg_answer`), with only the
 model engine faked:
@@ -15,7 +15,7 @@ model engine faked:
   2. The agent is not in the resolved brain, or the brain does not exist: 400 and no turn runs.
      A wrong brain must NOT fall back to the default brain, where an agent with the same slug
      would answer instead.
-  3. No `agent`: the turn is the old one (main model, Javis prompt, and a wrong brain still falls
+  3. No `agent`: the turn is the old one (main model, Civi prompt, and a wrong brain still falls
      back to the default brain exactly as before).
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
@@ -160,10 +160,10 @@ check("agent: 200 and ok", r.status_code == 200 and body.get("ok") is True, r.te
 check("agent: runs on the agent's model, not the main model", run.get("model") == "sonnet", run.get("model"))
 check("agent: system prompt carries the agent's role body", "QUICK CHECK ROLE BODY" in sp, sp[:200])
 check("agent: system prompt lists the agent's skills", "check-merchant" in sp and "cpc-estimate" in sp)
-check("agent: Javis's own prompt is not used", "JAVIS MAIN PROMPT" not in sp)
+check("agent: Civi's own prompt is not used", "JAVIS MAIN PROMPT" not in sp)
 check("agent: the CLI channel block is still there", "The terminal does NOT render markdown" in sp, sp[-300:])
 check("agent: runs inside the chosen brain", same_dir(run.get("cwd"), BRAIN), run.get("cwd"))
-check("agent: fast path and adaptive context are skipped (both answer in Javis's voice)",
+check("agent: fast path and adaptive context are skipped (both answer in Civi's voice)",
       FAST.calls == 0 and ADAPTIVE.calls == 0, (FAST.calls, ADAPTIVE.calls))
 check("agent: JAVIS_LESSON / JAVIS_RULE never reach the client",
       body.get("text") == "Report ready.", body.get("text"))
@@ -236,7 +236,7 @@ r = chat(brain=BRAIN, session="s4")
 run = FakeClaude.runs[-1]
 check("no agent: 200 and ok", r.status_code == 200 and r.json().get("ok") is True, r.text[:200])
 check("no agent: main model as before", run.get("model") == "opus", run.get("model"))
-check("no agent: Javis's prompt as before", "JAVIS MAIN PROMPT" in run.get("system_prompt", ""))
+check("no agent: Civi's prompt as before", "JAVIS MAIN PROMPT" in run.get("system_prompt", ""))
 check("no agent: no agent role leaks in", "QUICK CHECK ROLE BODY" not in run.get("system_prompt", ""))
 check("no agent: fast path and adaptive context still consulted",
       FAST.calls >= 1 and ADAPTIVE.calls >= 1, (FAST.calls, ADAPTIVE.calls))
@@ -268,7 +268,7 @@ check("isolation (Claude Code): the agent turn gets its own engine, not the plai
       agent_run["engine"] != plain_run["engine"], (agent_run["engine"], plain_run["engine"]))
 check("isolation (Claude Code): the plain session keeps its engine after an agent turn",
       plain_again["engine"] == plain_run["engine"])
-check("isolation (Claude Code): the plain turn after an agent turn has Javis's prompt, no agent role",
+check("isolation (Claude Code): the plain turn after an agent turn has Civi's prompt, no agent role",
       "JAVIS MAIN PROMPT" in plain_again["system_prompt"]
       and "QUICK CHECK ROLE BODY" not in plain_again["system_prompt"])
 _sid_plain = main._TG_SID_MAP.get("cli:iso")
@@ -326,7 +326,7 @@ check("isolation (API): plain turn first, then agent: the agent turn runs with t
 check("isolation (API): agent one then agent two: agent two runs with its own prompt, not agent one's",
       "API TWO ROLE BODY" in api_two["system"] and "API ONE ROLE BODY" not in api_two["system"],
       api_two["system"][:200])
-check("isolation (API): the plain session keeps Javis's prompt and none of the agent turns",
+check("isolation (API): the plain session keeps Civi's prompt and none of the agent turns",
       "JAVIS MAIN PROMPT" in api_plain2["system"] and "API ONE ROLE BODY" not in api_plain2["system"]
       and api_plain2["user"] == ["api plain 1", "api plain 2"], api_plain2["user"])
 check("isolation (API): each agent's history holds only its own turn",
@@ -352,9 +352,9 @@ check("parity: the CLI agent prompt has the lesson rule", main.agent_lessons.DM_
 check("parity: the CLI agent prompt has the agent's learned lessons", "PARITY LESSON MARKER" in _cli_sp,
       _cli_sp[-600:])
 check("parity: the CLI agent prompt names the CLI, not the Partners page",
-      "trang Cộng sự). Trả lời" not in _cli_sp and "qua Javis CLI" in _cli_sp)
+      "trang Cộng sự). Trả lời" not in _cli_sp and "qua Civi CLI" in _cli_sp)
 check("parity: the dashboard agent prompt still names the Partners page",
-      "trên dashboard Javis (trang Cộng sự). Trả lời" in _dash)
+      "trên dashboard Civi (trang Cộng sự). Trả lời" in _dash)
 
 
 # ================================================================

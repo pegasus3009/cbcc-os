@@ -28,7 +28,7 @@
  "cs.mf_paste_hint": "content: hint in the add-MCP dialog, replaced by the paste result",
  "cs.oc_wa_need_https": "error: webhook not on HTTPS",
  "cs.ov_mig_confirm": "confirm: migrate brain layout",
- "cs.ov_upd_confirm": "confirm: update Javis",
+ "cs.ov_upd_confirm": "confirm: update Civi",
  "cs.si_body_ph": "placeholder: loop body textarea",
  "cs.tfa_s1": "content: 2FA setup step after pressing Turn on",
  "cs.tfa_saved_note": "status: shown after enabling 2FA",
@@ -54,10 +54,9 @@
  "push.err_khong_https": "error: push cannot be enabled over http",
  "resonance.a1_confirm_new_q": "confirm: confirm() when treating as new assistant",
  "resonance.a1_engine_no_goal": "status: live engine warning, kept visible on purpose",
- "resonance.a4_approved_draft_pending": "status: note after pressing Approve",
  "resonance.a4_revoked": "status: note after pressing Revoke",
  "resonance.a5_removed_line": "status: goal card state line in chat, paused awaiting owner",
- "resonance.drift": "status: goal card warning, file edited outside Javis",
+ "resonance.drift": "status: goal card warning, file edited outside Civi",
  "resonance.t0_off_confirm": "confirm: confirm() before turning Auto off",
  "resonance.t0_on_confirm": "confirm: confirm() before turning Auto on, says it gives full access",
  "rp.owner_none": "status: no owner set, says what to press",
@@ -85,9 +84,9 @@
  "star.step3": "content: a step of the star guide, inside a <details> the person opens on a phone",
  "star.wait_body": "content: the GitHub star invitation card is a message the owner wrote for this card (2026-10-25), not an explanation to fold into (i)",
  "star.thanks_body": "content: the thank-you shown after the person says they gave a star",
- "kanban.hint_msg": "content: the message sent to Javis in chat for the owner, never shown as page text",
+ "kanban.hint_msg": "content: the message sent to Civi in chat for the owner, never shown as page text",
  "bpick.delete_msg": "confirm: inline delete-brain confirmation under the row the user chose to delete",
  "bpick.default_msg": "confirm: inline make-default confirmation under the row the user starred",
  "bpick.import_lead": "content: the upload view the user opened from the brain picker",
- "lv.act_q": "confirm: asked before letting Javis click and fill forms with a stored sign-in"
+ "lv.act_q": "confirm: asked before letting Civi click and fill forms with a stored sign-in"
 }

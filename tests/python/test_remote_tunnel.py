@@ -2,7 +2,7 @@
 
     python tests/run.py remote_tunnel      (no network: a fake cloudflared script stands in for the real one)
 
-Owner request 2026-10-20: someone running Javis on Windows or macOS fills in a form in Settings and reaches Javis from
+Owner request 2026-10-20: someone running Civi on Windows or macOS fills in a form in Settings and reaches Civi from
 anywhere. This file pins what that must and must not do:
 
 1. the token is found inside whatever the owner pastes (bare, or Cloudflare's install command), the right release file
@@ -106,11 +106,11 @@ cfg_line = ('2026-10-20T03:47:15Z INF Updated to new configuration config="{\\"i
 check("hostname and service read from a token tunnel's config line",
       rt.parse_ingress(cfg_line) == [("javis.example.com", "http://localhost:7777")])
 check("an unrelated line is not a config line", rt.parse_ingress("INF Starting tunnel") is None)
-check("localhost:7777 points at this Javis", rt.service_points_here("http://localhost:7777"))
-check("127.0.0.1:7777 points at this Javis", rt.service_points_here("http://127.0.0.1:7777"))
+check("localhost:7777 points at this Civi", rt.service_points_here("http://localhost:7777"))
+check("127.0.0.1:7777 points at this Civi", rt.service_points_here("http://127.0.0.1:7777"))
 check("another port does not", not rt.service_points_here("http://localhost:8080"))
 check("another machine does not", not rt.service_points_here("http://192.168.1.5:7777"))
-check("default target is loopback on the Javis port", rt.local_target() == "http://127.0.0.1:7777")
+check("default target is loopback on the Civi port", rt.local_target() == "http://127.0.0.1:7777")
 
 # ============================================================
 # 2. Settings: encrypted at rest, hidden from GET /settings, forces login
@@ -197,7 +197,7 @@ check("token NOT on the command line", TOKEN not in argv and argv.startswith("tu
 st = rt.MANAGER.status()
 check("status shows the tunnel id, never the token", st["has_token"] and st["tunnel_id"] == "1234abcd"
       and TOKEN not in json.dumps(st))
-check("service matches this Javis: no mismatch warning", st["service_mismatch"] == [])
+check("service matches this Civi: no mismatch warning", st["service_mismatch"] == [])
 
 r = cl.post("/remote-access/enable", data={"mode": "token"})
 check("re-enable with an empty box keeps the saved token", r.status_code == 200 and c.read_settings()["remote_tunnel"]["token"] == TOKEN)
@@ -293,7 +293,7 @@ check("HTTPS not enabled yet -> waiting with the enable link",
       wait_for(lambda: rt.MANAGER.status()["enable_url"] == "https://login.tailscale.com/f/serve?node=n123abc"
                and rt.MANAGER.status()["state"] == "waiting", 10))
 ts_set(backend="Running", https=True)
-check("owner enables HTTPS -> Javis retries by itself and runs on the ts.net link",
+check("owner enables HTTPS -> Civi retries by itself and runs on the ts.net link",
       wait_for(lambda: rt.MANAGER.status()["state"] == "running"
                and rt.MANAGER.status()["url"] == "https://may-cua-quy.tail1234.ts.net", 15))
 check("serve points tailscaled at this server on :443",

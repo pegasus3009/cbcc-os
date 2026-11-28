@@ -1,5 +1,5 @@
 """
-OAuth 2.1 cho remote MCP server (chuẩn MCP Authorization) - Javis TỰ giữ token,
+OAuth 2.1 cho remote MCP server (chuẩn MCP Authorization) - Civi TỰ giữ token,
 mọi engine dùng chung, KHÔNG cần mở terminal gõ /mcp như trước.
 Luồng: discovery (RFC 9728 / .well-known) → DCR (RFC 7591, nếu server hỗ trợ)
 → authorize PKCE S256 → callback → token → tự refresh.
@@ -390,11 +390,11 @@ def canonical_resource(url, prm_resource=""):
 
 
 def _dcr_redirect_mismatch(reg, redirect_uri):
-    """True when a registration answer lists its callbacks and Javis's is not among them (#939).
+    """True when a registration answer lists its callbacks and Civi's is not among them (#939).
 
     Some providers answer DCR with a shared, pre-registered client (Spacemail: client_id "starlight.mcp") whose
-    allowlist does not hold the callback Javis asked for. Their sign-in page then fails with a generic error and never
-    returns to Javis, so the only honest place to say so is here, before sending the owner there."""
+    allowlist does not hold the callback Civi asked for. Their sign-in page then fails with a generic error and never
+    returns to Civi, so the only honest place to say so is here, before sending the owner there."""
     uris = (reg or {}).get("redirect_uris")
     if not isinstance(uris, list) or not uris:
         return False
@@ -468,7 +468,7 @@ async def start_auth(conn_id, redirect_uri, _retry=0):
             try:
                 async with httpx.AsyncClient(timeout=20) as client:
                     r = await client.post(md["registration_endpoint"], json={
-                        "client_name": "Javis OS", "redirect_uris": [redirect_uri],
+                        "client_name": "CBCC OS", "redirect_uris": [redirect_uri],
                         "grant_types": ["authorization_code", "refresh_token"],
                         "response_types": ["code"], "token_endpoint_auth_method": "none",
                     })
@@ -487,11 +487,11 @@ async def start_auth(conn_id, redirect_uri, _retry=0):
                 print(f"[oauth dcr] {e}", file=sys.stderr)
         if dcr_mismatch:
             return {"ok": False, "error": localefmt.chu(
-                "Nhà cung cấp trả về một ứng dụng đăng nhập dùng chung không chấp nhận địa chỉ quay về của Javis ("
+                "Nhà cung cấp trả về một ứng dụng đăng nhập dùng chung không chấp nhận địa chỉ quay về của Civi ("
                 + redirect_uri + "). Trang đăng nhập của họ sẽ báo lỗi dù bạn nhập đúng mật khẩu, nên đừng thử lại "
                 "mật khẩu. Đây là giới hạn phía nhà cung cấp: cần họ cho tự đăng ký đúng địa chỉ này. Trong lúc chờ, "
                 "dùng API key hoặc cách kết nối khác nếu nhà cung cấp có.",
-                "The provider answered with a shared sign-in app that does not accept Javis's return address ("
+                "The provider answered with a shared sign-in app that does not accept Civi's return address ("
                 + redirect_uri + "). Their sign-in page will fail even with the right password, so retrying the "
                 "password will not help. This is a provider-side limit: they need to allow registering this address. "
                 "Meanwhile, use an API key or another way to connect if the provider offers one.")}

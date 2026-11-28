@@ -270,7 +270,7 @@ delivery_ledger.note_call({"to": "T1", "message": "**Dạ** áo đỏ còn size 
 check("B1 the same text, Markdown and spaces aside, counts as sent",
       delivery_ledger.trim_reply("T1", t0, "Dạ  áo đỏ còn size L ạ", [])[0])
 check("B1 a different text is sent", not delivery_ledger.trim_reply("T1", t0, "Dạ áo đỏ hết size L rồi ạ", [])[0])
-check("B1 the chat id with Javis's prefix matches the raw id a tool names",
+check("B1 the chat id with Civi's prefix matches the raw id a tool names",
       delivery_ledger.trim_reply("zalo:T1", t0, "dạ áo đỏ còn size l ạ", [])[0])
 
 # ============================================================

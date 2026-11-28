@@ -5,7 +5,7 @@
 Không cần pytest, KHÔNG chạm mạng (ghi thẳng token giả vào kho oauth).
 
 Bối cảnh: file ADC mà gcloud sinh ra thực chất chỉ là
-{type: authorized_user, client_id, client_secret, refresh_token}. Javis đã có sẵn luồng OAuth
+{type: authorized_user, client_id, client_secret, refresh_token}. Civi đã có sẵn luồng OAuth
 Google (dùng cho Gmail/Lịch), nên chỉ cần chạy luồng đó với scope adwords rồi TỰ DỰNG file ADC.
 Vướng duy nhất: oauth_mcp sinh HTTP header (cho transport http), còn google-ads là stdio và cần
 credential dạng FILE + biến môi trường. Test này phủ đúng cầu nối đó.

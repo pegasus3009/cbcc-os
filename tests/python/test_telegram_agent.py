@@ -3,15 +3,15 @@
     python tests/python/test_telegram_agent.py        (no network, scratch brains)
 
 Customer report 0.270 (Code 24): "@TEST-Thẩm định viên ..." over Telegram got an answer from main
-Javis and the partner's run log had no turn; /agents only listed agents. Pinned here, through the
+Civi and the partner's run log had no turn; /agents only listed agents. Pinned here, through the
 real owner bot functions and the real shell (`_tg_answer`), with only the model engine faked:
   1. Mention parsing: name or slug, case and diacritics insensitive, longest name wins, the bot's
      own @username is skipped, several agents with one name is ambiguous, no match is unknown.
   2. A whitelisted chat that writes `@<agent> ...` gets a turn of THAT agent (its prompt, model,
      own session, run log, lesson lines stripped), and the reply names the agent.
   3. Unknown or ambiguous mention: the list is the answer, before any turn runs.
-  4. /agent <name> makes the agent answer the whole chat, `@javis` asks Javis once, /agent off goes
-     back to Javis; /reset also resets the agent's session.
+  4. /agent <name> makes the agent answer the whole chat, `@javis` asks Civi once, /agent off goes
+     back to Civi; /reset also resets the agent's session.
   5. A chat that is not on the whitelist (or an empty whitelist) never reaches an agent, and the
      customer-facing bot accounts never get the owner functions.
 """
@@ -144,7 +144,7 @@ check("mention: two agents with one name is ambiguous", kind == "ambiguous" and 
 kind, _, _ = main._tg_agent_mention("@Nobody hello", ROWS)
 check("mention: no such agent is unknown", kind == "unknown", kind)
 kind, _, rest = main._tg_agent_mention("@javis what time is it", ROWS)
-check("mention: @javis is Javis itself", kind == "javis" and rest == "what time is it", (kind, rest))
+check("mention: @javis is Civi itself", kind == "javis" and rest == "what time is it", (kind, rest))
 kind, _, rest = main._tg_agent_mention("hello @Writer", ROWS)
 check("mention: only a LEADING mention counts", kind == "" and rest == "hello @Writer", (kind, rest))
 check("pick by name: exact only, no partial guess",
@@ -176,7 +176,7 @@ check("agent turn: /retry resends the message as written",
       main._tg_session(OWNER).get("last") == "@TEST-Thẩm định viên đánh giá giúp bản đề xuất")
 
 out = answer("plain question")
-check("no mention, nothing picked: Javis answers", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"]
+check("no mention, nothing picked: Civi answers", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"]
       and not out["text"].startswith("🤝"), out)
 
 # ================================================================
@@ -203,7 +203,7 @@ check("/agent <name>: picked", "TEST-Thẩm định viên" in res.get("reply", "
 answer("next message without a mention")
 check("/agent: a plain message now goes to the agent", "APPRAISER ROLE BODY" in FakeClaude.runs[-1]["system_prompt"])
 answer("@javis quick question")
-check("/agent: @javis still asks Javis once", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"])
+check("/agent: @javis still asks Civi once", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"])
 answer("@Writer one for the writer")
 check("/agent: a mention of another agent wins for that message",
       "WRITER ROLE BODY" in FakeClaude.runs[-1]["system_prompt"])
@@ -222,15 +222,15 @@ _k = OWNER + "@test-tham-dinh-vien"
 check("/reset also starts the agent conversation over", not main._TG_SID_MAP.get(_k)
       and main._tg_session(_k).get("sid") is None)
 res = command("agent", "off")
-check("/agent off: back to Javis", OWNER not in main._TG_AGENT_MAP and "Javis" in res.get("reply", ""), res)
+check("/agent off: back to Civi", OWNER not in main._TG_AGENT_MAP and "Civi" in res.get("reply", ""), res)
 answer("after off")
-check("/agent off: Javis answers", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"])
+check("/agent off: Civi answers", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"])
 
 # A pick whose agent is gone is dropped with a notice instead of silently answering as Javis.
 command("agent", "writer-pro")
 (Path(BRAIN) / "agents" / "writer-pro.md").unlink()
 out = answer("still there?")
-check("deleted agent: Javis answers and says the pick was dropped",
+check("deleted agent: Civi answers and says the pick was dropped",
       "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"] and "writer-pro" in out["text"]
       and OWNER not in main._TG_AGENT_MAP, out)
 check("/help mentions /agent and @<name>", "/agent" in command("help").get("reply", ""))

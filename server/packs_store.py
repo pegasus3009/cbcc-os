@@ -1,6 +1,6 @@
 """Kho gói: đọc một file index công khai, cache lại, và hỏng thì hỏng cho tử tế.
 
-Kho là gì trong Javis
+Kho là gì trong Civi
 ---------------------
 Đúng một file JSON đặt ở đâu đó công khai (mặc định là repo GitHub của người phát hành). Không
 có máy chủ nào phải nuôi, không có cơ sở dữ liệu, không có tài khoản. Người phát hành sửa file
@@ -26,7 +26,7 @@ Hỏng thì hỏng cho tử tế
 -----------------------
 Ba trạng thái, không cái nào là một cục lỗi ném vào mặt người dùng: còn cache thì vẫn vẽ được
 lưới kèm một dòng nói số liệu đã cũ; không cache thì trạng thái rỗng kèm lời nhắc vẫn cài được
-từ tệp; `format_version` lạ thì nói thẳng là kho cần bản Javis mới hơn, chứ không đọc nửa vời
+từ tệp; `format_version` lạ thì nói thẳng là kho cần bản Civi mới hơn, chứ không đọc nửa vời
 rồi hiện sai.
 """
 from __future__ import annotations
@@ -112,9 +112,9 @@ def _upstream(v) -> dict:
 
 
 def _lam_sach(m: dict) -> dict:
-    """Giữ đúng những trường Javis biết dùng. Trường lạ bị bỏ, không bao giờ đi tiếp.
+    """Giữ đúng những trường Civi biết dùng. Trường lạ bị bỏ, không bao giờ đi tiếp.
 
-    Đây là ranh giới giữa "dữ liệu người khác viết" và "thứ Javis hiển thị"."""
+    Đây là ranh giới giữa "dữ liệu người khác viết" và "thứ Civi hiển thị"."""
     tai = m.get("download") or {}
     return {
         "id": _chuoi(m.get("id"), 64),
@@ -203,12 +203,12 @@ async def lay(lam_moi: bool = False) -> dict:
         if not isinstance(d, dict):
             raise ValueError(localefmt.chu("gốc phải là object", "the root must be an object"))
         if str(d.get("format")) != FORMAT:
-            raise ValueError(localefmt.chu("tệp này không phải danh mục gói của Javis", "this file is not a Javis pack catalog"))
+            raise ValueError(localefmt.chu("tệp này không phải danh mục gói của Civi", "this file is not a Civi pack catalog"))
         fv = int(d.get("format_version") or 0)
         if fv > FORMAT_VERSION:
             # Đọc nửa vời một định dạng mới hơn là cách chắc chắn để hiện sai. Nói thẳng.
-            raise ValueError(localefmt.chu(f"kho này cần bản Javis mới hơn (định dạng v{fv})",
-                                           f"this store needs a newer Javis (format v{fv})"))
+            raise ValueError(localefmt.chu(f"kho này cần bản Civi mới hơn (định dạng v{fv})",
+                                           f"this store needs a newer Civi (format v{fv})"))
         goi = [_lam_sach(x) for x in (d.get("packs") or [])[:MAX_GOI] if isinstance(x, dict)]
         # Mục thiếu id hoặc thiếu chỗ tải thì bỏ: hiện một thẻ bấm vào không cài được thì tệ
         # hơn là không hiện.

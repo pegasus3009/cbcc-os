@@ -1,6 +1,6 @@
 """Bộ não thứ 11: xAI Grok Build CLI (binary `grok`), chạy bằng GÓI SuperGrok / X Premium+.
 
-Đối xứng với `GeminiCLI` và `CodexCLI`: Javis không giữ token của ai cả, nó gọi đúng binary
+Đối xứng với `GeminiCLI` và `CodexCLI`: Civi không giữ token của ai cả, nó gọi đúng binary
 `grok` của máy và mượn phiên đăng nhập mà chính CLI đó giữ trong `~/.grok/auth.json`.
 
 **Vì sao module này KHÔNG chép khuôn `antigravity_cli.py`** - hai chỗ đau nhất của `agy` đều
@@ -37,7 +37,7 @@ vòng quanh đúng chỗ này chỉ vì nó được ĐOÁN từ tài liệu ch�
 Ba chỗ lệch so với bảng đoán, ghi lại để không ai mắc lại:
 
 - Chữ nằm ở khoá **`data`**, không phải `text`. Đây là gốc rễ của "không trả về nội dung nào":
-  lượt chạy đúng, model trả lời đúng, mà Javis gom được toàn chuỗi rỗng.
+  lượt chạy đúng, model trả lời đúng, mà Civi gom được toàn chuỗi rỗng.
 - Sự kiện `usage` **bọc** số liệu trong khoá `usage`, và tên khoá là `input_tokens` /
   `output_tokens` / `cache_read_input_tokens`.
 - Có loại `available_commands` (bảng khai báo tool, xuất hiện ở CẢ đầu lẫn cuối luồng) không
@@ -173,7 +173,7 @@ def _mark_env(env, tag):
 def _moi_truong(home=None) -> dict:
     """Môi trường cho một lượt chạy `grok`: kế thừa của server, tắt bộ tự cập nhật.
 
-    Vì sao phải tắt: Javis chạy `grok` headless trên VPS và trong container. Bộ tự cập nhật của
+    Vì sao phải tắt: Civi chạy `grok` headless trên VPS và trong container. Bộ tự cập nhật của
     CLI có thể xen vào giữa lượt - tải bản mới, ghi vào chỗ chỉ đọc, hoặc in thêm chữ vào
     stdout làm hỏng dòng NDJSON đang đọc. Tài liệu chính chủ khuyên đúng điều này cho container.
 
@@ -264,7 +264,7 @@ def phien_moi() -> str:
 
 
 def permission_cho_mode(mode: Optional[str]) -> list:
-    """Mức quyền của Javis -> cờ quyền của Grok. Giá trị lạ về nấc CHẶT NHẤT.
+    """Mức quyền của Civi -> cờ quyền của Grok. Giá trị lạ về nấc CHẶT NHẤT.
 
     Fail-closed cố ý: một chuỗi mode gõ sai không được
     phép biến thành toàn quyền ghi file và chạy lệnh máy.
@@ -334,7 +334,7 @@ def _toml_dump(d: dict, duong: tuple = ()) -> str:
     hai tầng. `tomllib` của stdlib chỉ ĐỌC được, nên phần ghi phải tự lo.
 
     HẠN CHẾ ĐÃ BIẾT: round-trip qua đây làm MẤT CHÚ THÍCH trong file. Chấp nhận được vì file
-    này nằm trong `<brain>/.grok/` - thư mục do chính Javis dựng trong brain, không phải
+    này nằm trong `<brain>/.grok/` - thư mục do chính Civi dựng trong brain, không phải
     `~/.grok/config.toml` cá nhân của người dùng.
     """
     dong: list = []
@@ -375,7 +375,7 @@ def _doc_toml_ky(p: Path) -> tuple:
     File có mà parse KHÔNG được → (False, {}): tuyệt đối KHÔNG được ghi đè.
 
     Ca thứ ba là chỗ suýt mất dữ liệu: gộp nó vào ca đầu (trả `{}` rồi ghi tiếp) là mỗi lần
-    Javis chạm vào một `config.toml` gõ sai một dấu ngoặc - hoặc dùng cú pháp mà `tomllib` của
+    Civi chạm vào một `config.toml` gõ sai một dấu ngoặc - hoặc dùng cú pháp mà `tomllib` của
     Python chưa biết - thì toàn bộ cấu hình Grok của người dùng trong brain đó bị xoá sạch,
     không một câu lỗi. Đây đúng là hạng lỗi im lặng mà module này viết ra để tránh.
     """
@@ -403,7 +403,7 @@ def hub_entry(url: str, headers: Optional[dict] = None) -> dict:
 
     Để hình dạng entry TRONG module engine chứ không viết tay ở `main.py` là bài học đắt của
     `agy`: nó đọc khoá `serverUrl`, còn `httpUrl` (khoá của Gemini CLI) bị bỏ qua không một
-    tiếng động, và đó là thứ làm bộ não đó chạy mấy bản mà không có lấy một tool nào của Javis.
+    tiếng động, và đó là thứ làm bộ não đó chạy mấy bản mà không có lấy một tool nào của Civi.
     Grok dùng khoá `url`, khác cả hai. Giữ ở đây để nó không trôi theo file nào khác.
     """
     e: dict = {"url": url}
@@ -417,11 +417,11 @@ def mcp_config_path(vault_root) -> Path:
 
 
 def ghi_mcp_settings(vault_root, hub: Optional[dict]) -> Optional[str]:
-    """Ghi `<vault>/.grok/config.toml` với đúng một entry MCP trỏ về hub Javis.
+    """Ghi `<vault>/.grok/config.toml` với đúng một entry MCP trỏ về hub Civi.
 
     Vì sao ghi vào brain chứ không vào `~/.grok`: file HOME là của người dùng và dùng chung cho
-    mọi thứ họ chạy bằng `grok`; đè lên đó là Javis giẫm vào cấu hình cá nhân, và nhiều brain
-    thì brain nọ đọc header brain kia. Grok đọc cấu hình theo thư mục làm việc, mà Javis luôn
+    mọi thứ họ chạy bằng `grok`; đè lên đó là Civi giẫm vào cấu hình cá nhân, và nhiều brain
+    thì brain nọ đọc header brain kia. Grok đọc cấu hình theo thư mục làm việc, mà Civi luôn
     chạy nó với cwd = gốc brain, nên đây vừa đúng chỗ vừa cô lập sẵn từng brain.
 
     `hub=None` (chưa bật hub) → GỠ entry javis nếu có, giữ nguyên phần còn lại của file.
@@ -462,7 +462,7 @@ def trang_thai_mcp(vault_root) -> dict:
     """ĐỌC LẠI chính file vừa ghi để trang Models nói được sự thật.
 
     Bài học của `agy` (0.43.0): cấu hình ghi thành công nhưng SAI CHỖ hoặc SAI KHOÁ thì CLI
-    chạy trơn tru mà không có lấy một tool nào của Javis, và không ở đâu có một câu lỗi để lần
+    chạy trơn tru mà không có lấy một tool nào của Civi, và không ở đâu có một câu lỗi để lần
     ra. "Đã ghi xong" không phải bằng chứng; đọc lại mới là.
     """
     p = mcp_config_path(vault_root)
@@ -558,7 +558,7 @@ def _doc_phien(home=None) -> tuple:
     """Tìm file phiên đăng nhập trong thư mục của `grok`. Trả (path|None, dict|None).
 
     Quét `_FILE_PHIEN` trước, rồi mới tới mọi `*.json` còn lại trong thư mục - CLI đổi tên file
-    là chuyện xảy ra, và Javis không nên chết vì một cái tên.
+    là chuyện xảy ra, và Civi không nên chết vì một cái tên.
     """
     home = _grok_home(home)
     ten_da_thu = set()
@@ -619,10 +619,10 @@ def auth_status(home=None) -> dict:
         return {"connected": False, "method": "", "account": "", "plan": "",
                 "error": localefmt.chu(
                     "Thư mục " + str(_grok_home()) + " đã có file (" + ", ".join(co_file[:6])
-                    + ") nhưng Javis không nhận ra token đăng nhập trong đó. "
+                    + ") nhưng Civi không nhận ra token đăng nhập trong đó. "
                       "Bấm \"Kiểm tra lại\" để xem chi tiết.",
                     "The folder " + str(_grok_home()) + " has files (" + ", ".join(co_file[:6])
-                    + ") but Javis does not recognize a sign-in token in them. "
+                    + ") but Civi does not recognize a sign-in token in them. "
                       "Click \"Re-check\" for details.")}
     return {"connected": False, "method": "", "account": "", "plan": "",
             "error": localefmt.chu("Đã cài Grok CLI nhưng chưa đăng nhập. Bấm \"Đăng nhập\" ngay trên thẻ này.",
@@ -688,10 +688,10 @@ def login_huong_dan() -> dict:
         "ghi_chu": localefmt.chu(
             "Cách khác: chạy `grok login` trong terminal. Qua SSH thì thêm "
             "`--device-auth`, nó in ra một link và một mã để mở trên máy bạn. "
-            "Javis nhận ra cả tài khoản đăng nhập kiểu đó.",
+            "Civi nhận ra cả tài khoản đăng nhập kiểu đó.",
             "Alternatively: run `grok login` in a terminal. Over SSH add "
             "`--device-auth`; it prints a link and a code to open on your own machine. "
-            "Javis recognizes accounts signed in that way too."),
+            "Civi recognizes accounts signed in that way too."),
     }
 
 
@@ -794,7 +794,7 @@ def _doc_luong(proc) -> None:
                     _ghi_nhat_ky(buf)
                     buf = ""
     except Exception as e:
-        _ghi_nhat_ky(f"[Javis đọc output lỗi] {type(e).__name__}: {e}")
+        _ghi_nhat_ky(f"[Civi đọc output lỗi] {type(e).__name__}: {e}")
     if buf.strip():
         _bat_url_code(buf)
         _ghi_nhat_ky(buf)
@@ -831,7 +831,7 @@ def login_start(cho_giay: float = 30.0, home=None) -> dict:
                   log=deque(maxlen=NHAT_KY_TOI_DA), ma_thoat=None)
     # Ghi luôn lệnh đã chạy: bản CLI không khai `--device-auth` thì Javis chạy `grok login`
     # trần, và hai đường đó hỏng theo hai kiểu khác nhau. Không ghi lại thì đoán mò.
-    _ghi_nhat_ky("[Javis chạy] " + " ".join(args[1:]))
+    _ghi_nhat_ky("[Civi chạy] " + " ".join(args[1:]))
     threading.Thread(target=_doc_luong, args=(proc,), name="javis-grok-login",
                      daemon=True).start()
     han = time.time() + cho_giay
@@ -974,7 +974,7 @@ _CO_MANG_PROMPT = ("-p", "--single", "--prompt", "--prompt-file")
 def _cat_args(args: list) -> list:
     """Danh sách CỜ đã truyền, để hiện lên khi lượt chạy hụt. KHÔNG kèm nội dung prompt.
 
-    Prompt của Javis là cả system prompt cộng ngữ cảnh brain - vài chục nghìn ký tự, và là
+    Prompt của Civi là cả system prompt cộng ngữ cảnh brain - vài chục nghìn ký tự, và là
     nội dung riêng của người dùng. Nó tuyệt đối không được lọt vào một câu báo lỗi. Nên chỉ
     giữ token bắt đầu bằng `-`, cộng giá trị NGẮN đi ngay sau một cờ.
     """
@@ -1019,7 +1019,7 @@ def _vot_tu_su_kien(ev) -> list:
 
     Dùng khi `_doi_su_kien` không nhận ra loại. Sơ đồ `streaming-json` của Grok chưa được
     tài liệu hoá tới từng loại, và luồng thật (đo 29/08) có ít nhất `available_commands` và
-    `thought` - hai loại không hề nằm trong bảng Javis đoán ban đầu. Bám tên loại thì cứ mỗi
+    `thought` - hai loại không hề nằm trong bảng Civi đoán ban đầu. Bám tên loại thì cứ mỗi
     lần xAI đổi là hỏng câm thêm một lần nữa; bám HÌNH DẠNG thì không.
     """
     if str((ev or {}).get("type") or "") in _LOAI_KHONG_PHAI_TRA_LOI:
@@ -1194,7 +1194,7 @@ class GrokCLI:
             if text:
                 # Ghi lại để còn biết mà đổi hẳn định dạng mặc định nếu đường kia luôn hụt.
                 print("[grok] `--output-format streaming-json` không ra nội dung, `json` qua "
-                      "argv thì được. Sơ đồ sự kiện của bản CLI này khác bảng Javis đang đoán.",
+                      "argv thì được. Sơ đồ sự kiện của bản CLI này khác bảng Civi đang đoán.",
                       file=sys.stderr)
             else:
                 # Giữ cả hai để câu lỗi kể được cả hai lần, không chỉ lần sau.
@@ -1390,10 +1390,10 @@ class GrokCLI:
 
     @staticmethod
     def _loi_trong(chan: dict) -> str:
-        """Câu báo lỗi cho lượt không ra chữ nào - NÓI RA thứ Javis thật sự thấy.
+        """Câu báo lỗi cho lượt không ra chữ nào - NÓI RA thứ Civi thật sự thấy.
 
         Bản 0.50.2 chỉ có đúng một câu "Grok CLI chạy xong nhưng không trả về nội dung nào",
-        không phân biệt "CLI im hoàn toàn" với "CLI nói cả tràng bằng thứ Javis chưa hiểu".
+        không phân biệt "CLI im hoàn toàn" với "CLI nói cả tràng bằng thứ Civi chưa hiểu".
         Hai ca đó cần hai cách chữa khác nhau, mà câu kia thì không dẫn tới cách nào cả.
         """
         loai = sorted(x for x in (chan.get("loai") or []) if x)
@@ -1412,9 +1412,9 @@ class GrokCLI:
             en += (". Try running it by hand on the server to see what it says:\n"
                    "`grok -p \"hello\" --output-format streaming-json`")
         else:
-            noi = (f"Grok CLI in ra {n} dòng nhưng Javis không nhận ra loại sự kiện nào là "
+            noi = (f"Grok CLI in ra {n} dòng nhưng Civi không nhận ra loại sự kiện nào là "
                    "câu trả lời")
-            en = f"Grok CLI printed {n} lines but Javis recognized no event type as the answer"
+            en = f"Grok CLI printed {n} lines but Civi recognized no event type as the answer"
             if loai:
                 noi += " (thấy: " + ", ".join(loai[:12]) + ")"
                 en += " (seen: " + ", ".join(loai[:12]) + ")"
@@ -1453,7 +1453,7 @@ class GrokCLI:
         return mac_dinh
 
     def _doi_su_kien(self, ev: dict, cac_manh: list, chan: Optional[dict] = None) -> list:
-        """Một dòng NDJSON của Grok -> 0..n sự kiện theo hợp đồng của Javis."""
+        """Một dòng NDJSON của Grok -> 0..n sự kiện theo hợp đồng của Civi."""
         if "_raw" in ev:
             cac_manh.append(str(ev["_raw"]))
             return []
@@ -1632,7 +1632,7 @@ def kiem_tra_nhanh(timeout: float = 30.0) -> dict:
     if tra:
         return {"ok": True, "reply": tra[:200]}
     return {"ok": False,
-            "error": localefmt.chu("Grok CLI chạy xong nhưng Javis không đọc ra câu trả lời trong thứ nó "
+            "error": localefmt.chu("Grok CLI chạy xong nhưng Civi không đọc ra câu trả lời trong thứ nó "
                                    "in ra. Nguyên văn: " + tho[:300],
-                                   "Grok CLI finished but Javis could not read an answer from its "
+                                   "Grok CLI finished but Civi could not read an answer from its "
                                    "output. Raw output: " + tho[:300])}

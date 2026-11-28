@@ -5,7 +5,7 @@
 ;
 ; CI builds it in .github/workflows/desktop-installers.yml and publishes it on the
 ; "desktop" release. The .exe stays small: it carries bootstrap.ps1 and the icon only, and
-; bootstrap.ps1 clones the newest Javis and runs install.ps1 (see the header of that file
+; bootstrap.ps1 clones the newest Civi and runs install.ps1 (see the header of that file
 ; for why it is a git clone).
 ;
 ; No black window: bootstrap.ps1 runs hidden and every line it prints shows up in a box on the
@@ -34,7 +34,7 @@ AppId={{3B9E6C27-1F4A-4D8B-A2C5-7E0F9B1D4C63}
 AppName=CBCC OS
 AppVersion={#AppVersion}
 AppVerName=CBCC OS
-AppPublisher=CBCC OS (fork of Javis OS by Nguyen Minh Quy)
+AppPublisher=CBCC OS (fork of CBCC OS by Nguyen Minh Quy)
 AppPublisherURL=https://github.com/pegasus3009/cbcc-os
 AppSupportURL=https://github.com/pegasus3009/cbcc-os/issues
 DefaultDirName={localappdata}\Programs\CBCC OS
@@ -54,7 +54,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 CloseApplications=no
 ShowLanguageDialog=auto
-; Javis logo in the wizard (packaging/make_icons.py draws them): the tall panel on the first and
+; Civi logo in the wizard (packaging/make_icons.py draws them): the tall panel on the first and
 ; last page, the corner logo on the pages between. One file per display scale, Inno picks the
 ; closest, so the logo stays sharp on a 150% or 200% laptop screen.
 WizardImageFile=..\assets\wizard-100.bmp,..\assets\wizard-125.bmp,..\assets\wizard-150.bmp,..\assets\wizard-175.bmp,..\assets\wizard-200.bmp,..\assets\wizard-225.bmp,..\assets\wizard-250.bmp

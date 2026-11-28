@@ -5,7 +5,7 @@ gets an Export button (GET /brains/export) and the panel gets "Upload a brain" (
 
 What goes into the file is the brain's knowledge: notes, images, agents, skills, workflows, memory. What stays out is
 what must not travel in a file someone may forward: the brain's own git folder, raw chat logs and run logs, learned
-files carrying customer chat text, and the config files Javis writes with a hub token in them. The list follows the
+files carrying customer chat text, and the config files Civi writes with a hub token in them. The list follows the
 backup's (git_brain._BACKUP_SKIP_SUBSTR), so the two never disagree about what is private, plus a few names that are
 secrets anywhere (.env, private keys, .mcp.json).
 
@@ -627,8 +627,8 @@ def upload_chunk(work, uid: str, offset: int, data: bytes) -> int:
 
 
 def bad_file_text() -> str:
-    return localefmt.chu("File này không phải bộ não Javis xuất ra (cần file .zip có ghi chú bên trong).",
-                         "This is not a brain file exported by Javis (a .zip with notes inside).")
+    return localefmt.chu("File này không phải bộ não Civi xuất ra (cần file .zip có ghi chú bên trong).",
+                         "This is not a brain file exported by Civi (a .zip with notes inside).")
 
 
 _IMPORTS: dict = {}

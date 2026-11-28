@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Updater tách rời của Javis cho bản GIT checkout (Windows + systemd + launchd + nohup).
+"""Updater tách rời của Civi cho bản GIT checkout (Windows + systemd + launchd + nohup).
 Server spawn DETACHED:
 
     python updater.py --old-sha <sha> --old-version <v> --target <v> --port <p> --server-pid <pid>
@@ -106,7 +106,7 @@ def _launchd_target():
 
 
 def has_launchd_job():
-    """Mac chạy Javis dưới launchd (job KeepAlive) thì restart PHẢI qua launchd.
+    """Mac chạy Civi dưới launchd (job KeepAlive) thì restart PHẢI qua launchd.
 
     Bài học 14/08/2026: updater kill PID server -> launchd KeepAlive respawn ngay tức thì,
     trong khi updater cũng Popen một bản uvicorn của riêng nó -> hai tiến trình giành cổng
@@ -273,8 +273,8 @@ def start_server(mode, port=""):
         # agent was switched off), Javis must not stay down until someone opens it by hand. A copy outside launchd
         # is still better than none, and port_guard hands the port back to launchd once its own copy starts.
         if not _wait_for_listener(port or "7777", LAUNCHD_RESPAWN_WAIT_S):
-            log(_chu("launchd không bật lại Javis: khởi động trực tiếp để Javis không nằm chết.",
-                     "launchd did not bring Javis back: starting it directly so it does not stay down."))
+            log(_chu("launchd không bật lại Civi: khởi động trực tiếp để Civi không nằm chết.",
+                     "launchd did not bring Civi back: starting it directly so it does not stay down."))
             _start_nohup(port)
     else:  # nohup: chạy lại uvicorn nền y như install.sh (fallback không systemd)
         _start_nohup(port)
@@ -473,7 +473,7 @@ def pip_install():
     """Cài thư viện. Mã lỗi TRẢ VỀ CHO NƠI GỌI KIỂM - trước đây không ai kiểm.
 
     pip hỏng (mất mạng giữa chừng, một gói bị gỡ khỏi PyPI, xung đột phiên bản giữa hai bản
-    Javis) là một trong hai đường dẫn thẳng tới cảnh "cập nhật xong máy chết hẳn": server mới
+    Civi) là một trong hai đường dẫn thẳng tới cảnh "cập nhật xong máy chết hẳn": server mới
     thiếu thư viện nên không lên, rồi đường lùi cũng chạy pip và cũng hỏng y hệt. Nuốt mã lỗi
     thì cả hai lần đều im lặng, và người dùng chỉ nhận được một câu chung chung."""
     r = run([venv_python(), "-m", "pip", "install", "-r", "requirements.txt", "-q"])
@@ -555,7 +555,7 @@ def _run_worker(command, env=None):
 
 
 def _launch_systemd_worker(a):
-    """Move the updater out of Javis's cgroup before stopping the systemd service."""
+    """Move the updater out of Civi's cgroup before stopping the systemd service."""
     service_name = systemd_service_name()
     command = _systemd_worker_command(a, service_name)
     log(f"Tách updater khỏi {service_name}.service bằng systemd-run…")
@@ -581,8 +581,8 @@ def _launch_systemd_worker(a):
             f"&& sudo systemctl restart {service_name}. Để nút Cập nhật chạy được: sudo loginctl enable-linger {user}.",
             f" Update by hand: cd {ROOT} && git pull --ff-only && .venv/bin/python -m pip install -r requirements.txt "
             f"&& sudo systemctl restart {service_name}. To make the Update button work: sudo loginctl enable-linger {user}.")
-    reason = _chu("Không chạy được updater độc lập; Javis vẫn được giữ nguyên. ",
-                  "Could not start an independent updater; Javis has been left running. ")
+    reason = _chu("Không chạy được updater độc lập; Civi vẫn được giữ nguyên. ",
+                  "Could not start an independent updater; Civi has been left running. ")
     if error:
         reason += error[:400]
     reason += hint
@@ -601,7 +601,7 @@ def main():
     ap.add_argument("--server-pid", type=int, default=0,
                     help="PID server đang chạy (để chế độ nohup kill đúng tiến trình)")
     ap.add_argument("--systemd-worker", action="store_true",
-                    help="Updater đã được tách khỏi cgroup của Javis")
+                    help="Updater đã được tách khỏi cgroup của Civi")
     ap.add_argument("--restart-by-signal", action="store_true",
                     help="Worker under the user's systemd: restart the service by signal, not systemctl")
     ap.add_argument("--dry-run", action="store_true")
@@ -678,8 +678,8 @@ def main():
         # Merge đã hủy hoặc fetch thất bại; xác nhận server cũ thật sự lên lại.
         start_server(mode, a.port)
         them = "" if poll_health(a.port, 60) else _chu(
-            " Server cũ CŨNG chưa lên lại - mở Javis bằng tay để chạy tiếp.",
-            " The old server has NOT come back up either - start Javis by hand to continue.")
+            " Server cũ CŨNG chưa lên lại - mở Civi bằng tay để chạy tiếp.",
+            " The old server has NOT come back up either - start Civi by hand to continue.")
         ly_do = chan_doan_pull_hong(git_error, merge_aborted=tree_safe)
         log("Chẩn đoán: " + (ly_do or "(không nhận ra nguyên nhân quen thuộc)"))
         tho = (git_error or _chu("Không hợp nhất được bản phát hành", "Could not merge the release")).strip()
@@ -816,7 +816,7 @@ def main():
             return 1
         us.write_state({"phase": "done", "result": "rolled_back",
                         "error": _chu("Bản mới lỗi, đã tự quay về bản cũ.",
-                                      "The new version failed, so Javis rolled back to the old one."),
+                                      "The new version failed, so Civi rolled back to the old one."),
                         "finished_at": _now()})
         return 0
 

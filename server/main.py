@@ -1,8 +1,8 @@
 """
-Javis OS - Backend
+CBCC OS - Backend
 Kiến trúc: Voice (browser) ⇄ FastAPI WebSocket ⇄ Claude Code CLI subprocess
 
-Javis KHÔNG gọi Anthropic API trực tiếp. Mọi reasoning + tool calling đi qua
+Civi KHÔNG gọi Anthropic API trực tiếp. Mọi reasoning + tool calling đi qua
 `claude` CLI đã cài trên máy → tự kế thừa MCP, skills, auth.
 """
 # Before ANY startup work: a second copy on a port another Javis already serves must not run startup at all
@@ -265,7 +265,7 @@ import codex_realtime  # ChatGPT Live: một Codex app-server sống lâu, realt
 import voice_persona  # a voice call from a partner's chat speaks as that partner
 import voice_call     # nút mic là gọi Javis: tự chọn ChatGPT Live / Live API / Cơ bản (0.65.18)
 
-app = FastAPI(title="Javis OS")
+app = FastAPI(title="CBCC OS")
 _CHAT_RUNTIME = ChatRuntime()
 # 16/11/2026: a chat job that is over closes its row in the ledger of turns in flight (kept during shutdown).
 _CHAT_RUNTIME.on_finish = turn_ledger.end
@@ -410,7 +410,7 @@ def duong_dan_router(request) -> str:
         -> router vẫn chạy                /agents (endpoint thật, cần đăng nhập)
 
     Đo thật trên chính app này ngày 16/09: request đó trả 200 kèm danh sách trợ lý thay vì
-    401, tức LÁCH HẲN cổng đăng nhập của mọi Javis mở ra Internet. scope["path"] là đường
+    401, tức LÁCH HẲN cổng đăng nhập của mọi Civi mở ra Internet. scope["path"] là đường
     dẫn router dùng, không dính header Host, nên hàng rào và endpoint đọc cùng một thứ.
     """
     return request.scope.get("path") or ""
@@ -585,7 +585,7 @@ class _NenTinh:
     Vì sao cần nén: dashboard nạp 42 file js/css. Đo trên repo này 1.631 KB không nén, gzip
     xuống 496 KB (giảm 69%). Mà `root()` đóng dấu `?v=<phiên bản>` lên MỌI file, nên mỗi bản
     cập nhật là 42 URL đổi một lượt, cache `immutable` trượt sạch, trình duyệt kéo lại trọn
-    1,6 MB. Đó đúng là câu "update Javis xong vào chậm" người dùng báo (06/09).
+    1,6 MB. Đó đúng là câu "update Civi xong vào chậm" người dùng báo (06/09).
 
     VÌ SAO KHÔNG `app.add_middleware(GZipMiddleware)` THẲNG - đây là phần dễ làm sai nhất:
     GZipMiddleware của Starlette NUỐT TRỌN response streaming rồi mới trả một cục. Đo thật
@@ -594,7 +594,7 @@ class _NenTinh:
         không nén : chunk về ở 0,01s / 0,31s / 0,61s / 0,91s / 1,21s
         có nén    : CẢ NĂM chunk cùng về ở 1,50s
 
-    Javis có 4 endpoint `text/event-stream` (chat, terminal, việc nền). Bật nén toàn cục là
+    Civi có 4 endpoint `text/event-stream` (chat, terminal, việc nền). Bật nén toàn cục là
     người dùng gõ câu hỏi rồi nhìn màn hình trống tới khi câu trả lời xong hẳn - đổi một lỗi
     chậm lấy một lỗi nặng hơn hẳn.
 
@@ -659,8 +659,8 @@ async def _ngon_ngu_thiet_bi(request: Request, call_next):
 
 @app.middleware("http")
 async def _server_timing(request: Request, call_next):
-    """Header `Server-Timing: app;dur=<ms>`: thời gian Javis xử lý một request, đo NGOÀI CÙNG (đặt sau mọi middleware
-    khác). Trình duyệt hiện nó trong tab Network (Timing), kể cả khi đi qua Cloudflare, nên tách được "Javis chậm"
+    """Header `Server-Timing: app;dur=<ms>`: thời gian Civi xử lý một request, đo NGOÀI CÙNG (đặt sau mọi middleware
+    khác). Trình duyệt hiện nó trong tab Network (Timing), kể cả khi đi qua Cloudflare, nên tách được "Civi chậm"
     với "đường proxy chậm" mà không cần vào máy chủ (audit tốc độ 08/10/2026: qua Cloudflare 5 giây, thẳng VPS 0,4
     giây). Chỉ là một con số thời gian, không lộ dữ liệu gì; không đụng WebSocket."""
     t0 = time.perf_counter()
@@ -705,16 +705,16 @@ PROMPT_KERNEL_MAX_CHARS = 29_200
 
 # Bộ nhớ dài hạn - lưu TRONG vault đang chọn để đi theo vault
 MEMORY_SEED = (
-    "# Bộ nhớ Javis - Index\n\n"
-    "> Chỉ mục bộ nhớ dài hạn của Javis. Mỗi dòng = 1 ký ức, trỏ tới file trong `facts/`.\n"
-    "> Nội dung file này được nạp vào đầu mỗi câu hỏi để Javis nhớ ngữ cảnh.\n\n"
-    "_(Chưa có ký ức nào. Javis sẽ học dần sau mỗi hội thoại.)_\n"
+    "# Bộ nhớ Civi - Index\n\n"
+    "> Chỉ mục bộ nhớ dài hạn của Civi. Mỗi dòng = 1 ký ức, trỏ tới file trong `facts/`.\n"
+    "> Nội dung file này được nạp vào đầu mỗi câu hỏi để Civi nhớ ngữ cảnh.\n\n"
+    "_(Chưa có ký ức nào. Civi sẽ học dần sau mỗi hội thoại.)_\n"
 )
 
 def _atomic_write_text(path, content: str, encoding: str = "utf-8"):
     """Ghi file nguyên tử: viết ra .tmp cùng thư mục → fsync → os.replace.
 
-    Mặc định write_text() ghi trực tiếp; nếu Javis crash hoặc mất điện
+    Mặc định write_text() ghi trực tiếp; nếu Civi crash hoặc mất điện
     giữa chừng, file (loop_config.json, automations.json, memory .md...)
     sẽ bị cắt cụt → JSON corrupt / frontmatter hỏng. Pattern port từ
     hermes-agent/utils.py:atomic_replace - bảo đảm reader luôn thấy bản
@@ -795,7 +795,7 @@ def _gop_memory_lac_chu_hoa(root: Path, mem: Path) -> None:
     VÌ SAO CÓ HÀM NÀY (vụ 06/09/2026)
     Linux phân biệt hoa thường, nên `Memory/` và `memory/` là HAI thư mục thật sự khác nhau -
     trên máy Mac thì không, nên lỗi này không bao giờ lộ ra lúc chạy thử. Tài liệu của chính
-    Javis lại dạy sai đường: CLAUDE.md và AGENTS.md seed vào mỗi brain đều viết `Memory/` hoa,
+    Civi lại dạy sai đường: CLAUDE.md và AGENTS.md seed vào mỗi brain đều viết `Memory/` hoa,
     trong khi MỌI đường đọc đều lấy `memory/` thường. Model làm theo tài liệu, ghi ký ức vào
     `Memory/`, và ký ức đó BIẾN MẤT: không vào chỉ mục nạp mỗi lượt, không vào memory_index,
     còn `/brain/migrate` thì từ chối gộp vì "memory đã tồn tại". Không một dòng lỗi nào.
@@ -906,10 +906,10 @@ def _project_block(project_id: str, chi_huong_dan: bool = False) -> str:
     ĐỒNG HÀNH XỬ ("luôn trả lời bằng tiếng Anh", "tránh màu xanh dương"), còn danh sách tài
     liệu là dữ liệu TRA CỨU. Bỏ dữ liệu tra cứu lúc siết ngân sách thì model cùng lắm phải hỏi
     lại; bỏ hợp đồng hành xử thì cùng một project, cùng một câu hỏi, lượt này tuân luật lượt
-    kia không - và người dùng không có cách nào biết vì sao, chỉ thấy Javis bướng.
+    kia không - và người dùng không có cách nào biết vì sao, chỉ thấy Civi bướng.
 
     GHIM FILE = NẠP NỘI DUNG. Spec ban đầu chỉ liệt kê tên và thêm chữ "(ghim)", tức là ghim
-    chỉ đổi thứ tự danh sách. Nhưng người dùng ghim bảng giá vào project thì họ nghĩ Javis đã
+    chỉ đổi thứ tự danh sách. Nhưng người dùng ghim bảng giá vào project thì họ nghĩ Civi đã
     BIẾT bảng giá, chứ không phải biết TÊN nó. Nạp nội dung mới làm cái nút ghim thành công
     tắc thật, và trần ở trên để chính họ cầm cán cân token.
     """
@@ -947,14 +947,14 @@ def _project_has_rules(project_id: str) -> bool:
 
 
 def _project_learned_block(project_id: str) -> str:
-    """What Javis learnt about the project of this chat (notes, and what each attached document holds), plus the
+    """What Civi learnt about the project of this chat (notes, and what each attached document holds), plus the
     short invitation to keep learning. "" outside a project.
 
     NOT part of `build_system_prompt` on purpose: the qualified native trial rebuilds that function's output from its
     own pinned readers (improvement_trial_dashboard.py), which know nothing of the two tables behind this block. It is
     appended at the call sites instead, next to `_khoi_coding`, the way the GitHub block is.
 
-    The invitation follows the brain's "remember new things" switch: off means Javis learns nothing new here either.
+    The invitation follows the brain's "remember new things" switch: off means Civi learns nothing new here either.
     """
     if not project_id:
         return ""
@@ -1160,11 +1160,11 @@ def _session_block(session_id: str) -> str:
 
     Song sinh với `_project_block`, và cố ý cùng trần token: project là "luôn dùng cho mọi
     cuộc trong nhóm", còn cái này là "chỉ cuộc này". Không có nó thì nút thêm file chỉ là một
-    danh sách để ngắm - người dùng gắn bảng giá vào cuộc rồi hỏi ngay, và Javis trả lời như
+    danh sách để ngắm - người dùng gắn bảng giá vào cuộc rồi hỏi ngay, và Civi trả lời như
     chưa hề thấy gì.
 
     Ghim thì NẠP NỘI DUNG, y như project: gắn tên vào cho biết chỗ mà tìm, ghim vào là bảo
-    Javis đọc sẵn.
+    Civi đọc sẵn.
     """
     if not session_id:
         return ""
@@ -1219,8 +1219,8 @@ def _agent_assets_block(brain: str, meta: dict) -> str:
 
 
 def _javis_core_block(session_id: str) -> str:
-    """Javis Core's role block when `session_id` is a Javis Core chat, else "" (0.185.0). It ends with the name and
-    style the person gave Javis Core in that chat's brain (owner, 04/11/2026)."""
+    """Civi's role block when `session_id` is a Civi chat, else "" (0.185.0). It ends with the name and
+    style the person gave Civi in that chat's brain (owner, 04/11/2026)."""
     try:
         row = get_store().get_session(session_id) if session_id else None
     except Exception:
@@ -1245,7 +1245,7 @@ _STABLE_CLOCK_NOTE = context_compiler.STABLE_CLOCK_NOTE
 
 def _cold_reason(cold, rotated=False, lost=False) -> str:
     """The reason a chat turn ran cold, as stored in `engine.first_output`. The engine only knows the turn had no
-    thread to resume ("new_thread"); main knows which of the three it was: Javis rotated a long thread
+    thread to resume ("new_thread"); main knows which of the three it was: Civi rotated a long thread
     ("thread_rotated"), the old thread was gone and the turn was retried ("thread_lost"), or the chat is new
     ("new_chat"). Any other reason (idle_expired, config_changed, evicted...) is kept as the engine gave it."""
     reason = str(cold or "unknown")
@@ -1276,9 +1276,9 @@ def _with_turn_context(cli, plan, prompt, sysprompt):
 
 
 def _lang_turn_text(message: str) -> str:
-    """The words the person typed, without the blocks Javis puts in front of them, for language detection.
+    """The words the person typed, without the blocks Civi puts in front of them, for language detection.
 
-    2026-11-15: the dashboard's context blocks are Vietnamese ("[FILE ĐANG MỞ trong trình sửa của Javis: ...]",
+    2026-11-15: the dashboard's context blocks are Vietnamese ("[FILE ĐANG MỞ trong trình sửa của Civi: ...]",
     "[File đính kèm ...]", "[NGỮ CẢNH GIAO DIỆN: ...]"), and one Vietnamese-only letter in them made `lang.detect`
     call a whole English message Vietnamese: the clock line, the skill list and the voice then followed Vietnamese.
     Nothing left after stripping keeps the original, so a message that is only a block still reads as before.
@@ -1311,8 +1311,8 @@ def _background_lang_decision():
 def migrate_reply_lang_to_profile() -> str:
     """Move a reply language pinned in Settings into the person's profile, once. Returns the language moved, or "".
 
-    Owner, 2026-11-15: "the language setting only sets the interface, not the language Javis replies in". The
-    "Javis replies in" picker is gone and nothing reads `locale.reply_lang` for a reply any more. Someone who had
+    Owner, 2026-11-15: "the language setting only sets the interface, not the language Civi replies in". The
+    "Civi replies in" picker is gone and nothing reads `locale.reply_lang` for a reply any more. Someone who had
     pinned one still means it, so it becomes a plain sentence in the profile the model reads every turn ("Always
     reply to me in English"), the same place they would now write it themselves, and the setting goes back to
     "auto" (the improvement trials read that key, so it stays and stays "auto").
@@ -1374,11 +1374,11 @@ def _turn_facts_header(brain: str, session_id: str, lang: str = "", first: bool 
             _t = usage_store.summary().get("today", {}).get("total", {})
             if _t.get("in") or _t.get("out"):
                 if lang_registry.chuan_hoa(lang) == "vi":
-                    lines.append(f"[Mức dùng hôm nay (Javis tự đo, không phải hạn mức gói): "
+                    lines.append(f"[Mức dùng hôm nay (Civi tự đo, không phải hạn mức gói): "
                                  f"{_t.get('in', 0):,} token vào + {_t.get('out', 0):,} token ra qua "
                                  f"{_t.get('turns', 0)} lượt. Chi tiết ở panel 'Mức dùng'.]")
                 else:
-                    lines.append(f"[Usage today (measured by Javis, not the plan's limit): "
+                    lines.append(f"[Usage today (measured by Civi, not the plan's limit): "
                                  f"{_t.get('in', 0):,} tokens in + {_t.get('out', 0):,} tokens out over "
                                  f"{_t.get('turns', 0)} turns. Details in the 'Usage' panel.]")
         except Exception:  # noqa: BLE001
@@ -1390,7 +1390,7 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
                         include_skills: bool = True,
                         lang: "lang_mod.LangDecision | str | None" = None,
                         project_id: str = "", session_id: str = "", stable: bool = False) -> str:
-    """CLAUDE.md + nạp MEMORY.md của vault đang chọn → Javis luôn nhớ ngữ cảnh.
+    """CLAUDE.md + nạp MEMORY.md của vault đang chọn → Civi luôn nhớ ngữ cảnh.
 
     `stable` (0.445.0, issue #975): leave out what changes from turn to turn (the clock, today's
     usage, the latest workflow run) so the prompt is byte-identical across new chats of one brain.
@@ -1583,7 +1583,7 @@ def build_adaptive_source_prompt(brain: str = "brain", include_memory: bool = Fa
     loops = Path(root) / "Javis" / "loops"
     skills = _skills_dir(brain)
     parts = [
-        "# Javis adaptive source contract",
+        "# Civi adaptive source contract",
         f"Brain root: {root}",
         "The MCP Hub and the tool gateway are the source of live capabilities. Call only the tools "
         "provided; never invent tools, live data or action results.",
@@ -1648,7 +1648,7 @@ def log_conversation(brain: str, user_msg: str, javis_msg: str):
         f = conv / f"{now.strftime('%Y-%m-%d')}.md"
         u = _clip_for_log(_redact_secrets(user_msg))
         j = _clip_for_log(_redact_secrets(javis_msg))
-        entry = f"\n## {now.strftime('%H:%M')}\n**Bạn:** {u}\n\n**Javis:** {j}\n"
+        entry = f"\n## {now.strftime('%H:%M')}\n**Bạn:** {u}\n\n**Civi:** {j}\n"
         with open(f, "a", encoding="utf-8") as fh:
             fh.write(entry)
     except Exception as e:
@@ -1954,11 +1954,11 @@ async def auth_setup(request: Request, username: str = Form(...), password: str 
         return JSONResponse({"ok": False, "setup_locked": True, "error": localefmt.chu(
             "Máy này đã có chủ nhưng mật khẩu đang bị mất, nên không tạo tài khoản mới từ đây được. Chủ máy lấy "
             "lại quyền bằng một trong hai cách: đặt JAVIS_ADMIN_PASSWORD (Environment của VPS hoặc tệp .env) rồi "
-            "khởi động lại Javis, hoặc chạy python tools/reset_auth.py trên máy chủ rồi đặt mật khẩu mới trong "
+            "khởi động lại Civi, hoặc chạy python tools/reset_auth.py trên máy chủ rồi đặt mật khẩu mới trong "
             "vòng 24 giờ.",
-            "This Javis already has an owner but the password is missing, so a new account cannot be created from "
+            "This Civi already has an owner but the password is missing, so a new account cannot be created from "
             "here. The owner gets back in either way: set JAVIS_ADMIN_PASSWORD (the VPS Environment or the .env "
-            "file) and restart Javis, or run python tools/reset_auth.py on the server and set a new password "
+            "file) and restart Civi, or run python tools/reset_auth.py on the server and set a new password "
             "within 24 hours.")}, status_code=403)
     # MÃ THIẾT LẬP đã bỏ (0.64.47, chủ dự án chốt 24/09): lần đầu chỉ cần tên + mật khẩu, bảo
     # vệ tiếp theo là 2FA. `setup_token` vẫn nhận nhưng bỏ qua, để client cũ còn gửi không lỗi.
@@ -2100,7 +2100,7 @@ def _doi_phien_that(request: Request):
 
 
 def _ten_hien_thi(cfg=None) -> str:
-    """Tên NGƯỜI để hiện trong app Authenticator, sau tên workspace: "Javis OS: Minh Quý".
+    """Tên NGƯỜI để hiện trong app Authenticator, sau tên workspace: "CBCC OS: Minh Quý".
 
     Thứ tự ưu tiên có lý do: `USER_NAME` là tên người dùng tự đặt cho chính mình, còn
     `auth.username` là tên ĐĂNG NHẬP - thường là "admin", đúng về kỹ thuật nhưng vô nghĩa khi
@@ -2135,7 +2135,7 @@ async def auth_2fa_start(request: Request):
     _TOTP_CHO.clear()
     _TOTP_CHO.update(secret=secret, ts=time.time())
     uri = totp.otpauth_uri(secret, _ten_hien_thi(cfg),
-                           cfg.get("workspace_name") or "Javis OS")
+                           cfg.get("workspace_name") or "CBCC OS")
     return {"ok": True, "secret": secret, "uri": uri, "qr_svg": totp.qr_svg(uri)}
 
 
@@ -2332,7 +2332,7 @@ _LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
 def _on_this_machine(request: Request) -> bool:
-    """A browser on the machine running Javis: loopback, no tunnel or proxy hop, and a loopback Host (a page that
+    """A browser on the machine running Civi: loopback, no tunnel or proxy hop, and a loopback Host (a page that
     rebinds its own name to 127.0.0.1 carries its own name). Cross-site posts are already refused by _csrf_guard."""
     if not _direct_local_request(request):
         return False
@@ -2381,9 +2381,9 @@ async def auth_disable(request: Request, password: str = Form(""), code: str = F
     if cfgmod.require_login() or not _direct_local_request(request):
         return JSONResponse({"ok": False, "error": localefmt.chu(
             "Không tắt được đăng nhập trên máy mở ra ngoài (VPS, Docker, tunnel). Chỉ tắt được khi "
-            "mở dashboard ngay trên máy cá nhân chạy Javis.",
+            "mở dashboard ngay trên máy cá nhân chạy Civi.",
             "Login cannot be turned off on a server reachable from outside (VPS, Docker, tunnel). "
-            "It can only be turned off from the personal machine running Javis.")}, status_code=403)
+            "It can only be turned off from the personal machine running Civi.")}, status_code=403)
     ip = security_log.client_ip(request) or "?"
     if _login_locked(ip):
         return JSONResponse({"ok": False, "error": localefmt.chu("Quá nhiều lần sai - thử lại sau ít phút.", "Too many failed attempts - try again in a few minutes.")}, status_code=429)
@@ -2616,7 +2616,7 @@ def _routing_order(mcfg, connected=None) -> list:
 
     2026-11-22 (owner): Claude Code and ChatGPT were both signed out, Antigravity was signed in, and neither the bots
     nor the background jobs moved to it. Only an API key joins the saved order when it is added; a plan card signed in
-    later (Antigravity signs in from a terminal with `agy`, outside Javis) was drawn on the page as the last fallback
+    later (Antigravity signs in from a terminal with `agy`, outside Civi) was drawn on the page as the last fallback
     but never tried. An empty or unknown list of signed-in cards keeps the saved order as it is."""
     return model_routing.order(mcfg or {}, connected or None)
 
@@ -2887,7 +2887,7 @@ def _aux_swap_spec(cli, mode, tag, spec):
 
 
 def _side_work_paused() -> str:
-    """A short reason while the work Javis starts on its own (self-learning, the next-message suggestion,
+    """A short reason while the work Civi starts on its own (self-learning, the next-message suggestion,
     auto-learning) must wait, "" otherwise. It waits when the plan that work would run on has used most of
     its 5-hour allowance (plan_limits.side_pause) and resumes by itself after the reset. Never raises."""
     try:
@@ -2897,8 +2897,8 @@ def _side_work_paused() -> str:
         return ""
     if not st.get("paused"):
         return ""
-    return localefmt.chu("hạn mức 5 giờ của gói đã dùng {pct}%, việc Javis tự làm nghỉ tới lúc hạn mức mở lại",
-                         "the plan's 5-hour allowance is {pct}% used, Javis's own background work waits for the reset",
+    return localefmt.chu("hạn mức 5 giờ của gói đã dùng {pct}%, việc Civi tự làm nghỉ tới lúc hạn mức mở lại",
+                         "the plan's 5-hour allowance is {pct}% used, Civi's own background work waits for the reset",
                          pct=st.get("pct") or 0)
 
 
@@ -2916,9 +2916,9 @@ def _scorecard_changed(ch: dict) -> None:
            "probe_failed": localefmt.chu("model nhẹ hơn không làm được việc này",
                                          "the lighter model could not do this job")}.get(ch.get("why"), "")
     text = localefmt.chu(
-        "Việc nền \"{ten}\" chuyển từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Javis \"hoàn lại thay đổi "
+        "Việc nền \"{ten}\" chuyển từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Civi \"hoàn lại thay đổi "
         "model số {ma}\".",
-        "Background job \"{ten}\" moved from {cu} to {moi}: {ly_do}. To go back, tell Javis \"undo model change "
+        "Background job \"{ten}\" moved from {cu} to {moi}: {ly_do}. To go back, tell Civi \"undo model change "
         "{ma}\".",
         ten=ch.get("label") or ch.get("job") or "", cu=ch.get("from_model") or "mặc định",
         moi=ch.get("to_model") or "mặc định", ly_do=why, ma=ch.get("id") or "")
@@ -2936,7 +2936,7 @@ job_scorecard.on_change = _scorecard_changed
 # They are ordinary lessons of Javis Core in the scoped lesson store (agent_lessons), tagged so the learner loads
 # only these and not Core's lessons about how to talk. The owner sees and revokes them like any assistant's lessons.
 LEARNING_LESSON_TAG = "learning"
-LEARNING_LESSON_HEAD = ("=== BÀI HỌC VỀ CÁCH HỌC (chủ dặn Javis Core hoặc Javis Core rút ra; áp dụng khi quyết định "
+LEARNING_LESSON_HEAD = ("=== BÀI HỌC VỀ CÁCH HỌC (chủ dặn Civi hoặc Civi rút ra; áp dụng khi quyết định "
                         "điều gì đáng ghi lại, luật này đứng trên các hướng dẫn bên dưới) ===")
 
 
@@ -2945,7 +2945,7 @@ def _core_lesson_key(brain, register=False):
 
 
 def _learning_lessons(brain) -> list:
-    """Active lessons about how to learn that Javis Core holds for this brain: [{id, text, source}]."""
+    """Active lessons about how to learn that Civi holds for this brain: [{id, text, source}]."""
     try:
         store = _pulse_store()
         key = _core_lesson_key(brain) if store is not None else None
@@ -2965,7 +2965,7 @@ def _learning_lessons_block(brain) -> str:
 
 
 def _teach_learning(root, text, source="owner") -> int:
-    """Store one lesson about how to learn on Javis Core of this brain. Returns its id."""
+    """Store one lesson about how to learn on Civi of this brain. Returns its id."""
     store = _resonance_store()
     key = _core_lesson_key(root, register=True)
     return agent_lessons.add(store, agent_key=key, scope="*", kind="method", text=text, source=source,
@@ -2973,7 +2973,7 @@ def _teach_learning(root, text, source="owner") -> int:
 
 
 def _memory_forgotten(mem_dir, info: dict) -> None:
-    """The owner removed a memory. When Javis had learned it on its own, that batch got it wrong: it counts
+    """The owner removed a memory. When Civi had learned it on its own, that batch got it wrong: it counts
     against the model that learns, so the next batch runs one rung up (job_scorecard)."""
     if info.get("learned"):
         job_scorecard.feedback("learn", False, note="chủ xoá ghi nhớ: " + str(info.get("title") or "")[:80])
@@ -2983,7 +2983,7 @@ memory_control.on_forget = _memory_forgotten
 
 
 def _improve_notice(text: str, dedup: str) -> None:
-    """One quiet notice from Javis Core's improvement loop, from the event loop or from its worker thread."""
+    """One quiet notice from Civi's improvement loop, from the event loop or from its worker thread."""
     coro = _notify_owner("", text, kind="system", source="models", level="info", group="cost", dedup=dedup)
     try:
         asyncio.get_running_loop().create_task(coro)
@@ -2998,13 +2998,13 @@ def _improve_notice(text: str, dedup: str) -> None:
 
 
 def _knob_changed(ch: dict) -> None:
-    """A knob of Javis Core's loop moved: one quiet notice, with the reason and the way back."""
+    """A knob of Civi's loop moved: one quiet notice, with the reason and the way back."""
     if ch.get("actor") == "owner":
         return                      # the owner just asked for it in chat: no need to tell them again
     text = localefmt.chu(
-        "Javis Core vừa chỉnh \"{ten}\" từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Javis \"hoàn lại thay "
+        "Civi vừa chỉnh \"{ten}\" từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Civi \"hoàn lại thay "
         "đổi {ma}\".",
-        "Javis Core changed \"{ten_en}\" from {cu} to {moi}: {ly_do}. To go back, tell Javis \"undo change {ma}\".",
+        "Civi changed \"{ten_en}\" from {cu} to {moi}: {ly_do}. To go back, tell Civi \"undo change {ma}\".",
         ten=ch.get("title_vi") or ch.get("knob") or "", ten_en=ch.get("title_en") or ch.get("knob") or "",
         cu=ch.get("old"), moi=ch.get("new"), ly_do=ch.get("why") or "", ma=ch.get("id") or "")
     _improve_notice(text, f"knob:{ch.get('id')}")
@@ -3020,10 +3020,10 @@ def _pins_changed(ch: dict) -> None:
     if not ch.get("added"):
         return
     text = localefmt.chu(
-        "Javis ghim sẵn công cụ hay dùng của brain {brain}{bot}: {tools}. Từ giờ các công cụ này được gọi thẳng, bớt "
-        "một vòng tìm mỗi lần dùng. Không muốn thì nhắn Javis \"đừng ghim công cụ nữa\".",
-        "Javis pinned the tools brain {brain}{bot_en} uses most: {tools}. They are now called directly, one search "
-        "round fewer each time. To stop, tell Javis \"stop pinning tools\".",
+        "Civi ghim sẵn công cụ hay dùng của brain {brain}{bot}: {tools}. Từ giờ các công cụ này được gọi thẳng, bớt "
+        "một vòng tìm mỗi lần dùng. Không muốn thì nhắn Civi \"đừng ghim công cụ nữa\".",
+        "Civi pinned the tools brain {brain}{bot_en} uses most: {tools}. They are now called directly, one search "
+        "round fewer each time. To stop, tell Civi \"stop pinning tools\".",
         brain=ch.get("brain") or "", bot=" (chatbot)" if ch.get("bot") else "",
         bot_en=" (chatbot)" if ch.get("bot") else "", tools=", ".join(ch.get("added") or []))
     _improve_notice(text, f"pins:{ch.get('key')}:{','.join(ch.get('added') or [])}")
@@ -3038,7 +3038,7 @@ core_loop.register(core_loop.Knob(
 
 
 def _improve_tick() -> None:
-    """Javis Core's improvement loop, one pass, in a worker thread: pinned tools follow use, then every knob's
+    """Civi's improvement loop, one pass, in a worker thread: pinned tools follow use, then every knob's
     rule looks at its counters once. Plain code, no model."""
     tool_pins.tick()
     core_loop.tick()
@@ -3085,10 +3085,10 @@ def _auto_background_notice(provider: str, picks: dict, before: str) -> str:
     light = picks.get("light") or picks.get("mid") or ""
     mid = picks.get("mid") or before or ""
     return localefmt.chu(
-        "Model việc nền đang ở chế độ Tự động ({nha}). Việc Javis tự làm (tự học, gợi ý câu tiếp) chạy bằng "
+        "Model việc nền đang ở chế độ Tự động ({nha}). Việc Civi tự làm (tự học, gợi ý câu tiếp) chạy bằng "
         "{nhe}; việc bạn giao chạy nền (nhắc hẹn, loop, Kanban) chạy bằng {giua}. Mục đích là đỡ tốn hạn mức. "
         "Muốn dùng model khác thì đổi ở trang Models, khối Model việc nền.",
-        "The background model is on Automatic ({nha}). Javis's own work (self-learning, next-message suggestions) "
+        "The background model is on Automatic ({nha}). Civi's own work (self-learning, next-message suggestions) "
         "runs on {nhe}; the jobs you hand over (reminders, loops, Kanban) run on {giua}. This saves plan allowance. "
         "To use another model, change it on the Models page, Background model block.",
         nha=label, nhe=light or (before or label), giua=mid or label)
@@ -3525,7 +3525,7 @@ _TURN_ENGINE: dict = {}
 
 # Sent in the same Claude Code thread when a chat turn ended cleanly with no text at all (0.332.0). Model prompt:
 # Vietnamese, like the other Javis notes to the model.
-EMPTY_ANSWER_NUDGE = ("[Javis] Lượt vừa rồi bạn kết thúc mà không viết chữ nào cho người dùng, nên họ chỉ thấy một "
+EMPTY_ANSWER_NUDGE = ("[Civi] Lượt vừa rồi bạn kết thúc mà không viết chữ nào cho người dùng, nên họ chỉ thấy một "
                       "bong bóng trống. Hãy trả lời tin nhắn cuối cùng của họ ngay bây giờ (kể cả khi chỉ là một câu "
                       "ngắn). Việc lượt trước đã làm bằng công cụ là ĐÃ xong, đừng làm lại.")
 
@@ -3602,9 +3602,9 @@ async def _resonance_push_card(conv_sid, brain_root, decision) -> bool:
     key = f"turn:{decision.message_ref}"
     if _resonance_reported(g, key):
         return False
-    text = (localefmt.chu("Javis đã lập mục tiêu từ việc này.", "Javis set a goal from this request.")
+    text = (localefmt.chu("Civi đã lập mục tiêu từ việc này.", "Civi set a goal from this request.")
             if decision.kind == "create_goal" else
-            localefmt.chu("Javis đã cập nhật cách hiểu mục tiêu.", "Javis updated its understanding of the goal."))
+            localefmt.chu("Civi đã cập nhật cách hiểu mục tiêu.", "Civi updated its understanding of the goal."))
     return await push_to_chat(conv_sid, text, card=resonance.goal_block(g.id, g.revision, report=key))
 
 
@@ -3662,8 +3662,8 @@ def _resonance_agents_meta(root):
 
 
 def _resonance_agents_meta_core(root):
-    """The Auto page's list: Javis Core first (Auto always on, owner 05/11/2026), then the brain's agents. Teams keep
-    `_resonance_agents_meta`, without Javis Core."""
+    """The Auto page's list: Civi first (Auto always on, owner 05/11/2026), then the brain's agents. Teams keep
+    `_resonance_agents_meta`, without Civi."""
     try:
         main_prov = _chat_provider(cfgmod.read_settings().get("model", {}) or {})[0]
     except Exception:  # noqa: BLE001
@@ -3906,7 +3906,7 @@ def _session_reasoning(mcfg, row, prov) -> str:
        that really answers, its Models page setting, whatever the chat or its assistant picked.
     2. The chat's own effort (`pinned_reasoning`, set by the effort chip of that chat window). One window never
        changes another, and an assistant's chat never rewrites the assistant's own setting.
-    3. An assistant's chat: the assistant's own level (default medium). A Javis Core chat: Javis Core's level.
+    3. An assistant's chat: the assistant's own level (default medium). A Civi chat: Civi's level.
     4. Otherwise the effort of the card the turn runs on."""
     row = row or {}
     prov = str(prov or "")
@@ -4108,10 +4108,10 @@ def _claude_login_to_token(account: str = None, now: float = None) -> bool:
     try:
         now = time.time() if now is None else now
         inbox.add(localefmt.chu(
-            "Phiên đăng nhập claude.ai của Claude Code trên máy này đã hết, Javis chuyển sang token dài hạn nên bot và "
+            "Phiên đăng nhập claude.ai của Claude Code trên máy này đã hết, Civi chuyển sang token dài hạn nên bot và "
             "việc nền vẫn chạy. Riêng các kết nối thêm trên claude.ai (Gmail, Lịch, Drive...) tạm tắt. Muốn dùng lại, "
             "vào trang Models, thẻ Claude Code, bấm Bật kết nối claude.ai.",
-            "Claude Code's claude.ai sign-in on this machine has ended. Javis switched to the long-lived token, so bots "
+            "Claude Code's claude.ai sign-in on this machine has ended. Civi switched to the long-lived token, so bots "
             "and background work keep running. Only the connectors added on claude.ai (Gmail, Calendar, Drive...) are "
             "off for now. To use them again, open the Models page, Claude Code card, and click Turn on claude.ai "
             "connectors."),
@@ -4156,9 +4156,9 @@ def _note_signin_lost(provider: str, account: str = None, now: float = None) -> 
     try:
         name = _route_name(prov)
         inbox.add(localefmt.chu(
-            f"{name} mất đăng nhập. Javis đang chạy bằng model khác đã kết nối (nếu có). "
+            f"{name} mất đăng nhập. Civi đang chạy bằng model khác đã kết nối (nếu có). "
             f"Vào trang Models đăng nhập lại {name} để dùng lại model này.",
-            f"{name} lost its sign-in. Javis is running on another connected model (if there is one). "
+            f"{name} lost its sign-in. Civi is running on another connected model (if there is one). "
             f"Sign in to {name} again on the Models page to use this model again."),
             kind="system", dedup=f"signed-out:{prov}:{time.strftime('%Y-%m-%d', time.localtime(now))}")
     except Exception as e:  # noqa: BLE001 - a missed notice never fails the turn
@@ -4367,7 +4367,7 @@ def _chat_provider_for_session(mcfg, row):
     TRONG phiên đó. Ghim hỏng (provider không còn cấu hình) thì rơi về mặc định chung
     thay vì chết lượt chat.
 
-    0.402.0 (owner, 29/10/2026): every Javis Core chat runs on Javis Core's own pin (`_core_pin`), or on the main
+    0.402.0 (owner, 29/10/2026): every Civi chat runs on Civi's own pin (`_core_pin`), or on the main
     model while it has none; the pin of the single chat is ignored."""
     if javis_core.is_core_channel((row or {}).get("channel")):
         _cp = _core_pin(mcfg)
@@ -4399,7 +4399,7 @@ def _chat_provider_for_session(mcfg, row):
 
 
 def _chat_selected(mcfg, row) -> dict:
-    """{'provider','model'} the owner CHOSE for one chat, before any fallback: the chat's own pin (Javis Core's pin in
+    """{'provider','model'} the owner CHOSE for one chat, before any fallback: the chat's own pin (Civi's pin in
     a Core chat), else MAIN. `_chat_provider_for_session` says where the turn really runs; the two differ while the
     chosen card is out of quota or cannot run (owner, 05/11/2026: the composer chip shows both)."""
     row = _agent_chat_row(row or {})
@@ -4520,8 +4520,8 @@ def _uniq_ids(ids) -> list:
 
 
 def _core_pin(mcfg) -> dict:
-    """{'provider','model'} Javis Core is pinned to, or {} when it follows the main model (0.402.0). Set from the model
-    bar of any Javis Core chat (`POST /sessions/{id}/model`); "Follow the main model" clears it."""
+    """{'provider','model'} Civi is pinned to, or {} when it follows the main model (0.402.0). Set from the model
+    bar of any Civi chat (`POST /sessions/{id}/model`); "Follow the main model" clears it."""
     prov = str((mcfg or {}).get("core_provider") or "").strip()
     return {"provider": prov, "model": str((mcfg or {}).get("core_model") or "").strip()} if prov else {}
 
@@ -4529,7 +4529,7 @@ def _core_pin(mcfg) -> dict:
 def _pin_health(mcfg, prov: str) -> tuple:
     """(usable, limited_until) of a model pin on `prov`, judged the way `_chat_provider_for_session` routes it: the
     provider must exist, an API provider needs its key, and a plan out of quota runs the main model for now (0.285.0).
-    Shared by the chat model bar (`/sessions/{id}/meta`) and the Javis Core card (`/javis-core/model`, 0.461.0)."""
+    Shared by the chat model bar (`/sessions/{id}/meta`) and the Civi card (`/javis-core/model`, 0.461.0)."""
     d = _provider_def(prov)
     # Same key reading as routing (`_provider_key`): a home Ollama with no key must not read as a broken pin.
     ok = bool(d) and (d.get("kind") != "api" or bool(_provider_key(mcfg, d)))
@@ -4542,8 +4542,8 @@ def _pin_health(mcfg, prov: str) -> tuple:
 
 
 async def _set_core_pin(provider: str, model: str) -> dict:
-    """Pin Javis Core as a whole (empty provider = follow the main model). The one writer of `model.core_provider` /
-    `core_model`, used by the model bar of a Core chat and by the Javis Core card on the Agents page (0.461.0)."""
+    """Pin Civi as a whole (empty provider = follow the main model). The one writer of `model.core_provider` /
+    `core_model`, used by the model bar of a Core chat and by the Civi card on the Agents page (0.461.0)."""
     prov = (provider or "").strip()
     mdl = (model or "").strip() if prov else ""
     await asyncio.to_thread(cfgmod.update_settings, {"model": {"core_provider": prov, "core_model": mdl}})
@@ -4551,7 +4551,7 @@ async def _set_core_pin(provider: str, model: str) -> dict:
 
 
 def _core_model_view(mcfg) -> dict:
-    """What the Javis Core card shows (0.461.0): the pin (or none), whether it can run, the main model it otherwise
+    """What the Civi card shows (0.461.0): the pin (or none), whether it can run, the main model it otherwise
     follows, and the provider/model the next Core turn really runs on (`run_*`, after every fallback)."""
     pin = _core_pin(mcfg)
     em = _effective_main({"model": mcfg})
@@ -4602,7 +4602,7 @@ def _ear_brain_provider(cfg, row=None, agent=None) -> str:
 
     Owner: "the ear follows the model in use", and for agents "the agent's own model's vendor, not the main one's".
       - `agent` {brain, slug} (a dedicated bot, a voice message to an agent): the model that agent file chose;
-      - `row` (the dashboard chat being dictated into): its pinned model (Javis Core's pin in a Core chat), else, in a
+      - `row` (the dashboard chat being dictated into): its pinned model (Civi's pin in a Core chat), else, in a
         partner's chat, that partner's model;
       - otherwise, or when the agent stays on "Default": the main model.
     Never raises: a missing agent file or session only means the main model's ear."""
@@ -4807,7 +4807,7 @@ def _claude_sub_stream(model, messages, reasoning="off", *, brain=None, tag="cha
 
     Đường cũ tự đọc `~/.claude/.credentials.json` rồi gửi `Authorization: Bearer <token>` tới
     api.anthropic.com. Anthropic cấm đúng việc đó (xem claude_auth.py), và cách họ bắt là soi
-    dấu vân tay request - thứ mà request Javis tự dựng chắc chắn không có. Nay lượt này chạy
+    dấu vân tay request - thứ mà request Civi tự dựng chắc chắn không có. Nay lượt này chạy
     qua chính binary `claude`, nên ai đăng nhập và ai trả tiền là chuyện của Claude Code.
 
     `tiet_kiem=True` cho đường Siêu tiết kiệm: gửi system prompt TRẦN thay vì preset
@@ -5070,7 +5070,7 @@ def _coding_ctx_luot(row, brain=None, sid="", chat_id=""):
 
 async def _api_stream_mcp(prov, key, model, messages, reasoning="off", brain=None,
                           force_lazy=False, mode="full", coding_row=None, owner_sid="", owner_chat=""):
-    """Model API/OAuth dùng MCP của Javis qua HUB: đa tài khoản + quyền + audit + builtin tools
+    """Model API/OAuth dùng MCP của Civi qua HUB: đa tài khoản + quyền + audit + builtin tools
     (file vault, use_skill) → engine API cũng là agent thực thụ. anthropic-api giờ CÓ tool loop.
     ChatGPT OAuth ở các kênh tương tác đi qua Codex CLI native MCP, không dùng fallback này.
 
@@ -5282,7 +5282,7 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
         _CONTEXT_RUNTIME.revoke_capability_lease(
             runtime_trace, lease.lease_id, planned.get("error_code") or "planner_failed")
         text = ("Model không lập được tham số đúng hợp đồng cho hành động ghi này. "
-                "Javis đã dừng an toàn, chưa gọi tool và chưa thay đổi gì.")
+                "Civi đã dừng an toàn, chưa gọi tool và chưa thay đổi gì.")
         _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "write_path.failed", {
             "stage": "argument_planner", "error_code": planned.get("error_code") or "unknown",
             "model_rounds": 1, "tool_calls": 0,
@@ -5299,7 +5299,7 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
     if not valid:
         _CONTEXT_RUNTIME.revoke_capability_lease(runtime_trace, lease.lease_id, error_code)
         text = ("Tham số model đề xuất không đạt JSON Schema của capability. "
-                "Javis chưa gọi tool và chưa thay đổi gì.")
+                "Civi chưa gọi tool và chưa thay đổi gì.")
         _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "write_path.failed", {
             "stage": "argument_validation", "error_code": error_code,
             "model_rounds": 1, "tool_calls": 0,
@@ -5315,19 +5315,19 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
         runtime_trace, plan, args, session_id)
     status = registered.get("status")
     if status == "duplicate":
-        text = ("Hành động này đã được ghi nhận trước đó nên Javis KHÔNG chạy lại. "
+        text = ("Hành động này đã được ghi nhận trước đó nên Civi KHÔNG chạy lại. "
                 f"Trạng thái hiện tại: {registered.get('invocation_status')}.")
     elif status == "locked":
         text = ("Đang có một hành động ghi khác trên cùng tài nguyên chưa kết thúc. "
-                "Javis dừng để tránh ghi chồng; bạn xử lý xong việc kia rồi nhắn lại.")
+                "Civi dừng để tránh ghi chồng; bạn xử lý xong việc kia rồi nhắn lại.")
     elif status != "prepared":
-        text = ("Không ghi được ý định vào sổ nên Javis dừng trước khi gọi tool. "
+        text = ("Không ghi được ý định vào sổ nên Civi dừng trước khi gọi tool. "
                 "Chưa có gì thay đổi.")
     elif not str(registered.get("confirmation_code") or "").strip():
         # Không có mã thì KHÔNG có cách nào duyệt: nút bấm sẽ chết và câu gõ tay cũng
         # vô nghĩa. Nói thẳng là hỏng còn hơn bày ra một lời đề xuất không duyệt được.
         status = "no_confirmation_code"
-        text = ("Javis không tạo được mã duyệt cho hành động ghi này nên đã dừng. "
+        text = ("Civi không tạo được mã duyệt cho hành động ghi này nên đã dừng. "
                 "Chưa có gì thay đổi.")
     else:
         code = str(registered.get("confirmation_code")).strip()
@@ -5346,9 +5346,9 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
             ],
         }, ensure_ascii=False)
         text = (
-            f"Javis chuẩn bị chạy hành động ghi: {lease.capability_name}.\n"
+            f"Civi chuẩn bị chạy hành động ghi: {lease.capability_name}.\n"
             f"Tham số: {summary}\n\n"
-            f"Việc này thay đổi dữ liệu thật và không tự hoàn tác được, nên Javis "
+            f"Việc này thay đổi dữ liệu thật và không tự hoàn tác được, nên Civi "
             f"CHƯA chạy. Bạn bấm nút duyệt bên dưới, hoặc nhắn lại đúng câu: "
             f"XAC NHAN {code}\n"
             f"Không muốn nữa thì nhắn: huỷ\n"
@@ -5394,7 +5394,7 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
             runtime_trace, str(invocation.get("id") or ""),
             str(invocation.get("lease_id") or ""), "FAILED_VALIDATION",
             error_code="capability_changed_since_proposal")
-        text = ("Capability đã thay đổi kể từ lúc Javis đề xuất, nên hành động ghi bị "
+        text = ("Capability đã thay đổi kể từ lúc Civi đề xuất, nên hành động ghi bị "
                 "huỷ để không chạy nhầm phiên bản cũ. Chưa có gì thay đổi.")
         await ws.send_text(json.dumps({
             "type": "response", "content": text, "engine": "javis-gateway",
@@ -5411,8 +5411,8 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
             runtime_trace, str(invocation.get("id") or ""),
             str(invocation.get("lease_id") or ""), "FAILED_FINAL",
             error_code="approved_arguments_unavailable")
-        text = ("Javis không còn giữ tham số đã được duyệt (tiến trình đã khởi động lại), "
-                "nên không chạy hành động ghi này. Bạn nhắn lại yêu cầu để Javis đề xuất mới.")
+        text = ("Civi không còn giữ tham số đã được duyệt (tiến trình đã khởi động lại), "
+                "nên không chạy hành động ghi này. Bạn nhắn lại yêu cầu để Civi đề xuất mới.")
         await ws.send_text(json.dumps({
             "type": "response", "content": text, "engine": "javis-gateway",
             "model": model, "session_id": session_id,
@@ -5433,7 +5433,7 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
             runtime_trace, str(invocation.get("id") or ""),
             str(invocation.get("lease_id") or ""), "FAILED_FINAL",
             error_code="write_route_unavailable")
-        text = "Không còn đường gọi tool ghi này, Javis dừng an toàn. Chưa có gì thay đổi."
+        text = "Không còn đường gọi tool ghi này, Civi dừng an toàn. Chưa có gì thay đổi."
         await ws.send_text(json.dumps({
             "type": "response", "content": text, "engine": "javis-gateway",
             "model": model, "session_id": session_id,
@@ -5455,14 +5455,14 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
         reconciled = await canary.reconcile_unknown(
             runtime_trace, invocation, _brain_root(brain), profile)
         if reconciled.get("status") == "SUCCEEDED":
-            text = ("Kết nối bị gián đoạn giữa chừng nên Javis đã kiểm chứng lại bằng một "
-                    "lệnh đọc: hành động ĐÃ được thực hiện. Javis không chạy lại.")
+            text = ("Kết nối bị gián đoạn giữa chừng nên Civi đã kiểm chứng lại bằng một "
+                    "lệnh đọc: hành động ĐÃ được thực hiện. Civi không chạy lại.")
         elif reconciled.get("status") == "FAILED_FINAL":
-            text = ("Kết nối bị gián đoạn, Javis kiểm chứng lại bằng lệnh đọc và thấy hành "
-                    "động CHƯA được thực hiện. Nhắn lại nếu muốn Javis làm lại.")
+            text = ("Kết nối bị gián đoạn, Civi kiểm chứng lại bằng lệnh đọc và thấy hành "
+                    "động CHƯA được thực hiện. Nhắn lại nếu muốn Civi làm lại.")
         else:
-            text = ("Kết nối bị gián đoạn và Javis KHÔNG kiểm chứng được là hành động đã "
-                    "chạy hay chưa. Javis tuyệt đối không chạy lại để tránh làm hai lần. "
+            text = ("Kết nối bị gián đoạn và Civi KHÔNG kiểm chứng được là hành động đã "
+                    "chạy hay chưa. Civi tuyệt đối không chạy lại để tránh làm hai lần. "
                     "Hãy kiểm tra trực tiếp bên hệ thống đích rồi báo lại.")
     elif status == "SUCCEEDED":
         evidence = outcome.get("evidence")
@@ -5473,7 +5473,7 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
         text = ("Tool báo lỗi rõ ràng nên hành động KHÔNG được thực hiện. "
                 f"Mã lỗi: {outcome.get('error_code')}.")
     else:
-        text = ("Javis dừng trước khi gọi tool vì ý định ghi không còn hợp lệ. "
+        text = ("Civi dừng trước khi gọi tool vì ý định ghi không còn hợp lệ. "
                 f"Mã: {outcome.get('error_code')}.")
     _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "write_path.completed", {
         "status": status, "model_rounds": 0, "tool_calls": 1 if status != "REJECTED" else 0,
@@ -5810,7 +5810,7 @@ async def _execute_readonly_path(plan, provider: str, api_key: str, model: str,
         )
         final_text = (
             "Model không tạo được arguments đúng contract cho capability read-only. "
-            "Javis đã dừng an toàn, chưa gọi tool và không tự chuyển sang vòng agent cũ."
+            "Civi đã dừng an toàn, chưa gọi tool và không tự chuyển sang vòng agent cũ."
         )
         _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "readonly_path.failed", {
             "stage": "argument_planner", "error_code": planned.get("error_code") or "unknown",
@@ -6047,7 +6047,7 @@ def _step_reasoning_kw(agent_sysprompt, slug) -> dict:
 
 
 def _core_reasoning(mcfg) -> str:
-    """Javis Core's reasoning level, `model.core_reasoning` in settings. Owner rule (22/10/2026, 0.285.0): Javis Core
+    """Civi's reasoning level, `model.core_reasoning` in settings. Owner rule (22/10/2026, 0.285.0): Civi
     follows the main chat until the owner picks a level for it in its own chat; from then on that level sticks."""
     r = str((mcfg or {}).get("core_reasoning") or "").strip()
     return r if r in engine.REASONING_LEVELS else _reasoning_level(mcfg)
@@ -6095,7 +6095,7 @@ def _cli_do_sau(cli, reasoning, message):
     một mức khác mức người dùng chọn.
 
     - CLI có `--effort` (bản mới): đặt `cli.effort`, prompt giữ NGUYÊN VĂN. Đây là đường đúng -
-      thang của Claude Code trùng khít thang của Javis nên "Rất cao" và "Tối đa" khác nhau
+      thang của Claude Code trùng khít thang của Civi nên "Rất cao" và "Tối đa" khác nhau
       thật, và tin nhắn người dùng không bị dính thêm một câu tiếng Việt ở cuối.
     - CLI cũ: rơi về từ khoá trong prompt như trước, không mất tính năng.
     """
@@ -6247,7 +6247,7 @@ _CODEX_COMMON_EFFORTS = ("low", "medium", "high")
 
 
 def _codex_effort(model, reasoning) -> str:
-    """Javis level -> the Codex effort to pass for this model, "" = pass nothing. From the model's own ladder when it
+    """Civi level -> the Codex effort to pass for this model, "" = pass nothing. From the model's own ladder when it
     is known; one of the three common levels when no ladder has been read yet."""
     model, reasoning = str(model or ""), str(reasoning or "")
     try:
@@ -6266,7 +6266,7 @@ def _codex_effort(model, reasoning) -> str:
 def _codex_do_sau(cli, reasoning, message):
     """Độ sâu suy nghĩ cho Codex CLI: `-c model_reasoning_effort=<mức>`.
 
-    Mức KHÔNG do Javis chọn theo một bảng chép tay mà lấy từ thang chính Codex khai cho đúng
+    Mức KHÔNG do Civi chọn theo một bảng chép tay mà lấy từ thang chính Codex khai cho đúng
     model đang chạy (`model/list` -> `supported_reasoning_efforts`), nên không bao giờ gửi một
     giá trị model không hiểu. Chưa hỏi được danh sách model lần nào thì ba nấc phổ thông vẫn
     được truyền (`_codex_effort`); nấc khác thì lượt chạy bằng mặc định của Codex, kèm câu nhắc
@@ -6286,12 +6286,12 @@ def _toml_str(s):
 
 
 def _write_codex_profile():
-    """Ghi ~/.codex/<profile>.config.toml → `codex exec -p <profile>` thấy MCP của Javis.
+    """Ghi ~/.codex/<profile>.config.toml → `codex exec -p <profile>` thấy MCP của Civi.
     Hub bật (mặc định): 1 entry hub - Codex dùng được MỌI transport (cả stdio/internal) + đa tài
     khoản + quyền. Hub tắt: per-server http như cũ. Trả tên profile nếu có server, None nếu rỗng.
 
     Tên profile lấy từ `mcp_hub.codex_profile_name()` (gắn cổng khi cổng khác mặc định) để nhiều
-    bản Javis chạy chung một $HOME không ghi đè profile của nhau - xem chú thích ở hàm đó."""
+    bản Civi chạy chung một $HOME không ghi đè profile của nhau - xem chú thích ở hàm đó."""
     if _hub_enabled():
         return mcp_hub.codex_profile("full")
     # Hub off: deliberately NO `default_tools_approval_mode` here (unlike mcp_hub.codex_profile, #1722). These servers
@@ -6328,10 +6328,10 @@ def _write_codex_profile():
 
 
 def _apply_grok_hub(cli, vault_root=None, mode="full"):
-    """Gắn MCP hub của Javis vào tiến trình `grok`, khoá theo đúng brain đang mở.
+    """Gắn MCP hub của Civi vào tiến trình `grok`, khoá theo đúng brain đang mở.
 
     Cùng khuôn `_apply_gemini_hub` ngay trên, và cùng lý do: Grok đọc `[mcp_servers.*]` từ
-    `config.toml` của THƯ MỤC LÀM VIỆC, mà Javis luôn chạy nó với cwd = gốc brain - nên ghi
+    `config.toml` của THƯ MỤC LÀM VIỆC, mà Civi luôn chạy nó với cwd = gốc brain - nên ghi
     file ngay trong brain vừa đúng chỗ vừa cô lập sẵn từng brain. Không đụng
     `~/.grok/config.toml`: đó là cấu hình cá nhân người dùng dùng cho mọi thứ chạy bằng `grok`.
 
@@ -6360,11 +6360,11 @@ def _apply_grok_hub(cli, vault_root=None, mode="full"):
 
 
 def _apply_antigravity_hub(cli, vault_root=None, mode="full"):
-    """Gắn MCP hub của Javis vào tiến trình `agy`.
+    """Gắn MCP hub của Civi vào tiến trình `agy`.
 
     Header y hệt ba engine kia (`Bearer hub_token` + X-Javis-Mode + X-Javis-Vault) nên hub áp
     đúng một bộ luật quyền cho cả bốn. Hai chỗ KHÁC hẳn `_apply_gemini_hub`, và cả hai là lý do
-    bộ não này chạy suốt mấy bản mà không có lấy một tool nào của Javis:
+    bộ não này chạy suốt mấy bản mà không có lấy một tool nào của Civi:
 
     - **Hình dạng entry** dựng bằng `antigravity_cli.hub_entry()` chứ không viết tay ở đây.
       `agy` đọc khoá `serverUrl`; `httpUrl` (khoá của Gemini CLI) bị nó bỏ qua không một tiếng
@@ -6411,7 +6411,7 @@ def _apply_codex_hub(cli, vault_root=None):
 
 
 def _apply_mcp(cli, mode="full", brain=None):
-    """Gắn MCP do Javis quản lý vào 1 engine Claude (registry rỗng → không đổi gì, dùng MCP sẵn của máy).
+    """Gắn MCP do Civi quản lý vào 1 engine Claude (registry rỗng → không đổi gì, dùng MCP sẵn của máy).
     Hub bật: config 1 entry trỏ hub kèm X-Javis-Mode - deny/perm/audit chặn TẠI hub (lớp cứng),
     không cần --disallowedTools. Hub tắt: per-server + --disallowedTools như cũ."""
     try:
@@ -6682,7 +6682,7 @@ async def _routing_migrate_on_start():
 async def _tu_cap_nhat_claude():
     """Mỗi giờ xem đã tới hạn chưa; tới hạn (24 giờ) thì chạy `claude update` một lần.
 
-    Không có vòng này thì máy chỉ dùng Claude qua Javis kẹt ở bản CLI cũ mãi, và model mới
+    Không có vòng này thì máy chỉ dùng Claude qua Civi kẹt ở bản CLI cũ mãi, và model mới
     (Sonnet 5.5, 29/09/2026) không bao giờ hiện trong trình chọn. Chờ 2 phút sau khi khởi
     động cho server nhẹ tay đã.
     """
@@ -6765,7 +6765,7 @@ async def antigravity_check(brain: str = "brain"):
     cá nhân. Nút này phải trả lời được câu "chat được chưa", nên chạy thật một lượt.
 
     Phần `mcp` thêm vào (0.43.0) canh đúng hạng lỗi đã ba lần lọt lưới: cấu hình ghi thành công
-    nhưng SAI CHỖ hoặc SAI KHOÁ, `agy` chạy trơn tru mà không có lấy một tool nào của Javis, và
+    nhưng SAI CHỖ hoặc SAI KHOÁ, `agy` chạy trơn tru mà không có lấy một tool nào của Civi, và
     không ở đâu có một câu lỗi để lần ra. Ghi lại cấu hình rồi ĐỌC LẠI chính file đó.
     """
     root = _brain_root(brain)
@@ -6985,7 +6985,7 @@ async def grok_login_start():
     """Bước 1: mở vòng device code, trả link + mã để người dùng mở trên máy của họ.
 
     Chỉ có MỘT bước, không có `login-code` đối xứng như Gemini: `grok login --device-auth` tự
-    đứng hỏi máy chủ tới khi người dùng bấm xong trên web, nên Javis không nhận lại mã nào cả.
+    đứng hỏi máy chủ tới khi người dùng bấm xong trên web, nên Civi không nhận lại mã nào cả.
     Giao diện gọi tiếp `/grok/login-poll` để biết đã xong chưa.
     """
     global _GROK_MAIN_LOGIN_PENDING
@@ -7048,8 +7048,8 @@ def _drop_card(provider: str) -> None:
 async def antigravity_logout():
     """Disconnect the Antigravity card (owner 05/11/2026: "the Antigravity card has no Disconnect button").
 
-    The Google session sits in the OS keyring, out of Javis's reach, so this does what it honestly can: run the CLI's
-    own sign-out when the binary lists one, and in any case switch the card off in Javis, so no chat, background job
+    The Google session sits in the OS keyring, out of Civi's reach, so this does what it honestly can: run the CLI's
+    own sign-out when the binary lists one, and in any case switch the card off in Civi, so no chat, background job
     or fallback runs on it until the owner taps "Connect again"."""
     out = await asyncio.to_thread(antigravity_cli.logout)
     try:
@@ -7101,7 +7101,7 @@ async def grok_check(brain: str = "brain"):
 
     Phần `mcp` ghi lại cấu hình rồi ĐỌC LẠI chính file đó, canh hạng lỗi đã ba lần lọt lưới với
     `agy`: ghi thành công nhưng sai chỗ hoặc sai khoá thì CLI chạy trơn tru mà không có lấy một
-    tool nào của Javis, và không ở đâu có một câu lỗi để lần ra.
+    tool nào của Civi, và không ở đâu có một câu lỗi để lần ra.
     """
     root = _brain_root(brain)
     try:
@@ -7302,7 +7302,7 @@ def claude_token_code(code: str = Form("")):
 
 @app.get("/claude/token/poll")
 def claude_token_poll():
-    """The command may finish without a code (a browser on the machine running Javis answers it): save the token."""
+    """The command may finish without a code (a browser on the machine running Civi answers it): save the token."""
     d = claude_setup_token.poll()
     if d.get("token"):
         return _claude_token_save(claude_setup_token.take_token() or d["token"])
@@ -7565,7 +7565,7 @@ async def plugin_well_known(request: Request, rest: str):
 
 @app.post("/connect/core-toggle")
 async def connect_core_toggle(request: Request):
-    """Gỡ hoặc cài lại một connector CÓ SẴN của Javis.
+    """Gỡ hoặc cài lại một connector CÓ SẴN của Civi.
 
     "Gỡ" ở đây KHÔNG xoá file trong `system/`: cây code là read-only trên Docker và bị ghi đè
     bởi `git pull` trên bản native, nên lựa chọn phải sống ở STATE_DIR mới qua được một lần cập
@@ -7617,29 +7617,29 @@ async def connect_add(request: Request):
             request.headers.get("x-forwarded-host", ""))
         if not web_security.host_kieu_local(host_thay):
             return {"ok": False, "can_force": True, "error": localefmt.chu(
-                    "Kết nối này chạy OAuth trên CHÍNH MÁY cài Javis (Google sẽ chuyển về "
-                    "localhost:8000), mà bạn đang mở Javis qua domain public - đăng nhập Google "
+                    "Kết nối này chạy OAuth trên CHÍNH MÁY cài Civi (Google sẽ chuyển về "
+                    "localhost:8000), mà bạn đang mở Civi qua domain public - đăng nhập Google "
                     "sẽ đứt giữa chừng với lỗi không kết nối được. Trên VPS hãy dùng thẻ Lịch "
                     "và Gmail riêng (hai thẻ đó đăng nhập ngay trong dashboard). Nếu máy chạy "
-                    "Javis có màn hình và bạn sẽ bấm đồng ý trên đó, bấm Kết nối lần nữa.",
-                    "This connection runs OAuth on the SAME MACHINE Javis is installed on (Google "
-                    "redirects back to localhost:8000), but you are opening Javis through a public "
+                    "Civi có màn hình và bạn sẽ bấm đồng ý trên đó, bấm Kết nối lần nữa.",
+                    "This connection runs OAuth on the SAME MACHINE Civi is installed on (Google "
+                    "redirects back to localhost:8000), but you are opening Civi through a public "
                     "domain, so the Google sign-in will break halfway with a connection error. On a "
                     "VPS, use the separate Calendar and Gmail cards (those two sign in right inside "
-                    "the dashboard). If the machine running Javis has a screen and you will click "
+                    "the dashboard). If the machine running Civi has a screen and you will click "
                     "Allow there, click Connect again.")}
         if _deploy_mode() == "docker":
             # Issue #855: Javis in Docker on the same computer. Google sends the browser back to localhost:8000 on that
             # computer, which reaches the sign-in listener only when the container publishes port 8000
             # (docker-compose.google.yml). Javis cannot see the host's port mapping from inside, so it says it once.
             return {"ok": False, "can_force": True, "error": localefmt.chu(
-                    "Javis đang chạy trong Docker. Sau khi bấm đồng ý, Google chuyển trình duyệt về "
+                    "Civi đang chạy trong Docker. Sau khi bấm đồng ý, Google chuyển trình duyệt về "
                     "localhost:8000 trên máy bạn, nên container phải mở cổng 8000 (chỉ cho chính máy này). "
-                    "Làm một lần trong thư mục Javis: docker compose -f docker-compose.yml -f "
+                    "Làm một lần trong thư mục Civi: docker compose -f docker-compose.yml -f "
                     "docker-compose.google.yml up -d. Đã làm rồi thì bấm Kết nối lần nữa.",
-                    "Javis is running in Docker. After you click Allow, Google sends the browser back to "
+                    "Civi is running in Docker. After you click Allow, Google sends the browser back to "
                     "localhost:8000 on your computer, so the container must publish port 8000 (to this "
-                    "computer only). Do it once in the Javis folder: docker compose -f docker-compose.yml -f "
+                    "computer only). Do it once in the Civi folder: docker compose -f docker-compose.yml -f "
                     "docker-compose.google.yml up -d. If you already did, click Connect again.")}
     # Dùng lại key OAuth client của connection khác (vd Gmail dùng lại key đã tạo cho
     # Calendar) - copy server-side, secrets không bao giờ về browser.
@@ -7701,7 +7701,7 @@ async def connect_substack_resolve_uid(q: str = Query("")):
     """Tra User ID (+ gợi ý Publication URL) của một tài khoản Substack từ handle hoặc URL trang
     Hồ sơ. Substack đã đổi URL Hồ sơ sang dạng substack.com/@handle (không còn dãy số), nên trợ lý
     lấy nhanh ở trang Docs gọi endpoint này - server hỏi API CÔNG KHAI của Substack (không cần đăng
-    nhập Substack, không đụng secret) rồi trả về id. Endpoint vẫn sau auth guard (cần session Javis)."""
+    nhập Substack, không đụng secret) rồi trả về id. Endpoint vẫn sau auth guard (cần session Civi)."""
     import re
     raw = (q or "").strip()
     m = re.search(r"/profile/(\d{3,})", raw)   # URL /profile/<id>-name kiểu cũ: số chính là user_id
@@ -7809,7 +7809,7 @@ async def connect_delete(request: Request):
 
 @app.post("/connect/relogin")
 async def connect_relogin(request: Request):
-    """Vứt token mà connector tự cache ngoài Javis (workspace-mcp) mà GIỮ nguyên kết nối.
+    """Vứt token mà connector tự cache ngoài Civi (workspace-mcp) mà GIỮ nguyên kết nối.
 
     Vì sao cần một nút riêng: với connector loại này, nút Kết nối lại chỉ lưu lại Client ID/Secret
     chứ không đụng được token - server con đã có credential trên đĩa nên không bao giờ mở lại màn
@@ -7825,10 +7825,10 @@ async def connect_relogin(request: Request):
     connect_health.forget(cid)
     return {"ok": True, "cleared": done,
             "message": (localefmt.chu(
-                "Đã xoá đăng nhập Google cũ. Nhờ Javis làm một việc bất kỳ với nguồn này, "
-                "trình duyệt trên máy chạy Javis sẽ mở để bạn cấp lại quyền.",
-                "The old Google sign-in was removed. Ask Javis to do anything with this source and "
-                "the browser on the machine running Javis will open so you can grant access again.")
+                "Đã xoá đăng nhập Google cũ. Nhờ Civi làm một việc bất kỳ với nguồn này, "
+                "trình duyệt trên máy chạy Civi sẽ mở để bạn cấp lại quyền.",
+                "The old Google sign-in was removed. Ask Civi to do anything with this source and "
+                "the browser on the machine running Civi will open so you can grant access again.")
                         if done else
                         localefmt.chu("Kết nối này không tự giữ token riêng, hoặc chưa từng đăng nhập.",
                                       "This connection keeps no token of its own, or was never signed in."))}
@@ -7965,8 +7965,8 @@ async def connect_oauth_callback(state: str = Query(""), code: str = Query(""), 
         except Exception as e:
             print(f"[oauth label] {e}")
         html = ("<html><body style='font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:80px'>"
-                + localefmt.chu("<h2>✓ Đã kết nối thành công</h2><p>Đóng tab này và quay lại Javis, bấm Làm mới ở trang Kết nối.</p>",
-                                "<h2>✓ Connected successfully</h2><p>Close this tab, go back to Javis and click Refresh on the Connections page.</p>")
+                + localefmt.chu("<h2>✓ Đã kết nối thành công</h2><p>Đóng tab này và quay lại Civi, bấm Làm mới ở trang Kết nối.</p>",
+                                "<h2>✓ Connected successfully</h2><p>Close this tab, go back to Civi and click Refresh on the Connections page.</p>")
                 + "</body></html>")
     else:
         html = (f"<html><body style='font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:80px'>"
@@ -8151,7 +8151,7 @@ async def settings_set(section: str = Form(...), data: str = Form("{}")):
             cfg.setdefault("chat", {})["plan_tool"] = bool(patch["plan_tool"])
     elif section == "general":
         if "workspace_name" in patch:
-            cfg["workspace_name"] = patch["workspace_name"] or "Javis OS"
+            cfg["workspace_name"] = patch["workspace_name"] or "CBCC OS"
         if "setup_done" in patch:
             cfg["setup_done"] = bool(patch["setup_done"])
     elif section == "model":
@@ -8818,7 +8818,7 @@ async def _openai_list_models(base: str, key: str, timeout: float = 20) -> dict:
 
 
 def _adopt_listed_base(prov: str, old_base: str, new_base: str) -> None:
-    """A gateway saved before Javis checked addresses, with its version left off: keep the address its list was
+    """A gateway saved before Civi checked addresses, with its version left off: keep the address its list was
     found under, so the model the owner picks next can actually chat. Only a gateway with no model saved gets here
     (one that passed the connect check keeps its address untouched)."""
     with cfgmod._SETTINGS_LOCK:
@@ -9093,7 +9093,7 @@ def _why_no_models(provider: str, m: dict, cause: str = "") -> str:
     Hầu hết đường lấy model hỏng theo kiểu IM LẶNG: hàm trả None chứ không ném lỗi, nên phía
     trên chỉ còn một danh sách rỗng và giao diện đành nói "không có model" - đúng nhưng vô
     dụng. ChatGPT là ca nặng nhất vì nó KHÔNG có catalog dự phòng (danh sách model do Codex
-    quyết, Javis cố ý không ghim version), nên hỏng là thẻ hiện đúng "0 model" ngay sau khi
+    quyết, Civi cố ý không ghim version), nên hỏng là thẻ hiện đúng "0 model" ngay sau khi
     người dùng vừa đăng nhập xong - trông y như đăng nhập hỏng.
     """
     d = _provider_def(provider) or {}
@@ -9393,7 +9393,7 @@ _BRAIN_IS_DIR = kept.Keyed(lambda b: os.path.isdir(b), name="brain folder")
 
 
 def _brain_paths_changed() -> None:
-    """A brain was created, deleted or made the default through Javis: read the folders again now. A folder changed
+    """A brain was created, deleted or made the default through Civi: read the folders again now. A folder changed
     any other way (a restore, an import, by hand) is seen within kept.RECHECK_S."""
     _DEFAULT_BRAIN_DIR.drop()
     _BRAIN_IS_DIR.drop()
@@ -9472,8 +9472,8 @@ async def _seed_chat_repos(ws, row, brain: str, persona) -> None:
         print(f"[repo seed] {sid[:12]} attached {', '.join(res['attached'])}", file=sys.stderr)
     for f in res.get("failed") or []:
         await ws.send_text(json.dumps({"type": "system", "content": localefmt.chu(
-            f"Chưa gắn được repository {f['full_name']} vào cuộc này: {f['error']}. Lượt sau Javis thử lại.",
-            f"Could not attach {f['full_name']} to this chat: {f['error']}. Javis tries again next turn.")}))
+            f"Chưa gắn được repository {f['full_name']} vào cuộc này: {f['error']}. Lượt sau Civi thử lại.",
+            f"Could not attach {f['full_name']} to this chat: {f['error']}. Civi tries again next turn.")}))
 
 
 def _khoi_coding(row, brain: str = "") -> str:
@@ -9790,7 +9790,7 @@ def _check_structure(root: Path):
     return items
 
 JAVIS_README = (
-    "# Javis\n\nLớp điều phối của Javis OS trong vault này.\n\n"
+    "# Javis\n\nLớp điều phối của CBCC OS trong vault này.\n\n"
     "- `agents/` - các Agent (vai trò + skills + bộ nhớ riêng)\n"
     "- `workflows/` - quy trình nhiều agent (status active/off)\n"
     "- Skills dùng chung ở `skills/` (tự mirror sang `.claude/skills` cho Claude Code native)\n"
@@ -9815,12 +9815,12 @@ TASKINBOX_SEED = (
     "Việc thêm nhanh từ dashboard - kéo về đúng sổ khi rảnh.\n"
 )
 SCHEMA_SEED = (
-    "# AGENTS.md - Vault Schema (Javis)\n\n"
-    "> Vault này hoạt động với Javis OS. Cấu trúc:\n\n"
+    "# AGENTS.md - Vault Schema (Civi)\n\n"
+    "> Vault này hoạt động với CBCC OS. Cấu trúc:\n\n"
     "- `01 - Daily Log/` → `04 - Future Log/` - bộ sổ bullet journal (nhật ký ngày/tuần/tháng/tương lai, chứa task `- [ ]`; khối dataview kéo việc từ đây)\n"
     "- `06 - Sources/` - ghi chú thô (source of truth)\n"
     "- `07 - Wiki/` - tri thức đã chưng cất, có `[[wikilink]]`\n"
-    "- `memory/` - bộ nhớ dài hạn của Javis (facts + conversations)\n"
+    "- `memory/` - bộ nhớ dài hạn của Civi (facts + conversations)\n"
     "- `Javis/` - agents + workflows\n\n"
     "Nguyên lý: Sources → (ingest) → Wiki. Tri thức tích luỹ, không tái phát hiện.\n"
 )
@@ -9885,7 +9885,7 @@ def _ensure_brain_scaffold(root):
 
 def _ensure_default_brain():
     """Seed brain mặc định (<BRAINS_DIR>/Brain Default) lúc khởi động → deploy mới có ngay 'bộ não
-    Javis khởi đầu', không hiện banner 'cấu trúc chưa chuẩn'."""
+    Civi khởi đầu', không hiện banner 'cấu trúc chưa chuẩn'."""
     try:
         _ensure_brain_scaffold(_default_brain_dir())
     except Exception as e:
@@ -9965,7 +9965,7 @@ def vault_check(brain: str = Query("brain")):
 
 @app.post("/vault/init")
 async def vault_init(brain: str = Form("brain")):
-    """Tạo các mục cấu trúc còn thiếu để vault chạy với Javis. Dùng CHUNG scaffold với brain
+    """Tạo các mục cấu trúc còn thiếu để vault chạy với Civi. Dùng CHUNG scaffold với brain
     mới tạo (đủ bộ: cấu trúc + memory seed + schema/wiki nav + năng lực HỆ THỐNG + index) →
     vault ngoài chọn qua path: cũng có đầy đủ chức năng mặc định, không còn bản seed thiếu."""
     root = Path(_brain_root(brain))
@@ -10403,7 +10403,7 @@ async def brain_ties(brain: str = Query(...)):
 # ---- a whole brain as one .zip file, out and back in (2026-11-09, server/brain_export.py) ----
 
 def _managed_brain_dir(brain: str):
-    """The folder of a brain Javis manages ("brain", "path:<folder>" or a folder name), or None. Only brains inside
+    """The folder of a brain Civi manages ("brain", "path:<folder>" or a folder name), or None. Only brains inside
     BRAINS_DIR are exported: an external folder may be anything on the disk."""
     b = (brain or "").strip()
     if b == "brain" or not b:
@@ -10438,7 +10438,7 @@ async def brain_export_start(brain: str = Form("brain")):
     (brain_export.kept_out); the disk must keep brain_export.KEEP_FREE free."""
     root = _managed_brain_dir(brain)
     if root is None:
-        return JSONResponse({"ok": False, "error": localefmt.chu("Chỉ xuất được bộ não Javis quản lý", "Only brains Javis manages can be exported")},
+        return JSONResponse({"ok": False, "error": localefmt.chu("Chỉ xuất được bộ não Civi quản lý", "Only brains Civi manages can be exported")},
                             status_code=404)
     job = await asyncio.to_thread(brain_export.export_start, root, _brain_io_dir("brain-export"),
                                   _brain_zip_name(root), _app_version())
@@ -10708,7 +10708,7 @@ def _ghi_luat_chu(brain, slug, rules):
     _ghi_muc_bo_nho_agent(brain, slug, agent_rules.OWNER_RULES_HEADER, rules, None)
 
 def _agent_run_task_text(task) -> str:
-    """The owner's own request, without the blocks Javis put in front of it (#934).
+    """The owner's own request, without the blocks Civi put in front of it (#934).
 
     A chat turn reaches the agent with a recall block ([NHỚ LẠI TỪ CÁC CUỘC TRÒ CHUYỆN TRƯỚC: ...]) and the dashboard's
     context blocks ([NGỮ CẢNH GIAO DIỆN: ...], open file, attachments) in front. Logged as they were, old chat excerpts
@@ -10802,7 +10802,7 @@ def list_agents(brain: str = Query("brain"), prompt: int = Query(1), system: int
 
 
 def _javis_core_entry(brain: str) -> dict:
-    """Javis Core's row for GET /agents: always first, with the system flags (0.185.0)."""
+    """Civi's row for GET /agents: always first, with the system flags (0.185.0)."""
     try:
         moc = get_store().moc_cap_nhat_theo_kenh(_brain_keys(brain), "agent:")
     except Exception:
@@ -10825,8 +10825,8 @@ _CORE_AUTO_DONE: set = set()
 
 
 def _core_auto_on(brain: str) -> None:
-    """Auto (Resonance) is always on for Javis Core (owner, 05/11/2026): register it and switch it on, once per brain
-    per process. A missing entry needs nothing from the owner: the brain's Javis Core file is made right here."""
+    """Auto (Resonance) is always on for Civi (owner, 05/11/2026): register it and switch it on, once per brain
+    per process. A missing entry needs nothing from the owner: the brain's Civi file is made right here."""
     try:
         bkey = _brain_key(brain)
         if not bkey or bkey in _CORE_AUTO_DONE:
@@ -10845,30 +10845,30 @@ def _core_auto_on(brain: str) -> None:
 
 
 def _core_refusal() -> JSONResponse:
-    """The one answer to deleting, unpinning or re-tagging Javis Core, or creating a new agent on its slug. Everything
+    """The one answer to deleting, unpinning or re-tagging Civi, or creating a new agent on its slug. Everything
     else (picture, name, role, instructions, documents, skills, model) is edited like any agent (owner, 05/11/2026)."""
     return JSONResponse({"ok": False, "code": "system_assistant", "error": localefmt.chu(
-        "Javis Core là trợ lý hệ thống: không xoá hay bỏ ghim được. Mọi thứ khác sửa như một trợ lý thường.",
-        "Javis Core is the system assistant: it cannot be deleted or unpinned. Everything else is edited like any "
+        "Civi là trợ lý hệ thống: không xoá hay bỏ ghim được. Mọi thứ khác sửa như một trợ lý thường.",
+        "Civi is the system assistant: it cannot be deleted or unpinned. Everything else is edited like any "
         "other assistant.")}, status_code=403)
 
 
 @app.post("/javis-core/session")
 def javis_core_session(brain: str = Form("brain")):
-    """This brain's default Javis Core chat, made when missing (deleted or archived ones are not revived)."""
+    """This brain's default Civi chat, made when missing (deleted or archived ones are not revived)."""
     sid = javis_core.default_session(get_store(), _brain_key(brain), same_brain=_cung_brain)
     return {"id": sid, "channel": javis_core.CHANNEL}
 
 
 @app.get("/javis-core/model")
 def javis_core_model_get():
-    """The Javis Core card's model row (0.461.0): its pin, or the main model it follows, and what really runs."""
+    """The Civi card's model row (0.461.0): its pin, or the main model it follows, and what really runs."""
     return _core_model_view(cfgmod.read_settings().get("model", {}))
 
 
 @app.post("/javis-core/model")
 async def javis_core_model_set(provider: str = Form(""), model: str = Form("")):
-    """Pin Javis Core to a model from the Agents page (empty provider = follow the main model). Same pin as the model
+    """Pin Civi to a model from the Agents page (empty provider = follow the main model). Same pin as the model
     bar of a Core chat, so the two places can never disagree."""
     prov = (provider or "").strip()
     if prov and not _provider_def(prov):
@@ -11426,10 +11426,10 @@ async def save_skill(name: str = Form(...), description: str = Form(""), group: 
 async def delete_skill(slug: str = Form(...), brain: str = Form("brain")):
     if system_sync.is_system_skill(slug):
         return JSONResponse({"error": localefmt.chu(
-            "Skill hệ thống của Javis OS - không xoá được (đi theo "
+            "Skill hệ thống của CBCC OS - không xoá được (đi theo "
             "phiên bản app, xoá cũng tự cài lại khi cập nhật). Muốn ngừng dùng "
             "thì TẮT skill (bỏ tích).",
-            "This is a Javis OS system skill and cannot be deleted (it ships with "
+            "This is a CBCC OS system skill and cannot be deleted (it ships with "
             "the app version and would reinstall itself on update). To stop using it, "
             "turn the skill OFF (untick it).")}, status_code=400)
     if not skill_router.valid_slug(slug):
@@ -12208,7 +12208,7 @@ _LOCAL_OPEN_MSG = {
 
 
 def _local_open_here(request: Request) -> bool:
-    """The browser sits on the machine that runs Javis: no tunnel, no proxy, not inside Docker."""
+    """The browser sits on the machine that runs Civi: no tunnel, no proxy, not inside Docker."""
     return _direct_local_request(request) and not os.path.exists("/.dockerenv")
 
 
@@ -12222,7 +12222,7 @@ async def files_open_local_available(request: Request):
 
 @app.post("/files/open-local")
 async def files_open_local(request: Request, path: str = Form(...), brain: str = Form("brain")):
-    """Open a file OUTSIDE the brain (a full path Javis wrote in chat) with the owner's own app.
+    """Open a file OUTSIDE the brain (a full path Civi wrote in chat) with the owner's own app.
 
     Asks the OS to open it, like a double click in Finder; nothing is served over HTTP, so it is
     only offered to a browser on this very machine: through a tunnel or proxy, or inside Docker, the
@@ -12230,8 +12230,8 @@ async def files_open_local(request: Request, path: str = Form(...), brain: str =
     live in local_open.py."""
     if not _local_open_here(request):
         return JSONResponse({"error": localefmt.chu(
-            "Link này chỉ mở được khi bạn dùng Javis ngay trên máy đang chạy nó.",
-            "This link only opens when you use Javis on the computer that runs it.")}, status_code=403)
+            "Link này chỉ mở được khi bạn dùng Civi ngay trên máy đang chạy nó.",
+            "This link only opens when you use Civi on the computer that runs it.")}, status_code=403)
     roots = [Path.home()]
     try:
         roots.append(Path(_brain_root(brain)))
@@ -12299,8 +12299,8 @@ async def auth_reset_help_open(request: Request):
     click on the machine, so an unattended signed-in browser cannot change the password without the current one."""
     if not _local_open_here(request):
         return JSONResponse({"error": localefmt.chu(
-            "Chỉ mở được khi bạn dùng Javis ngay trên máy đang chạy nó.",
-            "This only works when you use Javis on the computer that runs it.")}, status_code=403)
+            "Chỉ mở được khi bạn dùng Civi ngay trên máy đang chạy nó.",
+            "This only works when you use Civi on the computer that runs it.")}, status_code=403)
     script = _reset_script(_reset_kind())
     if not script:
         return JSONResponse({"error": localefmt.chu("Không tìm thấy file đặt lại mật khẩu trên máy này.",
@@ -12326,9 +12326,9 @@ async def auth_reset_help_open(request: Request):
 def _share_chan(ban) -> str:
     """Dòng chân trang: nói rõ đây là file được chia sẻ, để người xem biết mình đang xem gì."""
     if share_store.is_conversation(ban):
-        return localefmt.chu("Đoạn hội thoại được chia sẻ từ Javis OS", "A conversation shared from Javis OS")
+        return localefmt.chu("Đoạn hội thoại được chia sẻ từ CBCC OS", "A conversation shared from CBCC OS")
     ten = os.path.basename(str(ban.get("path") or "")) or "file"
-    return share_render.esc(ten) + localefmt.chu(" · được chia sẻ từ Javis OS", " · shared from Javis OS")
+    return share_render.esc(ten) + localefmt.chu(" · được chia sẻ từ CBCC OS", " · shared from CBCC OS")
 
 
 def _share_file(ban):
@@ -12352,7 +12352,7 @@ def _ung_vien_tai_nguyen(duong_dan_file: str, p: str):
          theo GỐC BRAIN, nên note nằm trong thư mục con mà viết ![](anh.jpg) là ảnh không bao
          giờ hiện (chủ dự án báo 18/09).
       2. THEO GỐC BRAIN - hành vi cũ, giữ để note đang trỏ kiểu đó vẫn chạy.
-      3. attachments/<tên file> - nơi Javis tự cất ảnh nó sinh ra.
+      3. attachments/<tên file> - nơi Civi tự cất ảnh nó sinh ra.
 
     Hàng rào phạm vi KHÔNG đổi: mỗi ứng viên vẫn phải qua đủ hai cổng của _share_asset, nên
     thêm ứng viên ở đây không mở rộng thêm thứ gì đọc được.
@@ -12394,7 +12394,7 @@ def _share_asset(ban, p: str):
     HAI hàng rào cùng lúc, và cần cả hai:
 
     1. VỊ TRÍ: trong thư mục chứa file được chia sẻ (kể cả thư mục con), hoặc trong
-       `attachments` của brain - nơi Javis cất ảnh theo quy ước.
+       `attachments` của brain - nơi Civi cất ảnh theo quy ước.
     2. LOẠI FILE: phải nằm trong `DUOI_TAI_NGUYEN`, tức chỉ ảnh, css, js, phông, âm thanh,
        phim. Không tài liệu.
 
@@ -12469,7 +12469,7 @@ def _share_trang_hoi_thoai(ban, addr: str = ""):
 
 def _share_anh_hoi_thoai(ban, p: str):
     """Ảnh trong một hội thoại được chia sẻ: CHỈ ảnh và tài nguyên trình bày nằm trong `attachments`
-    của brain - nơi Javis cất ảnh nó tạo ra. Không ghi chú, không file nào khác của brain."""
+    của brain - nơi Civi cất ảnh nó tạo ra. Không ghi chú, không file nào khác của brain."""
     brain = str(ban.get("brain") or "brain")
     dinh_kem = Path(_brain_root(brain)).resolve() / "attachments"
     raw = (p or "").replace("\\", "/").strip().lstrip("/")
@@ -13452,7 +13452,7 @@ async def import_capability(file: UploadFile = File(...), brain: str = Form("bra
 
 @app.get("/usage")
 async def usage_stats():
-    """Token/chi phí Javis TỰ ĐO theo nhà cung cấp (hôm nay + tổng). Kèm số dư THẬT của OpenRouter
+    """Token/chi phí Civi TỰ ĐO theo nhà cung cấp (hôm nay + tổng). Kèm số dư THẬT của OpenRouter
     nếu có key (provider duy nhất lộ số dư qua API); các provider còn lại API không cho lấy hạn mức."""
     out = usage_store.summary()
     out["daily"] = usage_store.daily(14)   # chuỗi 14 ngày cho đồ thị trang Mức dùng
@@ -13820,7 +13820,7 @@ async def usage_tong_quan(period: str = "this_month", brain: str = "brain", refr
 async def usage_ngan_sach(gia_goi_thang_usd: str = Form(""), ngan_sach_thang_usd: str = Form(""),
                           tran_5h: str = Form(""), tu_phanh: str = Form(""),
                           bao_cao_tuan: str = Form("")):
-    """Bốn con số Javis KHÔNG tự biết được: giá gói, trần tiền tháng, trần cửa sổ 5h, tự phanh.
+    """Bốn con số Civi KHÔNG tự biết được: giá gói, trần tiền tháng, trần cửa sổ 5h, tự phanh.
 
     Trường bỏ trống = giữ nguyên. Gửi "0" mới là xoá. Phân biệt hai cái đó quan trọng: giao
     diện chỉ gửi ô người dùng vừa sửa, gửi thiếu mà bị hiểu là 0 thì bấm lưu một ô là mất ba
@@ -13873,8 +13873,8 @@ async def usage_ngan_sach(gia_goi_thang_usd: str = Form(""), ngan_sach_thang_usd
             "and cannot reach your phone."))
     if m["ngan_sach_thang_usd"] > 0 and not m.get("tu_phanh"):
         canh_bao.append(localefmt.chu(
-            "Tự phanh đang tắt, nên chạm trần Javis chỉ nhắc chứ không dừng tiêu tiền.",
-            "Auto-brake is off, so when the cap is hit Javis only reminds you and does not stop spending."))
+            "Tự phanh đang tắt, nên chạm trần Civi chỉ nhắc chứ không dừng tiêu tiền.",
+            "Auto-brake is off, so when the cap is hit Civi only reminds you and does not stop spending."))
 
     await _kiem_ngan_sach(nhac=False)     # đặt lại phanh ngay, đừng đợi vòng lặp nền
     return {"ok": True, "gia_goi_thang_usd": m["gia_goi_thang_usd"],
@@ -13927,7 +13927,7 @@ async def _kiem_ngan_sach(nhac: bool = True) -> dict:
             usage_saving.ghi_moc("ngan_sach", khoa, "", f"Nhắc ngân sách: {khoa}")
             if ns["muc_do"] == "het":
                 tin = (f"Ngân sách API tháng này đã hết: tiêu ${da:.2f} trên trần ${tran:.2f}.\n"
-                       + ("Javis đã tự chuyển việc nền sang đường không tốn tiền."
+                       + ("Civi đã tự chuyển việc nền sang đường không tốn tiền."
                           if bat_phanh else
                           "Tự phanh đang tắt nên việc nền vẫn tiêu tiền như thường."))
             else:
@@ -13952,7 +13952,7 @@ async def _bao_cao_tuan_neu_toi_gio() -> bool:
 
     Vì sao đẩy chứ không đợi người ta mở trang: trang Mức dùng chỉ hữu ích khi có người nhớ
     mở nó ra, mà thứ người ta cần biết ("tuần rồi tiêu gấp đôi vì một cái loop") lại đúng là
-    thứ không ai nghĩ tới việc đi kiểm. Javis đã có sẵn đường nhắn chủ động, dùng nó.
+    thứ không ai nghĩ tới việc đi kiểm. Civi đã có sẵn đường nhắn chủ động, dùng nó.
 
     Dấu đã-gửi lưu trong nhật ký mốc theo tuần ISO, nên máy khởi động lại giữa sáng thứ Hai
     cũng không gửi hai lần.
@@ -14422,14 +14422,14 @@ def _workflow_agent_helpers(brain, tools, mode=None):
             + "\n# Tự bồi đắp lúc dùng: nếu cuối nhiệm vụ rút ra được bài học TÁI DÙNG cho vai này "
               "(cách làm tốt hơn, lỗi cần tránh, ngữ cảnh riêng đã học được), KẾT THÚC câu trả lời "
               "bằng tối đa 2 dòng riêng, mỗi dòng đúng dạng `JAVIS_LESSON: <bài học một câu>`. "
-              "Javis tự ghi vào mục `## Bài học (tự học)` của file bộ nhớ trên (tự loại trùng, giữ "
+              "Civi tự ghi vào mục `## Bài học (tự học)` của file bộ nhớ trên (tự loại trùng, giữ "
               f"{_BAI_HOC_TRAN} dòng mới nhất). KHÔNG tự sửa file bộ nhớ trực tiếp - phần ngoài mục "
               "đó là của chủ (chủ bảo sửa thì dùng `javis_improve` op=save). "
               "Lượt chạy không có gì đáng nhớ thì ĐỪNG phát JAVIS_LESSON, và đừng "
               "lặp lại bài học đã có trong bộ nhớ.\n"
             + "\n# Luật chủ dặn: khi CHỦ nói rõ một luật lâu dài cho vai này (\"từ giờ\", \"luôn\", "
               "\"đừng bao giờ\", vd \"nhắn Zalo thì không dùng markdown\"), làm theo ngay VÀ kết thúc "
-              "câu trả lời bằng một dòng riêng `JAVIS_RULE: <luật một câu, giữ nguyên ý chủ>`. Javis ghi "
+              "câu trả lời bằng một dòng riêng `JAVIS_RULE: <luật một câu, giữ nguyên ý chủ>`. Civi ghi "
               f"vào mục `{agent_rules.OWNER_RULES_HEADER}` của file bộ nhớ trên, mục này không bao giờ "
               "bị tự xoá. CHỈ dùng cho lời chủ dặn; bài học bạn tự rút ra thì vẫn là JAVIS_LESSON. "
               "Luật đã có trong mục đó thì đừng phát lại.\n"
@@ -14480,7 +14480,7 @@ def _workflow_agent_helpers(brain, tools, mode=None):
 _AGENT_TOOLKIT_BLOCK = (
     "\n# Công cụ và giới hạn thật của bạn\n"
     "- Vai trò ở trên là CHUYÊN MÔN CHÍNH, không phải hàng rào. Bạn có TOÀN BỘ bộ công cụ của "
-    "Javis qua hub: đọc/ghi file trong brain (`javis_read_file`, `javis_write_file`, "
+    "Civi qua hub: đọc/ghi file trong brain (`javis_read_file`, `javis_write_file`, "
     "`javis_list_dir`), gọi các kết nối ngoài đã nối như Google Drive, Composio, POS, Zalo... "
     "(`javis_connections` để xem đang nối gì, `javis_search_tools` rồi `javis_run_tool` để gọi), "
     "chạy skill (`javis_use_skill`), giao việc nền Kanban (`javis_task`), đặt nhắc hẹn "
@@ -14499,9 +14499,9 @@ _AGENT_TOOLKIT_BLOCK = (
     "trả kết quả thật, hoặc giao việc nền / nhắc hẹn rồi nói rõ đã giao gì, kết quả về đâu. "
     "Không làm được cả hai thì nói thẳng là chưa làm.\n"
     # 2026-11-15 (owner): asked to improve, an assistant may change itself and the whole system, with undo.
-    "- CHỦ bảo cải tiến (chính bạn, trợ lý khác, skill, quy trình, cả Javis): làm luôn bằng `javis_improve` "
+    "- CHỦ bảo cải tiến (chính bạn, trợ lý khác, skill, quy trình, cả Civi): làm luôn bằng `javis_improve` "
     "(op=save có sao lưu cho file của bạn agents/<slug>.md, skill, workflow, bộ nhớ; op=source để sửa mã nguồn "
-    "Javis qua GitHub), rồi báo đổi gì và mã hoàn tác. Javis KHÔNG tự cập nhật: có bản mới thì bảo chủ vào Cài đặt → "
+    "Civi qua GitHub), rồi báo đổi gì và mã hoàn tác. Civi KHÔNG tự cập nhật: có bản mới thì bảo chủ vào Cài đặt → "
     "Cập nhật và tự bấm nút. Không ai yêu cầu thì "
     "không tự sửa, chỉ đề xuất.\n"
 )
@@ -14511,7 +14511,7 @@ _AGENT_HAI_LOI = ("Chỉ hai lối đúng: làm xong ngay trong lượt và tr�
                   "nói rõ đã giao gì, kết quả về đâu. Không làm được cả hai thì nói thẳng là chưa làm.")
 _AGENT_BA_LOI = ("Ba lối đúng: làm xong ngay trong lượt và trả kết quả thật; giao việc nền / nhắc hẹn rồi nói rõ đã "
                  "giao gì, kết quả về đâu; hoặc, khi chủ giao trách nhiệm theo đuổi tới khi đạt, lập mục tiêu bằng "
-                 "javis_goal rồi nói rõ Javis làm tiếp ở nền trong hạn mức và kết quả tự về khung chat này. Không "
+                 "javis_goal rồi nói rõ Civi làm tiếp ở nền trong hạn mức và kết quả tự về khung chat này. Không "
                  "làm được lối nào thì nói thẳng là chưa làm.")
 
 
@@ -14521,7 +14521,7 @@ def _agent_chat_prompt(brain, slug, channel="dashboard", conv_sid="", skill_serv
     Là ĐÚNG prompt mà workflow dùng cho trợ lý đó (vai, thân file, kỹ năng, bộ nhớ riêng, luật
     JAVIS_LESSON), cộng một câu nói rõ đây là trò chuyện chứ không phải một bước quy trình.
     Cố ý KHÔNG nối CLAUDE.md, bộ nhớ của chủ hay khối kênh: người dùng đang muốn nói chuyện với
-    "Người viết", không phải với Javis đội mũ Người viết.
+    "Người viết", không phải với Civi đội mũ Người viết.
 
     `channel`: "dashboard" (the Partners page), "cli" (POST /chat with `agent`), "telegram" (the
     owner's bot, `@<agent>` or /agent) or "voice" (a voice call from the partner's chat,
@@ -14541,11 +14541,11 @@ def _agent_chat_prompt(brain, slug, channel="dashboard", conv_sid="", skill_serv
     if _resonance_turn_enabled(brain):
         sysprompt = (sysprompt.replace(_AGENT_HAI_LOI, _AGENT_BA_LOI)
                      + "\n# Resonance (on for you)\n- " + _RESONANCE_GOAL_HINT + "\n")
-    where = ("qua Javis CLI (terminal hoặc HTTP /chat)" if channel == "cli"
+    where = ("qua Civi CLI (terminal hoặc HTTP /chat)" if channel == "cli"
              else "qua Telegram" if channel == "telegram"
-             else "trong một cuộc gọi thoại trên dashboard Javis (khung chat của bạn ở trang Cộng sự); câu bạn "
+             else "trong một cuộc gọi thoại trên dashboard Civi (khung chat của bạn ở trang Cộng sự); câu bạn "
                   "viết ra được đọc lại thành tiếng, nên viết gọn, không bảng" if channel == "voice"
-             else "trên dashboard Javis (trang Cộng sự)")
+             else "trên dashboard Civi (trang Cộng sự)")
     # the dashboard chat id, so a chat_id/owner_chat the model passes names this chat. An agent DM never had
     # the channel block or the `[Phiên chat: ...]` header, so its jobs used to report to Javis Core.
     # A voice call runs in that same dashboard chat, so its jobs report there too.
@@ -14560,16 +14560,16 @@ def _agent_chat_prompt(brain, slug, channel="dashboard", conv_sid="", skill_serv
 
 
 def _agent_identity_block(name) -> str:
-    """Who the assistant is in a chat with the owner: a partner inside Javis, not a bare model.
+    """Who the assistant is in a chat with the owner: a partner inside Civi, not a bare model.
 
     The assistant prompt opens with its name and role but never said where it lives. On Codex an assistant asked
     "who are you" answered that it was ChatGPT (owner report 2026-11-05), and an API engine's own "you run on model
     X" fact pulled the same way. Answering with the engine stays right when the owner asks which MODEL it runs on."""
     return (
         "\n# Bạn là ai\n"
-        f"- Bạn là {name}, một cộng sự (trợ lý chuyên trách) trong Javis OS, hệ trợ lý AI cá nhân của chủ. Javis là "
+        f"- Bạn là {name}, một cộng sự (trợ lý chuyên trách) trong CBCC OS, hệ trợ lý AI cá nhân của chủ. Civi là "
         "hệ thống bạn chạy bên trong: cùng brain, cùng kết nối và công cụ, nhưng vai, giọng và bộ nhớ là của bạn.\n"
-        f"- Hỏi bạn là ai thì trả lời bạn là {name}, cộng sự trong Javis của chủ, kèm vai của mình. KHÔNG tự nhận là "
+        f"- Hỏi bạn là ai thì trả lời bạn là {name}, cộng sự trong Civi của chủ, kèm vai của mình. KHÔNG tự nhận là "
         "ChatGPT, Claude, Gemini, Grok hay một trợ lý AI chung chung. Chỉ khi chủ hỏi rõ đang chạy model hay engine "
         "nào mới nói đúng tên model đó.\n"
     )
@@ -14577,9 +14577,9 @@ def _agent_identity_block(name) -> str:
 
 def _background_agent_prompt(brain, slug) -> str:
     """system prompt of a reminder or loop made in a partner chat, so it does its job AS that assistant (role,
-    file body, assets, memory, owner rules) instead of as plain Javis. No procedure overlay: that belongs to a surface
+    file body, assets, memory, owner rules) instead of as plain Civi. No procedure overlay: that belongs to a surface
     the host knows (dm, team, workflow). Raises FileNotFoundError when the assistant file is gone; the caller then
-    runs the job as Javis."""
+    runs the job as Civi."""
     if not (_agents_dir(brain) / f"{slug}.md").is_file():
         raise FileNotFoundError(slug)
     _mk, _agent_sysprompt, _log, _learn = _workflow_agent_helpers(brain, None)
@@ -15287,9 +15287,9 @@ def close_cut_workflow_runs() -> list:
         name = str(r.get("name") or r.get("slug") or "")
         try:
             get_store().append_message(str(r["session_id"]), "assistant", localefmt.chu(
-                f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy (đã xong {done} bước). Javis không tự chạy "
+                f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy (đã xong {done} bước). Civi không tự chạy "
                 "lại từ đầu, vì các bước đã xong có thể đã gửi hoặc đăng gì đó. Bấm Chạy để chạy lại.",
-                f"The server restarted while the workflow \"{name}\" was running ({done} steps done). Javis did not "
+                f"The server restarted while the workflow \"{name}\" was running ({done} steps done). Civi did not "
                 "run it again from the start, because the finished steps may have sent or posted something. "
                 "Press Run to run it again."))
         except Exception as ex:  # noqa: BLE001 - the chat of the run is gone: the history row still tells it
@@ -15540,11 +15540,11 @@ import self_improve
 
 
 _SECURITY_ALERT_TEXT = {
-    "login_new_network": ("Đăng nhập Javis từ một mạng mới", "Javis sign-in from a new network"),
-    "login_recovery_code": ("Có người đăng nhập Javis bằng MÃ KHÔI PHỤC 2FA", "Someone signed in to Javis with a 2FA RECOVERY CODE"),
-    "setup": ("Tài khoản quản trị Javis vừa được tạo", "The Javis admin account was just created"),
-    "username_changed": ("Tên đăng nhập Javis vừa bị đổi", "The Javis username was just changed"),
-    "password_changed": ("Mật khẩu Javis vừa bị đổi", "The Javis password was just changed"),
+    "login_new_network": ("Đăng nhập Civi từ một mạng mới", "Civi sign-in from a new network"),
+    "login_recovery_code": ("Có người đăng nhập Civi bằng MÃ KHÔI PHỤC 2FA", "Someone signed in to Civi with a 2FA RECOVERY CODE"),
+    "setup": ("Tài khoản quản trị Civi vừa được tạo", "The Civi admin account was just created"),
+    "username_changed": ("Tên đăng nhập Civi vừa bị đổi", "The Civi username was just changed"),
+    "password_changed": ("Mật khẩu Civi vừa bị đổi", "The Civi password was just changed"),
     "2fa_enabled": ("Xác thực 2 lớp vừa được BẬT", "Two-factor authentication was just turned ON"),
     "2fa_disabled": ("Xác thực 2 lớp vừa bị TẮT", "Two-factor authentication was just turned OFF"),
     "2fa_recovery_regenerated": ("Bộ mã khôi phục 2FA vừa được tạo lại", "The 2FA recovery codes were just regenerated"),
@@ -15553,16 +15553,16 @@ _SECURITY_ALERT_TEXT = {
     "env_account_created": ("Tài khoản admin được tạo từ biến môi trường", "Admin account created from the environment"),
     "env_account_reset": ("Tài khoản admin được đặt lại từ biến môi trường (Redeploy)", "Admin account reset from the environment (redeploy)"),
     "env_2fa_reset": ("2FA được gỡ bằng JAVIS_RESET_2FA", "2FA removed with JAVIS_RESET_2FA"),
-    "auth_changed_outside": ("CẢNH BÁO: file cài đặt bị sửa tài khoản từ BÊN NGOÀI Javis. Mọi phiên đã bị đăng xuất.",
-                             "WARNING: the account in the settings file was changed OUTSIDE Javis. Every session was signed out."),
-    "setup_blocked": ("CẢNH BÁO: có người thử tạo tài khoản mới khi mật khẩu của chủ đang bị mất. Javis đã chặn.",
-                      "WARNING: someone tried to create a new account while the owner's password was missing. Javis refused."),
-    "account_clear_blocked": ("CẢNH BÁO: một lần lưu cài đặt định xoá mật khẩu của chủ. Javis đã giữ lại mật khẩu.",
-                              "WARNING: a settings save tried to erase the owner's password. Javis kept the password."),
-    "github_connected": ("GitHub vừa được kết nối vào Javis", "GitHub was just connected to Javis"),
-    "github_changed": ("Tài khoản GitHub của Javis vừa bị đổi sang tài khoản khác",
-                       "The GitHub account of Javis was just switched to another account"),
-    "github_disconnected": ("GitHub vừa bị ngắt khỏi Javis", "GitHub was just disconnected from Javis"),
+    "auth_changed_outside": ("CẢNH BÁO: file cài đặt bị sửa tài khoản từ BÊN NGOÀI Civi. Mọi phiên đã bị đăng xuất.",
+                             "WARNING: the account in the settings file was changed OUTSIDE Civi. Every session was signed out."),
+    "setup_blocked": ("CẢNH BÁO: có người thử tạo tài khoản mới khi mật khẩu của chủ đang bị mất. Civi đã chặn.",
+                      "WARNING: someone tried to create a new account while the owner's password was missing. Civi refused."),
+    "account_clear_blocked": ("CẢNH BÁO: một lần lưu cài đặt định xoá mật khẩu của chủ. Civi đã giữ lại mật khẩu.",
+                              "WARNING: a settings save tried to erase the owner's password. Civi kept the password."),
+    "github_connected": ("GitHub vừa được kết nối vào Civi", "GitHub was just connected to Civi"),
+    "github_changed": ("Tài khoản GitHub của Civi vừa bị đổi sang tài khoản khác",
+                       "The GitHub account of Civi was just switched to another account"),
+    "github_disconnected": ("GitHub vừa bị ngắt khỏi Civi", "GitHub was just disconnected from Civi"),
 }
 
 
@@ -15598,7 +15598,7 @@ async def _loop_notify(text: str, source: str = "loop", level: str = "important"
 
     It used to go to EVERY Telegram id on the allow-list. It is the owner's business only, so it now lands in the
     bell (kind system) and on the owner's own Telegram when that is known (`_owner_telegram_id`).
-    0.403.0: `source` and `level` place it for Javis Core's rules (a loop pausing itself: job, important)."""
+    0.403.0: `source` and `level` place it for Civi's rules (a loop pausing itself: job, important)."""
     try:
         await _notify_owner("", text, kind="system", source=source, level=level)
     except Exception as e:
@@ -15680,7 +15680,7 @@ def _resonance_card(card) -> tuple:
 
 
 async def push_to_chat(session_id, text, viec=None, card="", nho="") -> bool:
-    """Đẩy MỘT tin của Javis vào đúng phiên chat web, ngoài luồng hỏi-đáp thường.
+    """Đẩy MỘT tin của Civi vào đúng phiên chat web, ngoài luồng hỏi-đáp thường.
 
     Vì sao cần: việc Kanban / loop / nhắc hẹn chạy nền xong thì lượt chat đã kết thúc từ lâu,
     không còn chỗ nào để trả lời. Trước 0.9.289 kết quả CHỈ đi Telegram, nên người dùng ngồi
@@ -15960,7 +15960,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         # never the start of the report cut mid-sentence.
         title, body = item["title"], ((item.get("summary") or "") if push_body is None else push_body)[:160]
         if (cfgmod.read_settings().get("push") or {}).get("preview") == "hidden":
-            title, body = "Javis", localefmt.chu("Bạn có tin mới trong Javis.", "You have a new message in Javis.")
+            title, body = "Javis", localefmt.chu("Bạn có tin mới trong Civi.", "You have a new message in Civi.")
         # KHÔNG await: mỗi đăng ký chết là một request chờ tới 15 giây, mà việc rung chuông
         # không được phép giữ chân cái đã xong. Hòm thư đã ghi rồi - push chỉ là chuông cửa.
         # Giữ tham chiếu tới task, không thì bộ dọn rác có thể nuốt nó giữa chừng.
@@ -16014,7 +16014,7 @@ def _act_level(meta: dict, level: str, source: str = "", label: str = "", title:
 
 def _notify_decide(text, *, kind="answer", source="", quiet=False, level="", group="", viec=None, dedup="",
                    title="") -> dict:
-    """Javis Core's verdict on one notice (0.403.0, `notify_policy.decide`). Never raises: a broken rule store rings."""
+    """Civi's verdict on one notice (0.403.0, `notify_policy.decide`). Never raises: a broken rule store rings."""
     try:
         g = notify_policy.group_of(source=source, kind=kind, viec=viec, dedup=dedup, group=group)
         lv = notify_policy.level_of(level=level, quiet=quiet, group=g)
@@ -16038,7 +16038,7 @@ def _owner_telegram_id() -> str:
 
     Explicit link first: `telegram.owner_chat_id`, set on the Telegram settings card, and only while it is still on
     the allow-list. Without it, a single allowed id is the owner's beyond doubt. Several ids and no link: nobody;
-    Javis no longer sends to "the first id", which may be a colleague who shares the bot.
+    Civi no longer sends to "the first id", which may be a colleague who shares the bot.
     """
     tg = cfgmod.read_settings().get("telegram", {}) or {}
     ids = tg_parse_ids(tg.get("chat_id"))
@@ -16049,19 +16049,19 @@ def _owner_telegram_id() -> str:
 
 
 def _report_route(owner_chat, brain, kind, quiet=False, filtered=False) -> dict:
-    """Where one report goes (0.186.0, Javis Core spec section 6). Pure decision, no sending.
+    """Where one report goes (0.186.0, Civi spec section 6). Pure decision, no sending.
 
-    - `web:<sid>` of a chat that still exists: that chat, nothing copied to Javis Core.
-    - `web:<sid>` of a deleted chat: the source brain's Javis Core when the brain is known, else a routing error.
-    - an outside channel (Telegram id, `zalo:`, `slack:`...): that channel, plus the source brain's Javis Core so the
+    - `web:<sid>` of a chat that still exists: that chat, nothing copied to Civi.
+    - `web:<sid>` of a deleted chat: the source brain's Civi when the brain is known, else a routing error.
+    - an outside channel (Telegram id, `zalo:`, `slack:`...): that channel, plus the source brain's Civi so the
       report can be read and discussed on the dashboard too.
-    - empty: the source brain's Javis Core and the owner's own Telegram (see `_owner_telegram_id`). A system notice
+    - empty: the source brain's Civi and the owner's own Telegram (see `_owner_telegram_id`). A system notice
       has no brain and goes to the bell and the owner's Telegram. A report with neither target nor brain is not
       guessed: it stays in the bell marked `no_target`.
     The brain is the one the WORK belongs to, passed by the producer, never the brain open on screen.
 
-    0.403.0: a notice Javis Core filtered (`filtered`) with no chat of its own stays in the bell only: not copied into
-    Javis Core's chat, not sent to the owner's Telegram. A chat or channel that asked for the work still gets it.
+    0.403.0: a notice Civi filtered (`filtered`) with no chat of its own stays in the bell only: not copied into
+    Civi's chat, not sent to the owner's Telegram. A chat or channel that asked for the work still gets it.
     """
     cid = str(owner_chat or "").strip()
     bk = ""
@@ -16104,11 +16104,11 @@ def _report_route(owner_chat, brain, kind, quiet=False, filtered=False) -> dict:
 async def _notify_owner(owner_chat, text, *, kind="answer", label="", source="",
                         quiet=False, ngan="", viec=None, web="", card="", brain="", dedup="",
                         level="", group="", title="", summary="") -> tuple:
-    """Báo cáo cho NGƯỜI YÊU CẦU loop/task (mặc định của Javis). Quy tắc:
+    """Báo cáo cho NGƯỜI YÊU CẦU loop/task (mặc định của Civi). Quy tắc:
       - owner_chat dạng "web:<sid>" → đẩy thẳng vào ĐÚNG khung chat web đã giao việc.
       - owner_chat dạng "zalo:<id>" → gửi qua bot Zalo cho ĐÚNG người đó.
       - owner_chat là chat_id Telegram trong whitelist → gửi ĐÚNG người đó.
-      - owner_chat rỗng (không rõ ai giao) → Javis Core của brain nguồn (`brain`) và Telegram của CHÍNH chủ
+      - owner_chat rỗng (không rõ ai giao) → Civi của brain nguồn (`brain`) và Telegram của CHÍNH chủ
         (`_owner_telegram_id`); không có brain thì chỉ giữ trong hòm thư, không đoán (0.186.0, `_report_route`).
 
     Vì sao có nhánh web: người ngồi dashboard giao việc xong thì lượt chat đã đóng, mà kênh
@@ -16210,7 +16210,7 @@ def _cat_cho_tg(text: str) -> str:
     t = str(text or "")
     if len(t) <= _TRAN_TIN_TG:
         return t
-    return t[:_TRAN_TIN_TG].rstrip() + "\n\n… (còn nữa - xem đầy đủ trong hòm thư của Javis)"
+    return t[:_TRAN_TIN_TG].rstrip() + "\n\n… (còn nữa - xem đầy đủ trong hòm thư của Civi)"
 
 
 async def _gui_qua_kenh(owner_chat, text, *, ngan="", viec=None, web="", card="") -> tuple:
@@ -16442,9 +16442,9 @@ import cache_keepwarm
 
 
 def _notify_ready() -> tuple:
-    """(sẵn_sàng, lý_do): Javis có đường BÁO kết quả cho người dùng hay chưa. Nhắc hẹn và việc
+    """(sẵn_sàng, lý_do): Civi có đường BÁO kết quả cho người dùng hay chưa. Nhắc hẹn và việc
     nền chỉ có giá trị khi tới giờ nó nói được với ai đó - chưa đấu kênh nào thì việc chạy xong
-    rồi kết quả rơi vào hư không, người dùng tưởng Javis quên. Dùng để chặn ngay lúc TẠO.
+    rồi kết quả rơi vào hư không, người dùng tưởng Civi quên. Dùng để chặn ngay lúc TẠO.
 
     ĐỦ MỘT kênh là đủ. Từ 0.26.8 Zalo cũng tính: người dùng chỉ đấu Zalo mà bị chặn tạo nhắc
     hẹn với lý do "bot Telegram chưa bật" là một câu vừa sai vừa không sửa được, và nó đẩy họ
@@ -16565,7 +16565,7 @@ async def _habit_coach_ask(prompt: str) -> str:
     """Habit coach (0.427.0): one text-only turn on the background model, like the page watch summary."""
     if os.environ.get("JAVIS_NO_REAL_JUDGE_ENGINE") == "1":
         raise RuntimeError("JAVIS_NO_REAL_JUDGE_ENGINE")
-    cli = _reply_policy_sandbox_engine("You write short, warm habit lines as Javis's star mascot. Answer with JSON only.",
+    cli = _reply_policy_sandbox_engine("You write short, warm habit lines as Civi's star mascot. Answer with JSON only.",
                                        "habit-coach", cwd_name="habit_coach_cwd")
     base = cli
     cli = aux_engine.strip_tools(_aux_swap(cli, mode="suggest", tag="habit-coach"), base)
@@ -16595,9 +16595,9 @@ async def _scout_run(vault_root: str, prompt: str, tag: str, wall_s: int) -> dic
     """Run ONE read-only scout on the background model (scout.py) and return its report.
 
     Built exactly like a reminder at the `suggest` level, the one background path that is already read-only by
-    construction: an allowlist of read tools plus the Javis hub, the hub enforcing `suggest` (no write, no outside
+    construction: an allowlist of read tools plus the Civi hub, the hub enforcing `suggest` (no write, no outside
     action, whatever the prompt says), then the engine the owner chose for background work. The scout gets its own
-    short system prompt instead of the brain's full one: it needs to know how to read, not who Javis is."""
+    short system prompt instead of the brain's full one: it needs to know how to read, not who Civi is."""
     import scout as scout_mod
     tools = list(READONLY_TOOLS)
     try:
@@ -16849,7 +16849,7 @@ async def _incident_post(brain: str, text: str, chat: str = "") -> None:
 
 
 async def _incident_retry_kanban(inc: dict) -> tuple:
-    ok = tasks_feature.store.move(str(inc.get("ref") or ""), "ready", "incident retry by Javis Core")
+    ok = tasks_feature.store.move(str(inc.get("ref") or ""), "ready", "incident retry by Civi")
     return bool(ok), "moved back to ready" if ok else "could not move the job"
 
 
@@ -16939,7 +16939,7 @@ async def cache_keepwarm_set(payload: dict = Body(None)):
 def schedules_run_here() -> bool:
     """False when the owner switched scheduled work off on THIS machine. The flag lives in settings.json, which
     never syncs, while reminders and loops sync to every machine through the brain repo: without it, a reminder
-    fires once on each machine running Javis."""
+    fires once on each machine running Civi."""
     return not cfgmod.read_settings().get("schedules_off_here")
 
 
@@ -17198,7 +17198,7 @@ async def _khi_tien_trinh_xong(v: dict) -> None:
     if trang == "huy":
         dau, st = f"Đã dừng việc chạy nền sau {tl}.", "cancelled"
     elif trang == "bo_theo_doi":
-        dau, st = (f"Việc chạy nền vẫn chưa xong sau {tl}, Javis ngừng theo dõi để khỏi treo mãi. "
+        dau, st = (f"Việc chạy nền vẫn chưa xong sau {tl}, Civi ngừng theo dõi để khỏi treo mãi. "
                    "Nó vẫn đang chạy trên máy."), "timeout"
     else:
         dau, st = f"Việc chạy nền đã xong sau {tl}.", "done"
@@ -17291,7 +17291,7 @@ def _bao_luot_xong_ngan(conv_sid: str, final_text: str) -> bool:
 
 
 def _push_chat_answer(conv_sid: str, final_text: str) -> bool:
-    """Push "Javis has answered" for one dashboard chat, with no bell entry. The phone stays quiet when a tab in front
+    """Push "Civi has answered" for one dashboard chat, with no bell entry. The phone stays quiet when a tab in front
     of the owner shows this chat (sw.js asks the tab). Shared by a short turn under "notify every answer" and by a
     chat answer whose bell entry is hidden (`_bo_vao_hom_thu`). True when a push was scheduled. Never raises."""
     try:
@@ -17317,7 +17317,7 @@ def _push_chat_answer(conv_sid: str, final_text: str) -> bool:
             title = ""
         title = notice_text.short_name(title, 60) if title else "Javis"
         if (settings.get("push") or {}).get("preview") == "hidden":
-            title, body = "Javis", localefmt.chu("Javis đã trả lời xong.", "Javis has answered.")
+            title, body = "Javis", localefmt.chu("Civi đã trả lời xong.", "Civi has answered.")
         nid = push_policy.record_push(push_policy.ANSWER_KEY, "answer", label=title, sid=conv_sid)
         # Not awaited: a dead subscription waits up to 15 s and the turn is already over. One notice per chat: a newer
         # answer replaces the older one (tag).
@@ -17334,7 +17334,7 @@ def _push_chat_answer(conv_sid: str, final_text: str) -> bool:
 
 async def _canh_bao_hua_suong(brain: str, chat_id: str, final_text: str,
                               runtime_trace=None) -> str:
-    """Dòng sự thật khi Javis hứa "xong em báo" mà lượt đó KHÔNG có việc nền nào.
+    """Dòng sự thật khi Civi hứa "xong em báo" mà lượt đó KHÔNG có việc nền nào.
 
     Trả về chuỗi cảnh báo (rỗng = không cần cảnh báo). Người gọi quyết định dán vào đâu:
     dashboard đẩy thành một bong bóng riêng (câu trả lời đã stream xong từ lâu), Telegram nối
@@ -17719,9 +17719,9 @@ def _render_javis_index(caps: dict) -> str:
     n_on_wf = sum(1 for w in caps["workflows"] if w["status"] == "active")
     plugins = caps.get("plugins", [])
     n_on_plugins = sum(1 for p in plugins if p.get("loaded"))
-    L = ["# Javis Index (tầng vận hành)", "",
-         "> Tự sinh từ file - ĐỪNG sửa tay. Chỉ mục mọi năng lực của Javis trong brain này để bất kỳ "
-         "AI/engine đọc 1 chỗ là hiểu Javis làm được gì. Song song `wiki/index.md` (tri thức).", "",
+    L = ["# Civi Index (tầng vận hành)", "",
+         "> Tự sinh từ file - ĐỪNG sửa tay. Chỉ mục mọi năng lực của Civi trong brain này để bất kỳ "
+         "AI/engine đọc 1 chỗ là hiểu Civi làm được gì. Song song `wiki/index.md` (tri thức).", "",
          f"**Tổng quan:** {len(caps['agents'])} agents · {len(caps['skills'])} skills · "
          f"{len(caps['workflows'])} workflows ({n_on_wf} bật) · {len(caps['loops'])} loops ({n_on_loops} bật) · "
          f"{len(plugins)} plugins ({n_on_plugins} chạy)", ""]
@@ -17887,7 +17887,7 @@ def _ops_index_sweep() -> list:
 
 def _dong_lan_chay_gan_nhat(brain) -> str:
     """Một dòng cho system prompt: lần chạy quy trình gần nhất của brain, rỗng nếu chưa có.
-    Nhờ dòng này, hỏi "quy trình chạy gần nhất ra sao" ở khung chat chính là Javis biết ngay
+    Nhờ dòng này, hỏi "quy trình chạy gần nhất ra sao" ở khung chat chính là Civi biết ngay
     có gì để tra và tra bằng tool nào."""
     try:
         import workflow_runs
@@ -18554,7 +18554,7 @@ async def path_exists(path: str = Query("", description="Đường dẫn tuyệt
 async def config():
     s = cfgmod.read_settings()
     return {
-        "workspace_name": s.get("workspace_name") or os.getenv("WORKSPACE_NAME", "Javis OS"),
+        "workspace_name": s.get("workspace_name") or os.getenv("WORKSPACE_NAME", "CBCC OS"),
         "user_name": os.getenv("USER_NAME", localefmt.chu("Bạn", "You")),
         "tts_voice": os.getenv("TTS_VOICE", "en-US-EmmaMultilingualNeural"),
         "tts_rate": os.getenv("TTS_RATE", "+5%"),
@@ -18623,7 +18623,7 @@ async def _watchtower_ly_do() -> str:
     Từ 0.55.56 Watchtower BẬT SẴN trong cả hai file compose (VPS lẫn Hostinger), nên hai mã
     dưới đây đổi NGHĨA - đọc kỹ trước khi sửa câu chữ ở dashboard theo:
 
-    - no_token: WATCHTOWER_TOKEN không được set, mà mọi file compose của Javis đều đặt sẵn
+    - no_token: WATCHTOWER_TOKEN không được set, mà mọi file compose của Civi đều đặt sẵn
       biến này. Nghĩa là stack đang chạy được deploy từ một file compose CŨ (hoặc một file tự
       viết). Cách ra: lấy compose mới rồi deploy lại - Hostinger bấm Redeploy, VPS chạy
       `docker compose up -d --pull always`.
@@ -18858,7 +18858,7 @@ async def do_update():
 
 
 async def _update_core():
-    """The body of POST /update, which only the Update button calls: nothing in Javis starts an update by itself
+    """The body of POST /update, which only the Update button calls: nothing in Civi starts an update by itself
     (owner, 23/11/2026). Returns a dict, or a JSONResponse when it refuses."""
     import sys as _sys
     import subprocess
@@ -18888,11 +18888,11 @@ async def _update_core():
             _write_update_state({"phase": "idle"})   # nhả claim
             return JSONResponse({"ok": False, "self_built": True, "current": cur, "latest": latest,
                 "error": localefmt.chu(
-                    f"Javis này chạy bằng image tự đóng gói, không phải image chính thức, nên kéo lại hay Redeploy "
+                    f"Civi này chạy bằng image tự đóng gói, không phải image chính thức, nên kéo lại hay Redeploy "
                     f"vẫn ra đúng bản cũ. Đổi sang image chính thức một lần (dữ liệu, brain và đăng nhập giữ nguyên): "
                     f"trong file compose, sửa dòng image: thành {deploy_info.OFFICIAL_IMAGE}:latest rồi chạy lệnh dưới. "
                     f"Từ đó nút cập nhật dùng được. Tự build từ mã nguồn thì cập nhật bằng ./update.sh. Hướng dẫn đầy đủ: DEPLOY.md, mục Cập nhật.",
-                    f"This Javis runs a self-built image, not the official one, so pulling or Redeploying brings back "
+                    f"This Civi runs a self-built image, not the official one, so pulling or Redeploying brings back "
                     f"the same old version. Switch to the official image once (data, brains and logins are kept): in "
                     f"the compose file, change the image: line to {deploy_info.OFFICIAL_IMAGE}:latest, then run the "
                     f"command below. After that the Update button works. Building from source? Update with ./update.sh. "
@@ -19069,7 +19069,7 @@ def _autostart_status() -> dict:
     """Trạng thái ĐẦY ĐỦ của autostart, đủ để nói vì sao nó không chạy.
 
     `enabled` một mình không trả lời được câu hỏi thật của người dùng ("sao mở máy lên không
-    thấy Javis"): Run key còn nguyên vẫn có ba đường chết lặng khác nhau, và cả ba đều được
+    thấy Civi"): Run key còn nguyên vẫn có ba đường chết lặng khác nhau, và cả ba đều được
     kiểm ở đây - Windows chặn, đường dẫn cũ, hoặc file đã mất.
     """
     if os.name != "nt":
@@ -19472,7 +19472,7 @@ async def notifications_info():
 
 async def _notifications_data():
     """The News feed itself (releases + announcements), shared by the route and by code that needs the items
-    (marking all read, asking Javis Core about one). Route handlers are not called as plain functions."""
+    (marking all read, asking Civi about one). Route handlers are not called as plain functions."""
     now = time.monotonic()
     ngon_ngu = localefmt.ngon_ngu_giao_dien()
     cached = _NOTIFICATION_CACHE.get("data")
@@ -19508,9 +19508,9 @@ async def _notifications_data():
         releases.append({
             "id": f"release:{rel.get('version')}",
             "kind": "update",
-            "title": f"Javis OS v{rel.get('version')}",
-            "summary": bullets[0] if bullets else localefmt.chu("Bản cập nhật Javis OS mới.",
-                                                                "A new Javis OS update."),
+            "title": f"CBCC OS v{rel.get('version')}",
+            "summary": bullets[0] if bullets else localefmt.chu("Bản cập nhật CBCC OS mới.",
+                                                                "A new CBCC OS update."),
             "body": "\n".join(f"• {item}" for item in bullets[1:5]),
             "published_at": rel.get("date") or "",
             "priority": "high" if (is_current or (is_new and is_latest)) else "normal",
@@ -19567,9 +19567,9 @@ async def notifications_read_post(payload: dict = Body(None)):
 
 
 def _cite_text(src: str, item: dict, brain: str) -> str:
-    """A notice or report put into Javis Core so the person can ask about it (0.187.0, spec 7.3 and 15).
+    """A notice or report put into Civi so the person can ask about it (0.187.0, spec 7.3 and 15).
 
-    Written as data with its source and time, and said to be a snapshot: Javis must check live state with tools
+    Written as data with its source and time, and said to be a snapshot: Civi must check live state with tools
     before talking about "now". The marker lets a second click reuse it instead of posting it twice."""
     ts = item.get("ts") or 0
     when = item.get("published_at") or (localefmt.format_ts(ts, "%d/%m/%Y %H:%M") if ts else "")
@@ -19595,10 +19595,10 @@ def _cite_text(src: str, item: dict, brain: str) -> str:
 
 @app.post("/javis-core/cite")
 async def javis_core_cite(payload: dict = Body(None)):
-    """Open a notice or report in this brain's Javis Core to ask about it (0.187.0).
+    """Open a notice or report in this brain's Civi to ask about it (0.187.0).
 
     `source`: "inbox" (an item of the bell) or "news" (a release or announcement); `id`; `brain`: the brain open now,
-    used only for news and for an inbox item that has no source brain. The text goes into the person's own Javis Core
+    used only for news and for an inbox item that has no source brain. The text goes into the person's own Civi
     chat, never back into the shared notice. Asking twice reuses the first copy."""
     p = payload or {}
     src = "news" if p.get("source") == "news" else "inbox"
@@ -19667,20 +19667,20 @@ async def inbox_delete(payload: dict = Body(None)):
 
 # ── 0.403.0: Javis Core, the notification commander (docs/dev/2026-10-javis-core-chi-huy-thong-bao.md) ────────────
 async def _core_say(brain: str, text: str) -> None:
-    """One short line from Javis Core in its own chat (what its judge just changed). Never raises."""
+    """One short line from Civi in its own chat (what its judge just changed). Never raises."""
     try:
         bk = _brain_key(brain or "brain")
         sid = javis_core.default_session(get_store(), bk, same_brain=_cung_brain)
         if sid:
             await _gui_qua_kenh(f"{WEB_CHAT_PREFIX}{sid}", text)
     except Exception as e:  # noqa: BLE001
-        print(f"[notify policy] Javis Core could not say it: {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"[notify policy] Civi could not say it: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 @app.post("/inbox/react")
 async def inbox_react(payload: dict = Body(None)):
     """The owner's feedback on one bell item: a Resonance emoji (`value`) and/or "needed" / "not_needed" (`axis`).
-    Javis Core's judge learns from it (`notify_policy.react`) and says in its chat what it changed."""
+    Civi's judge learns from it (`notify_policy.react`) and says in its chat what it changed."""
     p = payload or {}
     iid = str(p.get("id") or "")
     value = str(p.get("value") or "").strip()
@@ -19800,8 +19800,8 @@ def _push_seen_elsewhere(s: dict) -> bool:
 
 
 async def _push_learn() -> list:
-    """Mute the kinds the owner keeps ignoring (push_policy.learn), as rules Javis Core set and the owner can undo in
-    the bell's filter. Javis Core says it in its chat. Returns the changes. Never raises."""
+    """Mute the kinds the owner keeps ignoring (push_policy.learn), as rules Civi set and the owner can undo in
+    the bell's filter. Civi says it in its chat. Returns the changes. Never raises."""
     changes = []
     try:
         for cand in push_policy.learn(seen=_push_seen_elsewhere):
@@ -19829,7 +19829,7 @@ async def _push_digest_tick() -> bool:
         return False
     title, body = push_policy.digest_text(items)
     if (settings.get("push") or {}).get("preview") == "hidden":
-        title, body = "Javis", localefmt.chu("Bạn có tin mới trong Javis.", "You have a new message in Javis.")
+        title, body = "Javis", localefmt.chu("Bạn có tin mới trong Civi.", "You have a new message in Civi.")
     nid = push_policy.record_push(push_policy.DIGEST_KEY, "digest", label=title)
     await webpush.gui_het(title, body, "/?mo_thu=digest", tag="javis-digest", phien_hop_le=_phien_con_hieu_luc(),
                           nid=nid)
@@ -19874,9 +19874,9 @@ async def push_test():
     """Gửi thử một thông báo. Không có nút này thì người dùng bật quyền xong vẫn không biết
     nó có chạy thật hay không, mà lần "thật" đầu tiên có khi phải đợi tới sáng hôm sau."""
     ok, don, chi_tiet = await webpush.gui_het(
-        "Javis", localefmt.chu("Thông báo đẩy đã chạy. Từ giờ có kết quả là Javis báo ngay cả khi bạn "
+        "Javis", localefmt.chu("Thông báo đẩy đã chạy. Từ giờ có kết quả là Civi báo ngay cả khi bạn "
                                "không mở dashboard.",
-                               "Push notifications work. From now on Javis tells you as soon as there "
+                               "Push notifications work. From now on Civi tells you as soon as there "
                                "is a result, even when the dashboard is closed."),
         "/?mo_thu=test", tag="javis-test")
     # Trả CHI TIẾT theo từng thiết bị, không chỉ một con số. Bản đầu trả ok=true khi có BẤT KỲ
@@ -19988,7 +19988,7 @@ _ICON_MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 def _pet_icon_file():
     """The mascot's own uploaded picture when the owner uses it as the tab icon, else None.
 
-    Lets someone with several Javis open (shop, family, a VPS for a client) tell the tabs apart. On by default once
+    Lets someone with several Civi open (shop, family, a VPS for a client) tell the tabs apart. On by default once
     a picture is uploaded; `favicon: false` keeps the logo on the tab. The name goes through avatar_upload, so a
     hand-edited settings.json cannot point this at any other file."""
     pet = (cfgmod.read_settings().get("dashboard") or {}).get("pet") or {}
@@ -20318,7 +20318,7 @@ def chat_plan_state():
 
 @app.post("/chat/suggest")
 async def chat_suggest(request: Request):
-    """The owner's likely next message once Javis has answered (2026-11-07), see next_prompt.py.
+    """The owner's likely next message once Civi has answered (2026-11-07), see next_prompt.py.
 
     Body {"context": [{"role": "user"|"assistant", "text": "..."}, ...]}, the last messages on screen, oldest first.
     With "draft" (what the owner has typed so far, 2026-11-13) the answer is only the REST of that sentence, and
@@ -20548,9 +20548,9 @@ def _voice_agent(conv_sid: str, brain: str):
     runs in a partner's chat (Partners page, session channel `agent:<slug>`), else None.
 
     The Partners page shares the chat frame of the main chat, so a call started there carries that partner's session
-    id. Until this was fixed the call ignored it: the call model spoke as plain Javis and the work it handed off ran
-    as plain Javis too, so asked who it was, it answered that it was ChatGPT (owner report 2026-11-05). Any failure is None:
-    the call then runs as Javis, as before, instead of not starting."""
+    id. Until this was fixed the call ignored it: the call model spoke as plain Civi and the work it handed off ran
+    as plain Civi too, so asked who it was, it answered that it was ChatGPT (owner report 2026-11-05). Any failure is None:
+    the call then runs as Civi, as before, instead of not starting."""
     if not conv_sid:
         return None
     try:
@@ -20678,7 +20678,7 @@ async def _voice_ask_javis(request: str, conv_sid: str, brain: str, key: str = "
 async def _voice_after_call(conv_sid: str, brain: str, request: str, result: str, status: str = "done") -> bool:
     """Deliver a Live handoff that outlived its call (GitHub issue 1315, point 3).
 
-    A user asked Javis to keep checking, hung up, and the answer never came: closing the call cancelled the running
+    A user asked Civi to keep checking, hung up, and the answer never came: closing the call cancelled the running
     handoff. Now the handoff finishes on its own and its answer lands in the call's chat the way any background
     result does (`_notify_owner` with `web:<sid>`: stored in the chat, the bell, a push notification), as a job card
     titled with the request. `status` is done | failed | timeout | cancelled; the last two carry no answer, so a short
@@ -20729,9 +20729,9 @@ def _voice_quota_frame(prov) -> dict:
     if reset > time.time():
         when = localefmt.format_ts(reset, "%H:%M")
     vi = "ChatGPT Live đã hết lượt của gói ChatGPT" + (f" (mở lại lúc {when})" if when else "") + \
-        ". Javis chuyển sang tài khoản hoặc đường gọi kế tiếp."
+        ". Civi chuyển sang tài khoản hoặc đường gọi kế tiếp."
     en = "ChatGPT Live is out of quota on the ChatGPT plan" + (f" (back at {when})" if when else "") + \
-        ". Javis moves to the next account or call path."
+        ". Civi moves to the next account or call path."
     return {"type": "error", "code": "quota", "message": localefmt.chu(vi, en)}
 
 
@@ -20982,7 +20982,7 @@ async def voice_live_ws(ws: WebSocket, session_id: str = Query(""), brain: str =
         await _run_one(name, cid, req, running)
 
     async def _heartbeat():
-        """Việc chạy lâu thì Javis tự lên tiếng: người dùng đang không nhìn màn hình, im lặng mấy phút
+        """Việc chạy lâu thì Civi tự lên tiếng: người dùng đang không nhìn màn hình, im lặng mấy phút
         là họ không biết còn sống hay đã chết (chủ dự án 03/10: "anh sẽ rất lo lắng về việc đấy").
 
         Chỉ nói khi không ai đang nói và đã cách lần nói trước đủ lâu. Câu này không thành bong bóng,
@@ -21306,7 +21306,7 @@ async def voice_live_ws(ws: WebSocket, session_id: str = Query(""), brain: str =
 async def tts_voices(lang: str = Query("")):
     """Giọng Edge cho MỘT ngôn ngữ. Không truyền `lang` = ngôn ngữ trả lời đang cấu hình.
 
-    Trước đây hàm này lọc cứng `Locale.startswith("vi")`, nên dù Javis có trả lời tiếng Anh
+    Trước đây hàm này lọc cứng `Locale.startswith("vi")`, nên dù Civi có trả lời tiếng Anh
     thì ô chọn giọng vẫn chỉ hiện giọng Việt - và một câu tiếng Anh đọc bằng giọng Việt thì
     nghe như máy hỏng. Danh sách ngôn ngữ lấy từ sổ đăng ký chứ không khai lại ở đây.
     """
@@ -21516,7 +21516,7 @@ async def websocket_endpoint(ws: WebSocket):
 
 async def _chat_socket(ws):
     """Vòng nhận tin của khung chat, tách khỏi `websocket_endpoint` (0.440.0) chỉ để server
-    tự gọi được nó: Javis Gate (`chat_bridge`) đưa tin của ChatGPT/Claude vào hội thoại bằng
+    tự gọi được nó: Civi Gate (`chat_bridge`) đưa tin của ChatGPT/Claude vào hội thoại bằng
     một kết nối ẢO đi đúng con đường này, nên lượt đó chạy y hệt khi chủ gõ tay (chữ chạy trên
     mọi tab, nút Dừng, lưu kho, ghi nhật ký tự học). Cổng đăng nhập vẫn nằm ở endpoint: chỉ mã
     trong tiến trình mới gọi thẳng được hàm này."""
@@ -21570,9 +21570,9 @@ async def _chat_socket(ws):
                                "dup": False, "rejected": True})
         if payload.get("message") and sid and not _CHAT_RUNTIME.get_job(sid):
             await send_client({"type": "error", "session_id": sid, "content": localefmt.chu(
-                f"Máy chủ gặp lỗi khi nhận tin này ({type(exc).__name__}), Javis chưa chạy nó. Gửi lại sau ít phút, "
+                f"Máy chủ gặp lỗi khi nhận tin này ({type(exc).__name__}), Civi chưa chạy nó. Gửi lại sau ít phút, "
                 "nếu vẫn lỗi thì báo nhà phát triển kèm nhật ký máy chủ.",
-                f"The server hit an error taking this message ({type(exc).__name__}), Javis did not run it. Send it "
+                f"The server hit an error taking this message ({type(exc).__name__}), Civi did not run it. Send it "
                 "again in a few minutes, and report it with the server log if it keeps failing.")})
             await send_client({"type": "turn_done", "session_id": sid})
 
@@ -21813,7 +21813,7 @@ async def _chat_socket(ws):
 
             await ws.send_text(json.dumps({
                 "type": "status",
-                "content": localefmt.chu("Javis đang suy nghĩ...", "Javis is thinking...")
+                "content": localefmt.chu("Civi đang suy nghĩ...", "Civi is thinking...")
             }))
 
             if _persona and _persona[0] == "agent":
@@ -21855,7 +21855,7 @@ async def _chat_socket(ws):
 
                 Vì sao khác: bỏ CLAUDE.md đổi lấy token là món hời khi bị siết TPM và mỗi
                 token đều tính tiền. Với gói thuê bao thì không tính tiền theo token, mà
-                CLAUDE.md lại chính là 21.500 ký tự luật hành xử của Javis - vứt nó đi để
+                CLAUDE.md lại chính là 21.500 ký tự luật hành xử của Civi - vứt nó đi để
                 tiết kiệm thứ mình không bị tính là đổi hành vi lấy một khoản không cần.
                 Nên ở đây chỉ chọn lọc hai nguồn ĐỌC THÊM: bộ nhớ và skill.
 
@@ -22027,8 +22027,8 @@ async def _chat_socket(ws):
                              "threshold": compaction.SUBSCRIPTION_THREAD_MAX_TOKENS})
                         await ws.send_text(json.dumps({
                             "type": "tool_call", "tool": "javis_nen_mach",
-                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Javis mở mạch mới.",
-                                                     "⚙ The conversation thread got long, Javis started a new one.")}))
+                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Civi mở mạch mới.",
+                                                     "⚙ The conversation thread got long, Civi started a new one.")}))
                     kcli.session_id = _k_mach or None
                     # Mạch mới thì mồi lại bằng transcript đã lưu, y như Codex/Gemini: không có
                     # bước này là mở mạch mới = mất sạch ngữ cảnh cuộc đang nói dở.
@@ -22134,8 +22134,8 @@ async def _chat_socket(ws):
                         _first_out["rotated"] = True
                         await ws.send_text(json.dumps({
                             "type": "tool_call", "tool": "javis_nen_mach",
-                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Javis mở mạch mới.",
-                                                     "⚙ The conversation thread got long, Javis started a new one.")}))
+                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Civi mở mạch mới.",
+                                                     "⚙ The conversation thread got long, Civi started a new one.")}))
                     acli.session_id = _a_thread or None
                     acli.stream_turns = True
                     acli.warm_key = conv_sid     # the process stays for the next turn (warm_pool)
@@ -22291,10 +22291,10 @@ async def _chat_socket(ws):
                         "content": localefmt.chu(
                             "⚙ Mạch hội thoại đã dài "
                             f"({_codex_ctx:,} token mỗi lượt), "
-                            "Javis mở mạch mới và mang theo tóm tắt.",
+                            "Civi mở mạch mới và mang theo tóm tắt.",
                             "⚙ The conversation thread got long "
                             f"({_codex_ctx:,} tokens per turn), "
-                            "Javis started a new one and carried a summary over."),
+                            "Civi started a new one and carried a summary over."),
                     }))
                 ccli.session_id = stored_codex_thread or None
                 if not ccli.is_available():
@@ -22402,8 +22402,8 @@ async def _chat_socket(ws):
                         await ws.send_text(json.dumps({
                             "type": "system",
                             "content": localefmt.chu(
-                                "Phiên Codex cũ không còn trên máy - Javis đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
-                                "The old Codex session is no longer on this machine - Javis is restoring "
+                                "Phiên Codex cũ không còn trên máy - Civi đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
+                                "The old Codex session is no longer on this machine - Civi is restoring "
                                 "the context from saved history.")
                         }))
                         ccli.session_id = None
@@ -22836,10 +22836,10 @@ async def _chat_socket(ws):
                         "content": localefmt.chu(
                             "⚙ Mạch hội thoại đã dài "
                             f"({_claude_context:,} token), "
-                            "Javis mở mạch mới.",
+                            "Civi mở mạch mới.",
                             "⚙ The conversation thread got long "
                             f"({_claude_context:,} tokens), "
-                            "Javis started a new one."),
+                            "Civi started a new one."),
                     }))
                 # Stable prompt (0.445.0, #975): plain chats only. An agent DM keeps its own prompt, which has
                 # its own clock and session lines.
@@ -22974,8 +22974,8 @@ async def _chat_socket(ws):
                     await ws.send_text(json.dumps({
                         "type": "system",
                         "content": localefmt.chu(
-                            "Phiên Claude cũ không còn trên máy - Javis đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
-                            "The old Claude session is no longer on this machine - Javis is restoring "
+                            "Phiên Claude cũ không còn trên máy - Civi đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
+                            "The old Claude session is no longer on this machine - Civi is restoring "
                             "the context from saved history.")
                     }))
                     cli.session_id = None
@@ -23441,8 +23441,8 @@ async def _chat_socket(ws):
 
             async def _giu_cau_goc():
                 await send_raw({"type": "status", "session_id": conv_sid,
-                                "content": localefmt.chu("Javis đang kiểm tra lại câu vừa nghe...",
-                                                         "Javis is double-checking what it just heard...")})
+                                "content": localefmt.chu("Civi đang kiểm tra lại câu vừa nghe...",
+                                                         "Civi is double-checking what it just heard...")})
                 # Kho phiên và bong bóng giữ câu gốc; chỉ lời gửi bộ não chính kèm ghi chú để
                 # nó tự hiểu từ nghe nhầm mà không giải thích ra (voice_brain.GHI_CHU_CAU_NGHE).
                 await run_turn(conv_sid, original_message + "\n\n" + voice_brain.GHI_CHU_CAU_NGHE,
@@ -23454,7 +23454,7 @@ async def _chat_socket(ws):
                 số, phủ định, lệnh, và từ ngắn như "vâng" không thành tên "Vân". Sửa quá tay thì
                 trả False để bộ não chính nhận nguyên văn.
 
-                0.64.32 khoá hẳn lớp này, làm Javis mất khả năng hiểu câu theo ngữ cảnh (chủ dự án
+                0.64.32 khoá hẳn lớp này, làm Civi mất khả năng hiểu câu theo ngữ cảnh (chủ dự án
                 24/09). Nay mở lại có rào: câu đã sửa thay bong bóng kèm chữ thô bên dưới, không
                 âm thầm. Lượt có biên nhận (giu_ban_chep) giữ nguyên bản lưu vì utterance_id đã
                 chốt nội dung; câu diễn giải vẫn dùng để trả lời."""
@@ -23500,8 +23500,8 @@ async def _chat_socket(ws):
                 pass
             try:
                 brain_obj = await voice_brain.get_brain(conv_sid, conf)
-                await send_raw({"type": "status", "content": localefmt.chu("Javis đang trả lời nhanh...",
-                                                                           "Javis is answering quickly..."),
+                await send_raw({"type": "status", "content": localefmt.chu("Civi đang trả lời nhanh...",
+                                                                           "Civi is answering quickly..."),
                                 "session_id": conv_sid})
                 # Đang có việc nền thì dặn bộ não giọng (V3): kết quả tự hiện, đừng bịa, đừng giao lại.
                 _dan = [x for x in (voice_brain.pending_note(conv_sid),
@@ -23784,7 +23784,7 @@ async def _chat_socket(ws):
             in the history already (stored when they arrived), so only the engine gets the wrapped prompt.
 
             `after`: the job (chat_runtime.ChatJob) of the turn they were sent to. When Stop ended it they do not run:
-            the owner asked Javis to stop, not to go on with what they typed meanwhile (Telegram and Zalo /stop drop
+            the owner asked Civi to stop, not to go on with what they typed meanwhile (Telegram and Zalo /stop drop
             theirs too). The page is told (`steer_dropped`, by steer id, or by `client_ids` for a message that had
             none) so no message still says it runs next; they stay in the history and can be sent again."""
             for _ in range(1200):
@@ -23822,7 +23822,7 @@ async def _chat_socket(ws):
             nào đang mở cũng thấy nó stream, Stop được, kết quả lưu vào kho phiên. Người dùng
             đang chat dở thì đợi lượt đó xong rồi mới chen vào (tối đa 10 phút), không cắt
             ngang. Tin mở lượt được lưu như một tin người dùng có đánh dấu rõ, để mở lại hội
-            thoại vẫn hiểu vì sao Javis tự nói tiếp."""
+            thoại vẫn hiểu vì sao Civi tự nói tiếp."""
             for _ in range(120):
                 if not _CHAT_RUNTIME.get_job(conv_sid):
                     break
@@ -23895,17 +23895,17 @@ async def _chat_socket(ws):
                 why = ""
                 if row["acted"]:
                     why = localefmt.chu(
-                        "Máy chủ khởi động lại khi Javis đang làm dở câu này, và lượt đó đã làm một việc ra ngoài "
-                        "(gửi, đăng, tạo...). Javis không tự chạy lại để tránh làm trùng. Nhắn \"làm tiếp\" nếu "
-                        "bạn muốn Javis làm nốt.",
-                        "The server restarted while Javis was in the middle of this, and that turn had already done "
-                        "something outside (sent, posted, created...). Javis did not run it again so nothing "
-                        "happens twice. Say \"continue\" if you want Javis to finish.")
+                        "Máy chủ khởi động lại khi Civi đang làm dở câu này, và lượt đó đã làm một việc ra ngoài "
+                        "(gửi, đăng, tạo...). Civi không tự chạy lại để tránh làm trùng. Nhắn \"làm tiếp\" nếu "
+                        "bạn muốn Civi làm nốt.",
+                        "The server restarted while Civi was in the middle of this, and that turn had already done "
+                        "something outside (sent, posted, created...). Civi did not run it again so nothing "
+                        "happens twice. Say \"continue\" if you want Civi to finish.")
                 elif int(row["resumes"] or 0) >= turn_ledger.MAX_RESUMES:
                     why = localefmt.chu(
-                        "Máy chủ đã khởi động lại nhiều lần khi đang trả lời câu này nên Javis dừng tự chạy lại. "
+                        "Máy chủ đã khởi động lại nhiều lần khi đang trả lời câu này nên Civi dừng tự chạy lại. "
                         "Gửi lại câu hỏi khi máy chủ đã ổn.",
-                        "The server restarted several times while answering this, so Javis stopped running it again. "
+                        "The server restarted several times while answering this, so Civi stopped running it again. "
                         "Send the question again once the server is steady.")
                 if why:
                     turn_ledger.drop(sid)
@@ -23913,8 +23913,8 @@ async def _chat_socket(ws):
                     await send_raw({"type": "system", "session_id": sid, "content": why})
                     continue
                 await send_raw({"type": "system", "session_id": sid, "content": localefmt.chu(
-                    "Máy chủ vừa khởi động lại. Javis trả lời lại câu đang dở.",
-                    "The server just restarted. Javis is answering the question it was on again.")})
+                    "Máy chủ vừa khởi động lại. Civi trả lời lại câu đang dở.",
+                    "The server just restarted. Civi is answering the question it was on again.")})
                 # On disk again until this run is over; the same question keeps its count of restarts.
                 turn_ledger.begin(sid, int(row["user_mid"]), row["user_message"], row["user_text"], row["brain"])
                 await _start_resumed_turn(sid, row["user_message"], row["brain"], 0, None,
@@ -24311,7 +24311,7 @@ async def _chat_socket(ws):
 import chat_bridge  # noqa: E402
 
 async def _gate_luu_luot(sid, brain, tin, tra_loi):
-    """Ghi chép của Javis Gate (0.441.0): lưu tin của chủ rồi đi ĐÚNG đường lưu một lượt chat (`_persist_turn`:
+    """Ghi chép của Civi Gate (0.441.0): lưu tin của chủ rồi đi ĐÚNG đường lưu một lượt chat (`_persist_turn`:
     Lịch sử, nhật ký hội thoại, vòng tự học), mà không chạy engine nào."""
     st = get_store()
     st.append_message(sid, "user", tin)
@@ -24319,7 +24319,7 @@ async def _gate_luu_luot(sid, brain, tin, tra_loi):
 
 
 def _gate_models() -> dict:
-    """Javis Gate: the models an outside AI may pick for a chat, the way the chat's model bar lists them (connected
+    """Civi Gate: the models an outside AI may pick for a chat, the way the chat's model bar lists them (connected
     cards only, each with its catalog), plus the main model a chat with no pin follows."""
     cfg = cfgmod.read_settings()
     em = _effective_main(cfg)
@@ -24335,8 +24335,8 @@ def _gate_models() -> dict:
 
 
 def _gate_chat_model(sid: str) -> dict:
-    """Javis Gate: the model and effort one chat runs on next. Effort follows the same order as a turn: the card's own,
-    an assistant's own level in its chat, Javis Core's own level in a Core chat."""
+    """Civi Gate: the model and effort one chat runs on next. Effort follows the same order as a turn: the card's own,
+    an assistant's own level in its chat, Civi's own level in a Core chat."""
     row = get_store().get_session(sid) or {}
     mcfg = cfgmod.read_settings().get("model", {})
     v = _route_view(mcfg, row)
@@ -24350,14 +24350,14 @@ def _gate_chat_model(sid: str) -> dict:
 
 
 async def _gate_bao(sid: str, brain: str, body: str, label: str, dedup: str) -> bool:
-    """Javis Gate: leave a finished task's answer in the bell, which rings the phone (as a long turn does)."""
+    """Civi Gate: leave a finished task's answer in the bell, which rings the phone (as a long turn does)."""
     item = await _bo_vao_hom_thu(f"{WEB_CHAT_PREFIX}{sid}", body, kind="answer", label=label, source="job",
                                  brain=_brain_key(brain or "brain"), dedup=dedup, push_if_away=True)
     return bool(item) and not item.get("dropped")
 
 
 def _gate_base_url() -> str:
-    """Javis Gate: this Javis's public https address for the Javis Sync install command, or "" when unknown (the tool
+    """Civi Gate: this Civi's public https address for the Civi Sync install command, or "" when unknown (the tool
     then asks the outside AI, which knows the URL it connected to). Order: the domain set in Settings, DOMAIN_NAME,
     the link the login page found by itself (routes/domain.py)."""
     import routes.domain as _domain
@@ -24381,7 +24381,7 @@ chat_bridge.gan(lambda ws: _chat_socket(ws), lambda: _CHAT_RUNTIME, _gate_luu_lu
 # Toàn bộ phần khó (pty, tiến trình, bộ đệm màn hình) nằm trong server/terminal.py.
 # ============================================================
 def _terminal_cwd(brain: str) -> str:
-    """Thư mục shell mở ra. Từ 0.35.8: mặc định là HOME của user đang chạy Javis - "cmd gốc
+    """Thư mục shell mở ra. Từ 0.35.8: mặc định là HOME của user đang chạy Civi - "cmd gốc
     của máy" như mọi terminal bình thường (chủ chốt 16/08).
 
     Trước đây mở ở gốc brain và điều đó gây hại thật cho việc chính của tab này (cài + đăng
@@ -24551,8 +24551,8 @@ def _agent_history_channels(brain, channel) -> list:
     Từ 0.65.0 hội thoại bot với khách không hiện ở Trò chuyện mà nằm trong lịch sử của Agent nối với
     chatbot (chủ dự án 2026-09-30). Kênh của phiên bot là `bot:<slug hoặc id>` (xem `_tg_answer`).
 
-    2026-11-08 (owner: admin chats on Zalo "không hiện lịch sử chat lên trên Javis, nhất là nối với một agent"): the
-    owner's chats from the admin channels and the CLI join too. Javis Core's history holds the plain ones (Javis Core
+    2026-11-08 (owner: admin chats on Zalo "không hiện lịch sử chat lên trên Civi, nhất là nối với một agent"): the
+    owner's chats from the admin channels and the CLI join too. Civi's history holds the plain ones (Civi
     is who answers there); an agent's holds the ones routed to it, stored as `<channel>@<slug>` (`_owner_store_channel`).
 
     2026-11-20 (owner: "không có lịch sử đoạn chat của kênh telegram trên agent khi nối với bot"): a bot is matched by
@@ -24750,7 +24750,7 @@ def sessions_pins(session_id: str):
 @app.post("/sessions/{session_id}/messages/{message_id}/pin")
 async def sessions_message_pin(session_id: str, message_id: int, request: Request):
     """0.374.0: pin an answer into the chat's table of contents, or unpin it. Body {"pinned": true|false}, plus
-    "top": true (2026-11-24) to move a pinned answer to the front of the pin bar. Only Javis's
+    "top": true (2026-11-24) to move a pinned answer to the front of the pin bar. Only Civi's
     answers are pinned (a question is already in the list). Writes nothing else and starts no turn."""
     try:
         body = await request.json()
@@ -24817,7 +24817,7 @@ def _ts_trong_brain(broot: Path, duong: Path):
 @app.get("/sessions/{session_id}/assets")
 def sessions_assets(session_id: str, brain: str = Query(""), kind: str = Query(""), q: str = Query(""),
                     offset: int = Query(0), limit: int = Query(20)):
-    """File Javis đã tạo và link đã nhắc trong CUỘC TRÒ CHUYỆN này.
+    """File Civi đã tạo và link đã nhắc trong CUỘC TRÒ CHUYỆN này.
 
     Without `kind`: the newest 200 files and 200 links, as before, plus `counts` (images, files, links) that are the true
     totals even when a list is cut. With `kind` = image | file | link: one page of that kind, newest first, filtered by
@@ -25152,7 +25152,7 @@ def sessions_pin(session_id: str, pinned: str = Form("1")):
 
 @app.post("/sessions/{session_id}/archive")
 def sessions_archive(session_id: str, archived: str = Form("1")):
-    """Archive a chat (history menu, 2026-11-09): it leaves the list but keeps every message, so Javis still remembers
+    """Archive a chat (history menu, 2026-11-09): it leaves the list but keeps every message, so Civi still remembers
     it and search still finds it. archived=0 brings it back. A new message from a person also brings it back
     (SessionStore.append_message)."""
     on = str(archived).strip() not in ("0", "false", "")
@@ -25284,10 +25284,10 @@ async def agent_set_reasoning(slug: str, level: str = Form(...), brain: str = Fo
 
 async def _pin_chat_model(session_id: str, provider: str, model: str, brain=None) -> dict:
     """Pin one chat's model, what the chat's model bar does (empty provider = follow the main model again). Shared by
-    POST /sessions/{id}/model and Javis Gate (chat_bridge: the outside AI picks the model for the chat it writes in).
+    POST /sessions/{id}/model and Civi Gate (chat_bridge: the outside AI picks the model for the chat it writes in).
     A failure comes back as {"ok": False, "status", "error"}.
 
-    0.402.0: a Javis Core chat pins Javis Core as a whole (`model.core_provider/core_model`), see `_core_pin`."""
+    0.402.0: a Civi chat pins Civi as a whole (`model.core_provider/core_model`), see `_core_pin`."""
     prov = (provider or "").strip()
     if prov and not _provider_def(prov):
         return {"ok": False, "status": 400, "error": localefmt.chu(f"provider không tồn tại: {prov}",
@@ -25589,7 +25589,7 @@ def projects_pin(project_id: str, pinned: str = Form("1")):
 
     Khác hai route ghim kia (`.../files/{id}/pin`, `.../links/{id}/pin`): hai cái đó quyết
     định file/link có được NẠP SẴN vào prompt hay không, còn cái này thuần tuý là thứ tự
-    hiển thị, không đụng gì tới thứ Javis đọc.
+    hiển thị, không đụng gì tới thứ Civi đọc.
     """
     store = get_store()
     if not store.get_project(project_id):
@@ -25726,7 +25726,7 @@ async def openai_compat_connect(request: Request):
 
     Owner 05/11/2026: the Advanced card runs on the OpenAI format, so the seller's own list ({base}/models) fills the
     model picker and nobody has to type a model name. The URL is typed by the owner, so saving blind would show
-    "Connected" with a wrong key: Javis calls {base}/models first, and for a seller with no list it sends one tiny
+    "Connected" with a wrong key: Civi calls {base}/models first, and for a seller with no list it sends one tiny
     /chat/completions request (max_tokens 1) with the model typed in the box that then opens.
     `id` edits that gateway, `add` appends one; a page from before (neither) edits the only gateway it knows.
     A blank key reuses the saved one, for the same gateway and URL only; a gateway may have no key at all (a server
@@ -25939,7 +25939,7 @@ async def anthropic_compat_connect(request: Request):
 
     Same rule as OpenAI Compatible: the URL is typed by the owner, so saving blind would show
     "Connected" with a wrong key. The check differs because most such gateways have no
-    /v1/models: when the list is missing, Javis sends one tiny /v1/messages request (max_tokens 1)
+    /v1/models: when the list is missing, Civi sends one tiny /v1/messages request (max_tokens 1)
     with the first typed model instead. A blank key reuses the saved one, for the same URL only."""
     import httpx
     data = await request.json()
@@ -26700,7 +26700,7 @@ def _limit_autoshrink_message(provider: str, model: str, hit: dict) -> str:
             return (f"{provider} đang chặn nhịp gọi, bảo chờ {cho:.0f} giây. "
                     f"Bạn hỏi lại sau chừng đó là được.{loi}")
         return (f"{provider} từ chối lượt này vì hạn mức, nhưng không nói rõ hạn mức nào nên "
-                f"Javis chưa biết phải làm gì để qua.{loi}")
+                f"Civi chưa biết phải làm gì để qua.{loi}")
 
     dau = f"{provider} báo vượt {nhan}: hạn mức {limit:,}"
     if used:
@@ -26719,7 +26719,7 @@ def _limit_autoshrink_message(provider: str, model: str, hit: dict) -> str:
         khi_nao = f" khoảng {cho:.0f} giây nữa" if cho else " một lát"
         return (dau + f"Cửa sổ hiện tại đã đầy vì các lượt trước, hỏi lại{khi_nao} là được. "
                 "Rút gọn câu hỏi không giúp vì hạn mức này đếm theo thời gian.")
-    return (dau + "Javis đã tự rút gọn ngữ cảnh và thử lại một lần nhưng vẫn không vừa. "
+    return (dau + "Civi đã tự rút gọn ngữ cảnh và thử lại một lần nhưng vẫn không vừa. "
             + model_limits.blocked_hint(provider, model, requested or limit,
                                         _configured_api_providers()))
 
@@ -27150,12 +27150,12 @@ async def runtime_preset_set(level: str = Form(...)):
             continue
         canh_bao.append(
             localefmt.chu(
-                f"Chưa có bảng hạn mức sẵn cho '{prov}', nên Javis biên soạn ngữ cảnh theo trần "
+                f"Chưa có bảng hạn mức sẵn cho '{prov}', nên Civi biên soạn ngữ cảnh theo trần "
                 "mặc định (context_runtime.api_context). Vẫn tiết kiệm được ngay; sau lần đầu "
-                "nhà cung cấp báo vượt hạn mức, Javis dùng đúng con số thật của họ.",
-                f"There is no built-in limit table for '{prov}' yet, so Javis builds the context "
+                "nhà cung cấp báo vượt hạn mức, Civi dùng đúng con số thật của họ.",
+                f"There is no built-in limit table for '{prov}' yet, so Civi builds the context "
                 "under the default ceiling (context_runtime.api_context). It still saves right "
-                "away; the first time the provider reports a limit hit, Javis uses their real "
+                "away; the first time the provider reports a limit hit, Civi uses their real "
                 "numbers."))
 
     da_bat, da_tat = [], []
@@ -28396,7 +28396,7 @@ async def _bot_tra_loi(text, *, sess, sysprompt, prov, api_key, api_model, reaso
 
     Vì sao không đi theo bốn nhánh engine như đường chat của chủ:
 
-    1. **Để đổi bộ não không đổi trải nghiệm.** Đó là lời hứa gốc của Javis. Đi bốn nhánh thì
+    1. **Để đổi bộ não không đổi trải nghiệm.** Đó là lời hứa gốc của Civi. Đi bốn nhánh thì
        Claude Code có Bash, Codex có kho MCP riêng, engine API bị trần vòng gọi tool - ba
        kiểu hành xử khác nhau cho cùng một con bot, và chủ đổi model là khách thấy khác ngay.
        Ở đây mọi engine nhận CÙNG system prompt, CÙNG tài liệu, CÙNG lịch sử, và đều không có
@@ -28548,13 +28548,13 @@ def _bot_full_prompt(brain, sys_bot, lang, conv_sid=""):
 
     Đủ prompt admin vì chủ muốn bot Toàn quyền làm được đúng những gì kênh admin làm, và phần hướng
     dẫn công cụ, kỹ năng, giao việc nằm ở đó. Vai Agent đứng SAU và nói rõ nó thắng phần giới thiệu
-    Javis ở trên, để bot vẫn là con bot chủ dựng chứ không tự xưng Javis với khách."""
+    Civi ở trên, để bot vẫn là con bot chủ dựng chứ không tự xưng Civi với khách."""
     base = build_system_prompt(brain, lang=lang, session_id=conv_sid or "")
     return (base + "\n\n# === BOT TOÀN QUYỀN: VAI CỦA BẠN TRONG CUỘC CHAT NÀY ===\n"
             "Bạn đang trả lời qua một bot chuyên trách mà chủ đã đặt ở mức TOÀN QUYỀN: bạn có đủ công "
-            "cụ, kết nối, kỹ năng và quyền thao tác như khi chủ chat trực tiếp với Javis. Người đang "
+            "cụ, kết nối, kỹ năng và quyền thao tác như khi chủ chat trực tiếp với Civi. Người đang "
             "nhắn có thể KHÔNG phải chủ. Nói chuyện theo đúng vai và quy định dưới đây; chỗ nào khác "
-            "phần giới thiệu Javis ở trên thì làm theo phần dưới.\n\n" + str(sys_bot or ""))
+            "phần giới thiệu Civi ở trên thì làm theo phần dưới.\n\n" + str(sys_bot or ""))
 
 
 async def _bot_tra_loi_co_tool(text, *, sess, sysprompt, prov, api_key, api_model, reasoning,
@@ -28983,7 +28983,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
         _apply_grok_hub(kcli, _brain_root(brain))
         _plan_account_apply(kcli, "grok-cli")   # 0.353.0: the Grok account that should run now
         if not kcli.is_available():
-            return ("⚠ Chưa cài Grok Build CLI trên máy chạy Javis. Cài một lần:\n"
+            return ("⚠ Chưa cài Grok Build CLI trên máy chạy Civi. Cài một lần:\n"
                     f"`{grok_cli.lenh_cai()}`\n"
                     "Rồi đăng nhập ở thẻ Grok trên trang Models.")
         _hoi = text
@@ -29029,7 +29029,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
         acli.mode = "full"
         _apply_antigravity_hub(acli, _brain_root(brain))
         if not acli.is_available():
-            return ("⚠ Chưa cài Antigravity CLI trên máy chạy Javis. Cài một lần:\n"
+            return ("⚠ Chưa cài Antigravity CLI trên máy chạy Civi. Cài một lần:\n"
                     f"`{antigravity_cli.lenh_cai()}`\n"
                     "Rồi gõ `agy` một lần để đăng nhập Google.")
         _hoi = text
@@ -29392,7 +29392,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
 
 async def _tg_help_text(brain):
     return (
-        "🤖 Javis Telegram\n\n"
+        "🤖 Civi Telegram\n\n"
         "Lệnh:\n"
         "/status - engine, model, vault, trạng thái\n"
         "/skills - liệt kê skill\n"
@@ -29404,14 +29404,14 @@ async def _tg_help_text(brain):
         "/cli - engine Claude (có MCP/skill)\n"
         "/or - engine OpenRouter (chat + MCP đa-model)\n"
         "/retry - gửi lại câu gần nhất\n"
-        "/usage - token và chi phí Javis đã dùng\n"
+        "/usage - token và chi phí Civi đã dùng\n"
         "/tasks - việc nền đang chạy, xếp hàng, bị kẹt\n"
         "/memory - mục lục bộ nhớ dài hạn của brain\n"
         "/plan <việc> - chỉ lập kế hoạch, chưa làm gì ra ngoài\n"
         "/reset - hội thoại mới · /stop - dừng\n\n"
-        "Gửi tin thường để hỏi Javis. ChatGPT/Codex và OpenRouter đều dùng được MCP của Javis.\n"
+        "Gửi tin thường để hỏi Civi. ChatGPT/Codex và OpenRouter đều dùng được MCP của Civi.\n"
         "Gõ /tên-skill để gọi skill (cần engine Claude CLI).\n"
-        "Gửi file/ảnh vào đây để Javis đọc. File Javis tạo ra sẽ tự gửi lại cho bạn ở đây."
+        "Gửi file/ảnh vào đây để Civi đọc. File Civi tạo ra sẽ tự gửi lại cho bạn ở đây."
     )
 
 
@@ -29826,7 +29826,7 @@ async def _tg_command(cmd, arg, chat=None, meta=None):
         # có cổng chặn ở hub: lượt Telegram chưa mang mức quyền riêng từng lượt.
         if not arg.strip():
             return {"reply": "Gõ /plan kèm việc cần lên kế hoạch, ví dụ: /plan dọn lại kho hàng "
-                             "cuối tháng. Javis chỉ đọc và đề xuất, chưa làm gì ra ngoài."}
+                             "cuối tháng. Civi chỉ đọc và đề xuất, chưa làm gì ra ngoài."}
         return {"ask": lenh_he_thong.khoi_ke_hoach() + arg.strip()}
     if cmd == "agents":
         ags = agents_index(brain, kem_prompt=False)   # lệnh này chỉ in tên + vai trò
@@ -30004,14 +30004,14 @@ def _tg_agent_list_text(rows, head="") -> str:
     lines = [f"• {r['name']}" + (f" ({r['slug']})" if _agent_name_key(r["name"]) != _agent_name_key(r["slug"]) else "")
              for r in rows[:30]]
     return ((head + "\n\n") if head else "") + "\n".join(lines) + "\n\n" + localefmt.chu(
-        "Gõ @<tên> <câu hỏi> để hỏi một câu, hoặc /agent <tên> để cộng sự đó trả lời cả chat (/agent off để về Javis).",
+        "Gõ @<tên> <câu hỏi> để hỏi một câu, hoặc /agent <tên> để cộng sự đó trả lời cả chat (/agent off để về Civi).",
         "Type @<name> <question> to ask once, or /agent <name> to let that partner answer the whole chat "
-        "(/agent off to go back to Javis).")
+        "(/agent off to go back to Civi).")
 
 
 def _tg_agent_pinned(chat, root, rows):
     """(row, notice) of the agent picked with /agent for this chat. A pick whose brain changed (/brain)
-    or whose agent is gone is dropped, with a notice saying Javis answers again."""
+    or whose agent is gone is dropped, with a notice saying Civi answers again."""
     pin = _TG_AGENT_MAP.get(str(chat))
     if not pin:
         return None, ""
@@ -30021,8 +30021,8 @@ def _tg_agent_pinned(chat, root, rows):
     _TG_AGENT_MAP.pop(str(chat), None)
     _tg_save_agent_map()
     return None, localefmt.chu(
-        f"(Cộng sự '{pin.get('slug')}' đã chọn không còn trong brain này, Javis trả lời lại từ đây.)",
-        f"(The partner '{pin.get('slug')}' picked earlier is not in this brain any more, Javis answers from here.)")
+        f"(Cộng sự '{pin.get('slug')}' đã chọn không còn trong brain này, Civi trả lời lại từ đây.)",
+        f"(The partner '{pin.get('slug')}' picked earlier is not in this brain any more, Civi answers from here.)")
 
 
 def _tg_agent_route(chat, text, bot_username="") -> dict:
@@ -30069,7 +30069,7 @@ def _tg_agent_route(chat, text, bot_username="") -> dict:
 
 def _tg_owner_precheck(text, meta):
     """Owner bot precheck: a mention that names no agent, or several, is answered with the list
-    BEFORE a turn starts (no "Javis is working" message, no turn spent on a guess)."""
+    BEFORE a turn starts (no "Civi is working" message, no turn spent on a guess)."""
     m = meta or {}
     r = _tg_agent_route(m.get("chat_id"), text, m.get("bot_username") or "")
     return {"reply": r["reply"]} if r["reply"] else None
@@ -30122,15 +30122,15 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
             had = _TG_AGENT_MAP.pop(chat_key, None)
             if had:
                 _tg_save_agent_map()
-            return {"reply": localefmt.chu("Javis trả lời chat này như thường.",
-                                           "Javis answers this chat as usual.")}
+            return {"reply": localefmt.chu("Civi trả lời chat này như thường.",
+                                           "Civi answers this chat as usual.")}
         if not rows:
             return {"reply": localefmt.chu("Brain này chưa có cộng sự nào (tạo ở trang Cộng sự trên dashboard).",
                                            "This brain has no partner yet (create one on the Partners page).")}
         if not a:
             cur, notice = _tg_agent_pinned(chat_key, root, rows)
             head = (localefmt.chu(f"Đang trả lời chat này: {cur['name']}.", f"Answering this chat: {cur['name']}.")
-                    if cur else localefmt.chu("Đang trả lời chat này: Javis.", "Answering this chat: Javis."))
+                    if cur else localefmt.chu("Đang trả lời chat này: Civi.", "Answering this chat: Civi."))
             return {"reply": _tg_agent_list_text(rows, "\n".join(x for x in (notice, head) if x))}
         hits = _tg_agent_find(rows, a)
         if len(hits) != 1:
@@ -30143,8 +30143,8 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
         _tg_save_agent_map()
         name = hits[0]["name"]
         return {"reply": localefmt.chu(
-            f"🤝 Từ giờ {name} trả lời chat này. Gõ @javis <câu hỏi> để hỏi Javis một câu, /agent off để về Javis.",
-            f"🤝 {name} answers this chat from now on. Type @javis <question> to ask Javis once, /agent off to go back.")}
+            f"🤝 Từ giờ {name} trả lời chat này. Gõ @javis <câu hỏi> để hỏi Civi một câu, /agent off để về Civi.",
+            f"🤝 {name} answers this chat from now on. Type @javis <question> to ask Civi once, /agent off to go back.")}
     res = await _tg_command(cmd, arg, chat, meta)
     if cmd in ("reset", "new", "clear"):
         # The chat's agent conversations live in their own sessions (`_agent_sess_key`): /reset
@@ -30159,14 +30159,14 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
             _tg_quen_sid(s)
     elif cmd in ("agents", "help", "menu", "start") and isinstance(res, dict) and "reply" in res:
         res["reply"] += "\n\n" + localefmt.chu(
-            "/agent <tên> - chọn cộng sự trả lời chat này (/agent off: về Javis) · @<tên> <câu hỏi> - hỏi cộng sự một câu",
-            "/agent <name> - pick the partner that answers this chat (/agent off: back to Javis) · "
+            "/agent <tên> - chọn cộng sự trả lời chat này (/agent off: về Civi) · @<tên> <câu hỏi> - hỏi cộng sự một câu",
+            "/agent <name> - pick the partner that answers this chat (/agent off: back to Civi) · "
             "@<name> <question> - ask a partner once")
     elif cmd == "status" and isinstance(res, dict) and "reply" in res:
         pin = _TG_AGENT_MAP.get(chat_key)
         if pin:
-            res["reply"] += "\n" + localefmt.chu(f"Cộng sự: {pin.get('slug')} (/agent off để về Javis)",
-                                                 f"Partner: {pin.get('slug')} (/agent off to go back to Javis)")
+            res["reply"] += "\n" + localefmt.chu(f"Cộng sự: {pin.get('slug')} (/agent off để về Civi)",
+                                                 f"Partner: {pin.get('slug')} (/agent off to go back to Civi)")
     return res
 
 
@@ -30272,7 +30272,7 @@ def _zalo_ghi_cho(meta) -> str:
 
 
 def _zalo_cau_tu_choi(ma: str) -> str:
-    return ("Bạn chưa được cấp quyền dùng Javis này.\n"
+    return ("Bạn chưa được cấp quyền dùng Civi này.\n"
             f"Mã ghép nối của bạn: {ma}\n"
             "Đưa mã này cho chủ máy để họ cho phép ở trang Kênh.")
 
@@ -30388,7 +30388,7 @@ async def zalo_push_wake(request: Request, conn: str = Query("")):
     """A wake-up from a javis-zalo process this server started: "something landed in my live buffer" or "my Zalo
     connection went up or down" (zalo_push.py). It carries no message; the read loop fetches those through the MCP
     tool as always. Refused unless it comes straight from this machine (no tunnel, no proxy) with this server
-    process's bearer, so a page on the Internet or a javis-zalo of an earlier lifetime cannot make Javis do anything,
+    process's bearer, so a page on the Internet or a javis-zalo of an earlier lifetime cannot make Civi do anything,
     and all a valid call can do is make the loop read one account now."""
     if not _direct_local_request(request):
         return JSONResponse({"ok": False}, status_code=403)
@@ -30459,7 +30459,7 @@ async def zalo_bot_test():
             for cid in ids:
                 try:
                     r = await c.post(url, json={"chat_id": cid,
-                                                "text": "Javis Zalo đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
+                                                "text": "Civi Zalo đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
                     d = r.json() if r.content else {}
                     if d.get("ok"):
                         sent += 1
@@ -30642,7 +30642,7 @@ def _ms_account_secrets() -> list:
 
 
 def _tailnet_only_warning(url: str) -> str:
-    """A warning when the webhook address is a Tailscale name (*.ts.net). Javis's Tailscale mode uses
+    """A warning when the webhook address is a Tailscale name (*.ts.net). Civi's Tailscale mode uses
     `tailscale serve`, which only devices in the owner's tailnet can open, so Zalo or Meta never reach
     it (Zalo reports a timeout, HTTP 408). A test from the server itself succeeds because the server is
     in the tailnet, which hides the cause (2026-11-23, Seul Clinic)."""
@@ -30651,11 +30651,11 @@ def _tailnet_only_warning(url: str) -> str:
         return ""
     return localefmt.chu(
         "Địa chỉ .ts.net của Tailscale chỉ máy trong tailnet của bạn mở được, máy chủ Zalo hay Facebook ở ngoài "
-        "Internet không gọi tới được (Zalo báo lỗi 408). Dùng tên miền riêng trỏ vào Javis (Cài đặt, Tên miền) "
-        "hoặc Cloudflare Tunnel, mở Javis bằng địa chỉ đó rồi mở lại form này.",
+        "Internet không gọi tới được (Zalo báo lỗi 408). Dùng tên miền riêng trỏ vào Civi (Cài đặt, Tên miền) "
+        "hoặc Cloudflare Tunnel, mở Civi bằng địa chỉ đó rồi mở lại form này.",
         "A Tailscale .ts.net address only opens for devices in your tailnet, so Zalo's or Facebook's servers on "
-        "the Internet cannot reach it (Zalo reports HTTP 408). Point your own domain at Javis (Settings, Domain) "
-        "or use a Cloudflare Tunnel, open Javis through that address, then reopen this form.")
+        "the Internet cannot reach it (Zalo reports HTTP 408). Point your own domain at Civi (Settings, Domain) "
+        "or use a Cloudflare Tunnel, open Civi through that address, then reopen this form.")
 
 
 @app.get("/channels/webhook-info")
@@ -30673,9 +30673,9 @@ async def channels_webhook_info(request: Request, channel: str = ""):
         # WeChat takes http on port 80 as well as https, so plain http is a warning in words, not a refusal.
         return {"ok": True, "webhook_url": url, "verify_token": _wc_webhook_token(), "https": True,
                 "warning": "" if url.startswith("https://") else localefmt.chu(
-                    "WeChat chỉ gọi được địa chỉ công khai ở cổng 443 (https) hoặc 80. Mở Javis bằng tên miền "
+                    "WeChat chỉ gọi được địa chỉ công khai ở cổng 443 (https) hoặc 80. Mở Civi bằng tên miền "
                     "HTTPS rồi mở lại form này để lấy đúng địa chỉ.",
-                    "WeChat can only call a public address on port 443 (https) or 80. Open Javis through its "
+                    "WeChat can only call a public address on port 443 (https) or 80. Open Civi through its "
                     "HTTPS domain, then reopen this form to get the right address.")}
     # Optional channel hook (pack channels): `webhook_info(base_url, params) -> dict`, sync or async. A dict with
     # "ok": False is an error; its "status" (default 400) is the HTTP status. The route itself stays owner-only.
@@ -30872,15 +30872,15 @@ async def messenger_oauth_callback(state: str = Query(""), code: str = Query("")
     res = await messenger_oauth.callback(state, code, error, error_description)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã đăng nhập Facebook", "✓ Signed in with Facebook")
-        body = localefmt.chu(f"Tìm thấy {len(res['pages'])} Fanpage. Quay lại tab Javis để chọn Trang muốn nối, "
+        body = localefmt.chu(f"Tìm thấy {len(res['pages'])} Fanpage. Quay lại tab Civi để chọn Trang muốn nối, "
                              "tab này tự đóng.",
-                             f"Found {len(res['pages'])} Page(s). Go back to the Javis tab to pick the Pages to "
+                             f"Found {len(res['pages'])} Page(s). Go back to the Civi tab to pick the Pages to "
                              "connect, this tab closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa đăng nhập được", "⚠ Sign-in did not finish")
         body = str(res.get("error", ""))
     html = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, "
-            "initial-scale=1'><title>Javis</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
+            "initial-scale=1'><title>Civi</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
             "background:#111;color:#eee;text-align:center;padding:72px 16px'>"
             f"<h2>{html_mod.escape(title)}</h2><p>{html_mod.escape(body)}</p>"
             + ("<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>" if res.get("ok") else "")
@@ -30960,7 +30960,7 @@ async def _ms_link_instagram(c, page_id: str, page_token: str, app_id: str, app_
 
 @app.post("/messenger/instagram")
 async def messenger_instagram_toggle(request: Request):
-    """Turn a Page's Instagram on or off in Javis (0.447.0). Off: its messages and comments are dropped."""
+    """Turn a Page's Instagram on or off in Civi (0.447.0). Off: its messages and comments are dropped."""
     try:
         body = await request.json()
     except Exception:
@@ -31006,9 +31006,9 @@ async def messenger_comments_mode(request: Request):
 async def messenger_privacy():
     """Privacy policy and data deletion page for the owner's Meta app (needed to go Live)."""
     try:
-        brand = str(cfgmod.read_settings().get("workspace_name") or "") or "Javis OS"
+        brand = str(cfgmod.read_settings().get("workspace_name") or "") or "CBCC OS"
     except Exception:
-        brand = "Javis OS"
+        brand = "CBCC OS"
     pages = []
     try:
         pages = [(a.get("meta") or {}).get("bot_name") or a.get("label") or ""
@@ -31204,14 +31204,14 @@ async def threads_oauth_callback(state: str = Query(""), code: str = Query(""), 
             threads_oauth._set(state, status="saved", account_id=aid)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã nối Threads", "✓ Threads connected")
-        body = localefmt.chu(f"Đã nối @{res['account'].get('username', '')}. Quay lại tab Javis, tab này tự đóng.",
-                             f"@{res['account'].get('username', '')} is connected. Go back to the Javis tab, "
+        body = localefmt.chu(f"Đã nối @{res['account'].get('username', '')}. Quay lại tab Civi, tab này tự đóng.",
+                             f"@{res['account'].get('username', '')} is connected. Go back to the Civi tab, "
                              "this tab closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa nối được Threads", "⚠ Threads did not connect")
         body = str(res.get("error", ""))
     html = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, "
-            "initial-scale=1'><title>Javis</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
+            "initial-scale=1'><title>Civi</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
             "background:#111;color:#eee;text-align:center;padding:72px 16px'>"
             f"<h2>{html_mod.escape(title)}</h2><p>{html_mod.escape(body)}</p>"
             + ("<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>" if res.get("ok") else "")
@@ -31272,12 +31272,12 @@ async def threads_check(request: Request):
     exp = float(meta.get("token_expires") or 0)
     if exp:
         days = int((exp - time.time()) // 86400)
-        items.append(item("expiry", days > 7 or None, ("Token còn hạn, Javis tự gia hạn", "The token is valid and renews itself"),
+        items.append(item("expiry", days > 7 or None, ("Token còn hạn, Civi tự gia hạn", "The token is valid and renews itself"),
                           localefmt.chu(f"còn {days} ngày", f"{days} days left"),
-                          ("Bật một bot cho kênh này để Javis tự gia hạn, hoặc đăng nhập Threads lại.",
-                           "Turn on a bot for this channel so Javis renews the token, or log in to Threads again.")))
+                          ("Bật một bot cho kênh này để Civi tự gia hạn, hoặc đăng nhập Threads lại.",
+                           "Turn on a bot for this channel so Civi renews the token, or log in to Threads again.")))
     last = float(meta.get("last_webhook") or 0)
-    items.append(item("webhook", True if last else None, ("Threads đã gửi bình luận về Javis", "Threads has sent replies to Javis"),
+    items.append(item("webhook", True if last else None, ("Threads đã gửi bình luận về Civi", "Threads has sent replies to Civi"),
                       localefmt.format_ts(last, "%Y-%m-%d %H:%M") if last else localefmt.chu("chưa nhận lần nào", "none received yet"),
                       ("Trong App Dashboard, Threads API, Webhooks: dán Địa chỉ webhook và Mã xác minh ở thẻ này, đăng ký "
                        "trường replies, rồi chuyển app sang Live. Thử bình luận một bài của bạn để kiểm tra.",
@@ -31301,7 +31301,7 @@ async def threads_uninstall(request: Request):
 
 @app.post("/threads/delete")
 async def threads_delete(request: Request):
-    """The data deletion callback the Threads use case requires. Javis keeps no data about other Threads users
+    """The data deletion callback the Threads use case requires. Civi keeps no data about other Threads users
     beyond the replies in the owner's own inbox, which the owner deletes there."""
     return {"url": _ms_base(request) + "/messenger/privacy", "confirmation_code": secrets.token_hex(8)}
 
@@ -31344,8 +31344,8 @@ async def zalo_oa_webhook(request: Request):
     request no known OA secret key signed is dropped and never handed to a bot.
 
     The drop answers 200, not 401 (2026-11-23, Seul Clinic). Zalo saves a webhook only after the
-    "Kiểm tra" button gets 200 OK, and that test arrives BEFORE Javis can know the OA secret key:
-    Zalo shows the key once the webhook is saved, and the Javis form needs the key to create the
+    "Kiểm tra" button gets 200 OK, and that test arrives BEFORE Civi can know the OA secret key:
+    Zalo shows the key once the webhook is saved, and the Civi form needs the key to create the
     account. A 401 there left the owner stuck on both sides. Nothing reaches a bot either way, so
     a 200 for an unsigned request gives a forger nothing."""
     raw = await _read_capped_body(request)
@@ -31399,14 +31399,14 @@ async def zalo_oa_oauth_callback(state: str = Query(""), code: str = Query(""), 
     res = await zalo_oa_oauth.callback(state, code, oa_id, error, error_description)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã cấp quyền Zalo OA", "✓ Zalo OA access granted")
-        body = localefmt.chu(f"OA {res.get('oa_name') or res.get('oa_id')}. Quay lại tab Javis, tab này tự đóng.",
-                             f"OA {res.get('oa_name') or res.get('oa_id')}. Go back to the Javis tab, this tab "
+        body = localefmt.chu(f"OA {res.get('oa_name') or res.get('oa_id')}. Quay lại tab Civi, tab này tự đóng.",
+                             f"OA {res.get('oa_name') or res.get('oa_id')}. Go back to the Civi tab, this tab "
                              "closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa cấp quyền được", "⚠ Access was not granted")
         body = str(res.get("error", ""))
     html = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, "
-            "initial-scale=1'><title>Javis</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
+            "initial-scale=1'><title>Civi</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
             "background:#111;color:#eee;text-align:center;padding:72px 16px'>"
             f"<h2>{html_mod.escape(title)}</h2><p>{html_mod.escape(body)}</p>"
             + ("<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>" if res.get("ok") else "")
@@ -32069,7 +32069,7 @@ async def _github_team_fix(team: dict, text: str) -> bool:
 def _github_session_info(sid: str) -> dict:
     """Title, the person's latest request, and the engine/model a chat runs on, for the PR, the review and metrics.
 
-    `task` is the latest message the PERSON wrote (not a fix round Javis opened): a chat can hold several jobs, and
+    `task` is the latest message the PERSON wrote (not a fix round Civi opened): a chat can hold several jobs, and
     the chat title only describes the first one."""
     store = get_store()
     row = store.get_session(sid) or {}
@@ -32079,7 +32079,7 @@ def _github_session_info(sid: str) -> dict:
             if m.get("role") != "user":
                 continue
             text = chat_recall.strip_block(str(m.get("content") or "")).strip()
-            if text and not text.startswith("[Javis GitHub]"):
+            if text and not text.startswith("[Civi GitHub]"):
                 task = text
                 break
     except Exception:  # noqa: BLE001
@@ -32203,7 +32203,7 @@ async def telegram_test():
             for cid in ids:
                 try:
                     r = await c.post(f"https://api.telegram.org/bot{t['token']}/sendMessage",
-                                     json={"chat_id": cid, "text": "✅ Javis Telegram đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
+                                     json={"chat_id": cid, "text": "✅ Civi Telegram đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
                     d = r.json()
                     if d.get("ok"):
                         sent += 1
@@ -32328,7 +32328,7 @@ async def _cli_turn(message: str, brain: str, session: str, host: str, progress=
     API engines build the system prompt only when that session is new, and Claude Code / Codex
     resume its native thread), its own `_TG_SID_MAP` entry and its own stored conversation. Sharing
     the plain session made the first turn's prompt stick: a plain turn then `agent=x` ran with
-    Javis's prompt, and `agent=x` then `agent=y` ran with x's. `@` never survives
+    Civi's prompt, and `agent=x` then `agent=y` ran with x's. `@` never survives
     `_cli_sess_key`, so no plain session can collide with an agent one. The reply still names the
     plain session the client sent.
 
@@ -32516,12 +32516,12 @@ async def chat_job_status(job_id: str, request: Request):
 
 @app.post("/chat/external")
 async def chat_external(payload: dict = Body(...)):
-    """Save finished turns of the owner's own Claude Code or Codex session into Javis (owner, 20/11/2026).
+    """Save finished turns of the owner's own Claude Code or Codex session into Civi (owner, 20/11/2026).
 
     Called by `tools/javis-sync/javis_sync.py`, the Claude Code Stop hook and Codex `notify` program, with an API
     token (scope `chat` is enough). Body: {"source": "claude-code"|"codex", "session": id, "project": folder name,
     "turns": [{"id", "user", "assistant"}]}, or {"check": true} to test the URL and token without saving anything.
-    Runs no Javis turn: see `chat_bridge.log_transcript`. 409 when the owner is chatting in that conversation right
+    Runs no Civi turn: see `chat_bridge.log_transcript`. 409 when the owner is chatting in that conversation right
     now (the hook keeps the turns and sends them next time)."""
     if payload.get("check"):
         return {"ok": True, "sources": sorted(chat_bridge.TRANSCRIPT_SOURCES)}
@@ -32538,7 +32538,7 @@ async def telegram_send_file(payload: dict = Body(...)):
     (miễn đăng nhập qua _AUTH_LOCAL_EXACT - request từ ngoài vẫn bị chặn).
     Body: {"path": "<đường dẫn tuyệt đối>", "caption": "<mô tả ngắn>", "chat_id": "<id người hỏi>"}.
     ĐA PHIÊN: có chat_id (và trong whitelist) → gửi ĐÚNG người đang hỏi + dedupe theo phiên họ;
-    thiếu chat_id → gửi chủ bot (ID đầu whitelist) như cũ. Ảnh/tệp Javis tạo trong lượt nay tự đính
+    thiếu chat_id → gửi chủ bot (ID đầu whitelist) như cũ. Ảnh/tệp Civi tạo trong lượt nay tự đính
     kèm về đúng người qua auto-attach (collect_turn_files), nên đường curl này ít khi cần cho chat."""
     path = str((payload or {}).get("path", "")).strip().strip('"')
     caption = str((payload or {}).get("caption", "")).strip()
@@ -32682,7 +32682,7 @@ async def slash_status(session_id: str = Query(""), brain: str = Query("brain"))
 def _doc_muc_luc_bo_nho(brain: str, toi_da: int = 20000) -> dict:
     """Mục lục bộ nhớ dài hạn của brain: `memory/MEMORY.md` + số file chi tiết trong `facts/`.
 
-    Chữ thường `memory/` là cố ý (Linux coi `Memory/` là thư mục khác mà Javis không bao giờ
+    Chữ thường `memory/` là cố ý (Linux coi `Memory/` là thư mục khác mà Civi không bao giờ
     mở - xem CLAUDE.md, mục Long-term memory).
     """
     root = Path(_brain_root(brain))
@@ -32872,7 +32872,7 @@ async def _ve_si_claude_creds():
     """Vòng vệ sĩ ~/.claude/.credentials.json mỗi 5 phút: bản lành thì sao lưu, file hỏng/mất
     thì phục hồi + hô to. Chống vụ "thi thoảng Claude Code tự đăng xuất" (16/08) - tiến trình
     claude bị watchdog giết đúng lúc đang ghi file token là file cụt, CLI coi như chưa đăng
-    nhập. Codex không bị vì token ChatGPT do chính Javis giữ."""
+    nhập. Codex không bị vì token ChatGPT do chính Civi giữ."""
     async def _vong():
         while True:
             try:
@@ -32945,7 +32945,7 @@ async def _warm_mcp_hub():
     để tin nhắn/tool call đầu tiên không phải chờ.
 
     Bản đầu chỉ gọi thẳng `discover_all("full")`, và chính chỗ đó là bệnh (báo cáo 31/08:
-    "khi update rất hay bị mất kết nối với các MCP của Javis, đặc biệt là Pancake POS").
+    "khi update rất hay bị mất kết nối với các MCP của Civi, đặc biệt là Pancake POS").
     `discover_all` đi qua vòng dò của LƯỢT CHAT, tức trần 20 giây mỗi nguồn - đúng con số
     sinh ra để bảo vệ người đang ngồi chờ, nhưng ở đây không có ai chờ cả. Sau một lần cập
     nhật thì pool rỗng, và với bản Docker cache npm/uv cũng mất theo ảnh cũ, nên nguồn nguội
@@ -33117,16 +33117,16 @@ def _codex_config_toml():
 
 
 def _codex_user_mcp_servers():
-    """Top-level MCP servers in the user's own Codex config besides Javis' hub: Codex would call them without the gate.
+    """Top-level MCP servers in the user's own Codex config besides Civi' hub: Codex would call them without the gate.
 
     Only the top level: a restricted Codex process switches each of them off with `-c mcp_servers.<name>.enabled=false`,
     which merges onto the existing table. A server that lives only under another `[profiles.X]` is not loaded by a
-    Javis run (it uses its own profile), and the same override would create a half entry with no command."""
+    Civi run (it uses its own profile), and the same override would create a half entry with no command."""
     return sorted(n for n in ((_codex_config_toml().get("mcp_servers") or {}).keys()) if n != "javis")
 
 
 def _codex_profile_mcp_servers():
-    """MCP servers declared under the profile Javis runs Codex with: an override cannot switch those off safely."""
+    """MCP servers declared under the profile Civi runs Codex with: an override cannot switch those off safely."""
     try:
         prof = ((_codex_config_toml().get("profiles") or {}).get(mcp_hub.codex_profile_name()) or {})
     except Exception:  # noqa: BLE001
@@ -33144,11 +33144,11 @@ def _team_gate_support(provider):
         from claude_sdk_engine import ClaudeSDK
         if not ClaudeSDK.pre_tool_hooks_supported():
             return {"ok": False, "approved_actions": False,
-                    "reason": "bản claude-agent-sdk đang cài chưa có móc PreToolUse nên Javis không chặn được công cụ trước khi chạy"}
+                    "reason": "bản claude-agent-sdk đang cài chưa có móc PreToolUse nên Civi không chặn được công cụ trước khi chạy"}
     if prov == aux_engine.CODEX:
         if not _hub_enabled():
             return {"ok": False, "approved_actions": False,
-                    "reason": "MCP Hub đang tắt nên Codex gọi thẳng các kết nối, không qua cổng duyệt của Javis"}
+                    "reason": "MCP Hub đang tắt nên Codex gọi thẳng các kết nối, không qua cổng duyệt của Civi"}
         # 23/11/2026 (field report, `node_repl`): the user's own top-level Codex servers are switched off for the
         # gated step's process (mcp_hub.dat_codex_team_gated), as a restricted workflow step already does, instead
         # of refusing the whole step. Only a name an override cannot express, or a server under Javis's own profile,
@@ -33157,7 +33157,7 @@ def _team_gate_support(provider):
         extra += _codex_profile_mcp_servers()
         if extra:
             return {"ok": False, "approved_actions": False,
-                    "reason": ("Codex trên máy này có MCP riêng ngoài Javis (" + ", ".join(extra[:5]) + ") mà Javis không "
+                    "reason": ("Codex trên máy này có MCP riêng ngoài Civi (" + ", ".join(extra[:5]) + ") mà Civi không "
                                "tắt riêng cho lượt này được")}
     deny = True
     if prov == aux_engine.GROK_CLI:
@@ -34301,7 +34301,7 @@ def _team_docs_block(team, tools=False):
 
 # 0.449.0: in a team the push happens once the whole JOB is done, not after each member's turn: several members can
 # work in the same worktree at once, and a half-done edit must not be committed. Prompt text stays Vietnamese.
-TEAM_GITHUB_NOTE = ("Trong nhóm: Javis kiểm tra, commit và đẩy lên GitHub khi CẢ VIỆC NHÓM xong (không phải sau từng "
+TEAM_GITHUB_NOTE = ("Trong nhóm: Civi kiểm tra, commit và đẩy lên GitHub khi CẢ VIỆC NHÓM xong (không phải sau từng "
                     "lượt), nên mỗi thành viên để lại worktree ở trạng thái chạy được khi kết thúc phần của mình.")
 TEAM_SKILL_MAX_CHARS = 12000
 
@@ -34462,8 +34462,8 @@ async def teams_import(file: UploadFile = File(...), brain: str = Form("brain"),
                             status_code=400)
     pv = team_bundle.preview(data)
     if not pv.get("ok"):
-        return JSONResponse({"ok": False, "error": localefmt.chu("Đây không phải file team của Javis",
-                                                                 "This is not a Javis team file")}, status_code=400)
+        return JSONResponse({"ok": False, "error": localefmt.chu("Đây không phải file team của Civi",
+                                                                 "This is not a Civi team file")}, status_code=400)
     if preview in ("1", "true"):
         return pv
     ops = team_api.current()
@@ -34532,7 +34532,7 @@ _register_judge_view_part()
 def _dm_reaction_author(sess: dict) -> tuple:
     """(agent_key, config_version) của tác giả câu trả lời trong phiên `sess`. Phiên kênh `agent:<slug>` là của trợ lý đó:
     mã do host tra (ghim của phiên, không thì cấp mã bền cho trợ lý mà KHÔNG bật Cộng hưởng rồi ghim phiên, như nhóm
-    chat cấp mã cho thành viên). Phiên Javis chính: ("", 0). Không tra được (file trợ lý mất, phiên của mã cũ): ("", 0)."""
+    chat cấp mã cho thành viên). Phiên Civi chính: ("", 0). Không tra được (file trợ lý mất, phiên của mã cũ): ("", 0)."""
     persona = workflow_chat.persona_cua_phien(sess or {})
     if not persona or persona[0] != "agent":
         return "", 0
@@ -34636,7 +34636,7 @@ _NOTICE_AXIS = {"should_speak": "needed", "should_silent": "not_needed"}
 
 
 async def _notice_feedback_from_chat(item_id: str, value: str, axis: str) -> None:
-    """An emoji (and the speak/silent axis) the owner put on a notice inside Javis Core's chat, passed to Javis Core's
+    """An emoji (and the speak/silent axis) the owner put on a notice inside Civi's chat, passed to Civi's
     judge like the bell's buttons (0.403.0). Taking a reaction back changes nothing. Never raises."""
     try:
         ax = _NOTICE_AXIS.get(axis, "")
@@ -35428,7 +35428,7 @@ def _pulse_scan_context(key, ctx, now):
                     talk += f"\n# {d.strftime('%d/%m')}\n" + f.read_text(encoding="utf-8", errors="replace")
             talk = talk.strip()
             if talk:
-                parts.append("## Chủ vừa trao đổi với Javis (hôm qua và hôm nay, phần cuối)\n<chat_data>\n"
+                parts.append("## Chủ vừa trao đổi với Civi (hôm qua và hôm nay, phần cuối)\n<chat_data>\n"
                              + talk[-PULSE_CTX_TALK_MAX:] + "\n</chat_data>")
         except Exception as _e:  # noqa: BLE001
             print(f"[pulse ctx talk] {type(_e).__name__}: {_e}", file=sys.stderr)
@@ -35627,7 +35627,7 @@ def _pulse_wake_dm_sync(brain, slug, why="owner_message"):
 
 
 def _pulse_seen_resolve(ctx, ids, session_id):
-    """Chỉ tin CỦA AGENT trong Javis: tin nhóm do agent viết, câu trả lời trong phiên `agent:<slug>`. Trả (ngữ cảnh chuẩn,
+    """Chỉ tin CỦA AGENT trong Civi: tin nhóm do agent viết, câu trả lời trong phiên `agent:<slug>`. Trả (ngữ cảnh chuẩn,
     mã tin, agent_key, mã phiên)."""
     ss, out = get_store(), []
     ctx = str(ctx or "")
@@ -36206,12 +36206,12 @@ def _improvement_loop_engines(root):
     except team_engine.TeamEngineUnavailable as error:
         raise PermissionError(f"engine_unavailable: {error.reason}") from None
     def solve(skill, prompt):
-        system = ("You are a Javis assistant. Follow the skill below exactly.\n\n<skill>\n" + skill +
+        system = ("You are a Civi assistant. Follow the skill below exactly.\n\n<skill>\n" + skill +
                   "\n</skill>\n\nAnswer only in the format the skill asks for.")
         return _improvement_text_call(system, prompt, "improvement-loop-solve-" + __import__("secrets").token_hex(4))
 
     def improve(instructions):
-        return _improvement_text_call("You improve skills for the Javis assistant. Keep the skill's language and "
+        return _improvement_text_call("You improve skills for the Civi assistant. Keep the skill's language and "
                                       "style.", instructions, "improvement-loop-improve-" + __import__("secrets").token_hex(4))
     return solve, improve
 
@@ -36734,7 +36734,7 @@ async def plan_limits_get(goi: int = 0):
     Grok Build and Antigravity report no meter, so theirs only turns red once a turn was refused.
     `goi=1` (the popover opening) also names each plan: Claude by the name Anthropic gives it now
     (the profile copy Claude Code keeps in `.claude.json`, falling back to `claude auth status`), ChatGPT
-    from the sign-in Javis holds, Grok from its own auth file. Antigravity keeps no plan name."""
+    from the sign-in Civi holds, Grok from its own auth file. Antigravity keeps no plan name."""
     import plan_limits
     await asyncio.to_thread(plan_limits.quet_codex)
     d = await asyncio.to_thread(plan_limits.doc)

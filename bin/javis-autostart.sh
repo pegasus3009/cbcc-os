@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# JAVIS OS - macOS auto-start (LaunchAgent) installer
+# CBCC OS - macOS auto-start (LaunchAgent) installer
 #   ./bin/javis-autostart.sh install     # start at login (default)
 #   ./bin/javis-autostart.sh uninstall    # remove
 #
@@ -29,7 +29,7 @@ if [ "${ACTION}" = "uninstall" ]; then
   launchctl unload "${PLIST}" 2>/dev/null || true
   launchctl unload "${OPEN_PLIST}" 2>/dev/null || true
   rm -f "${PLIST}" "${OPEN_PLIST}"
-  echo "JAVIS OS auto-start removed."
+  echo "CBCC OS auto-start removed."
   exit 0
 fi
 
@@ -73,7 +73,7 @@ PLISTEOF
 
 launchctl unload "${PLIST}" 2>/dev/null || true
 launchctl load "${PLIST}"
-echo "JAVIS OS auto-start installed -> http://127.0.0.1:${PORT}"
+echo "CBCC OS auto-start installed -> http://127.0.0.1:${PORT}"
 
 launchctl unload "${OPEN_PLIST}" 2>/dev/null || true
 if [ "${JAVIS_AUTOSTART_OPEN:-1}" = "0" ]; then

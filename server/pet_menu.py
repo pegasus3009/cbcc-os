@@ -1,4 +1,4 @@
-"""The owner's own mascot menu (dashboard/pet-menu.js): which Javis features the pet opens, in which order.
+"""The owner's own mascot menu (dashboard/pet-menu.js): which Civi features the pet opens, in which order.
 
 Owner, 2026-11-05: "Chỉ cần thêm và sắp xếp vị trí thôi là ok rồi. Và cho phần này vào trong phần cài đặt linh vật."
 So a save may only ADD features and REORDER them. Renaming, changing an icon or an action, removing and

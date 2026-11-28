@@ -3,7 +3,7 @@
 Vì sao module này tồn tại, và vì sao thiết kế cũ sai:
 
 Bản trước bắt người vận hành KHAI TRƯỚC hạn mức của từng model rồi mới bảo vệ được. Nghĩa
-là Javis chỉ đỡ được nhà cung cấp nào đã có người ngồi tra tài liệu và điền số. Cắm model
+là Civi chỉ đỡ được nhà cung cấp nào đã có người ngồi tra tài liệu và điền số. Cắm model
 mới, hoặc nhà cung cấp đổi hạn mức, là lại thủng.
 
 Nhưng chính câu báo lỗi đã chứa sự thật chính xác nhất:

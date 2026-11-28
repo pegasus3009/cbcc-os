@@ -2,7 +2,7 @@
 
 Owner request 2026-10-22: "khi nhắn tin bot có thể quyết định nhắn nhiều tin ngắn cho khách chứ không gom vào 1 tin dài
 rất khó đọc, phần này bot tự quyết định được". The Agent decides: it writes a line holding only `SPLIT_MARK` between the
-messages, the channel sends each part as its own message. Javis never splits on its own (a blank line inside one
+messages, the channel sends each part as its own message. Civi never splits on its own (a blank line inside one
 message is normal writing), it only honours the marker.
 
 Which channels send parts separately is the capability table `CHANNELS` (issue #1833: personal Zalo was the only

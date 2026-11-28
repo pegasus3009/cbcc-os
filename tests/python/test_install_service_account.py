@@ -1,8 +1,8 @@
-"""A fresh install started by root runs Javis as a regular account, not as root (owner, 2026-11-12).
+"""A fresh install started by root runs Civi as a regular account, not as root (owner, 2026-11-12).
 
     python tests/run.py install_service_account      (no network; needs bash)
 
-At Full access Javis lets Claude Code run any command without asking, and Claude Code refuses that mode under root:
+At Full access Civi lets Claude Code run any command without asking, and Claude Code refuses that mode under root:
 on a root install every Claude turn died with "SDK engine: ProcessError: Command failed with exit code 1". install.sh
 now creates a regular account for the service, and update.sh pulls and installs as the account that owns the folder.
 
@@ -31,7 +31,7 @@ check("install.sh parses (bash -n)", subprocess.run(["bash", "-n", str(ROOT / "i
 check("update.sh parses (bash -n)", subprocess.run(["bash", "-n", str(ROOT / "update.sh")]).returncode == 0)
 
 # ---- 1. install.sh: which account runs Javis ----
-_start = INSTALL.index("# --- 0. Which account runs Javis ---")
+_start = INSTALL.index("# --- 0. Which account runs Civi ---")
 _end = INSTALL.index('pick_run_user "$@"')
 PICK = INSTALL[_start:_end]
 
@@ -177,7 +177,7 @@ check("without systemd the server starts as the account, outside this terminal's
       "exec $DETACH runuser -u \"$RUN_AS\"" in INSTALL and "</dev/null >/dev/null 2>&1 &" in INSTALL)
 check("as_user gives the command the account's own HOME",
       'runuser -u "$RUN_AS" -- env HOME="$RUN_HOME"' in INSTALL)
-check("Javis never sets IS_SANDBOX by itself", "IS_SANDBOX=1" not in INSTALL.replace("IS_SANDBOX=1 is in .env", "")
+check("Civi never sets IS_SANDBOX by itself", "IS_SANDBOX=1" not in INSTALL.replace("IS_SANDBOX=1 is in .env", "")
       .replace("IS_SANDBOX=1 flag", "") and "IS_SANDBOX" not in UPDATE)
 
 # ---- 3. update.sh: root updates the files as the account that owns them ----

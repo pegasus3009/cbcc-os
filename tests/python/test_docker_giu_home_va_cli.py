@@ -10,7 +10,7 @@ Hai báo cáo 16/08:
    thư mục đó vào /data/home (volume sẵn có, KHÔNG cần user sửa compose).
 2. "Người mới cài không có codex... kết nối được nhưng không sử dụng được" - hai lỗ:
    image từng phát hành với codex cài best-effort (lỗi bị nuốt bằng `|| echo`), và thẻ
-   Codex báo "Đã kết nối" thuần theo OAuth token (Javis tự lo, không cần binary) nên
+   Codex báo "Đã kết nối" thuần theo OAuth token (Civi tự lo, không cần binary) nên
    thiếu binary vẫn xanh, vào chat mới vỡ. Fix: build thiếu codex phải ĐỎ, và thẻ
    Models lộ cli_found để cảnh báo ngay tại chỗ.
 """

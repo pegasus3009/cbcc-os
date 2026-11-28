@@ -1,13 +1,13 @@
 """A reminder or loop made in a partner chat reports to that chat and runs as that assistant.
 
-Customer report 2026-11-04: an auto-post job set up in a partner (agent) chat sent its failures to Javis Core. Three
+Customer report 2026-11-04: an auto-post job set up in a partner (agent) chat sent its failures to Civi. Three
 causes, three fixes:
 
-1. javis_schedule left `chat_id` empty (an agent chat never told the model its `web:<id>`), so reports went to Javis
+1. javis_schedule left `chat_id` empty (an agent chat never told the model its `web:<id>`), so reports went to Civi
    Core. The tool now takes the chat from the turn the host set, and the agent prompt states the id.
-2. The job forgot which assistant made it and ran on the plain Javis prompt. It now carries `agent` and runs as that
+2. The job forgot which assistant made it and ran on the plain Civi prompt. It now carries `agent` and runs as that
    assistant (prompt, memory, owner rules), its JAVIS_LESSON lines going to the assistant's memory.
-3. The incident desk always posted to Javis Core. A report now names the chat the job came from and the desk's
+3. The incident desk always posted to Civi. A report now names the chat the job came from and the desk's
    messages go there.
 
 No engine, network or server: fakes record what they receive.
@@ -161,12 +161,12 @@ _real_engine = reminders.claude_engine
 reminders.claude_engine = FakeCli
 try:
     body, err = asyncio.run(feature._run_task(BRAIN, "Đăng poster.", "full", agent="dang-bai"))
-    check("run as the assistant: its prompt, not Javis's", seen[-1] == "SYS-AGENT dang-bai")
+    check("run as the assistant: its prompt, not Civi's", seen[-1] == "SYS-AGENT dang-bai")
     check("lesson lines stripped from the posted result", body == "Đã đăng poster." and finished)
     body2, _ = asyncio.run(feature._run_task(BRAIN, "Đăng poster.", "full", agent="da-xoa"))
-    check("assistant gone -> plain Javis, job still runs", seen[-1] == "SYS-JAVIS" and "JAVIS_LESSON" in body2)
+    check("assistant gone -> plain Civi, job still runs", seen[-1] == "SYS-JAVIS" and "JAVIS_LESSON" in body2)
     asyncio.run(feature._run_task(BRAIN, "Nhắc gọi khách.", "full"))
-    check("no assistant -> plain Javis as before", seen[-1] == "SYS-JAVIS")
+    check("no assistant -> plain Civi as before", seen[-1] == "SYS-JAVIS")
 finally:
     reminders.claude_engine = _real_engine
 
@@ -245,7 +245,7 @@ async def _desk_run(d, **kw):
 asyncio.run(_desk_run(desk, ref="r_1", title="Đăng poster", error="api key invalid", chat="web:s-partner"))
 check("incident notice goes to the job's chat", posts and posts[-1][1] == "web:s-partner")
 asyncio.run(_desk_run(desk, ref="r_2", title="Nhắc", error="api key invalid"))
-check("no chat -> empty chat (the host routes it to Javis Core)", posts[-1][1] == "")
+check("no chat -> empty chat (the host routes it to Civi)", posts[-1][1] == "")
 check("the incident keeps its chat on the list",
       any(i.get("ref") == "r_1" and i.get("chat") == "web:s-partner" for i in desk.list("b")))
 old = idk.IncidentDesk(idk.IncidentDeps(state_dir=lambda: _old_dir,

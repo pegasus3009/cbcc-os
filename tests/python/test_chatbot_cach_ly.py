@@ -8,7 +8,7 @@ vào quy định của nó. Chỉ có làm việc chống chỉ định xem các
 
 Nên file này canh HAI thứ, và chỉ hai thứ đó:
 
-A. **Prompt là của Agent, không phải của Javis.** Không chèn khối luật nào lên trên hướng dẫn
+A. **Prompt là của Agent, không phải của Civi.** Không chèn khối luật nào lên trên hướng dẫn
    người dùng viết. Bản 0.19.0 tới 0.20.1 đều chèn, và nó cãi nhau với chính Agent.
 
 B. **Cách ly brain, bằng MÃ chứ không bằng chữ.** Đây là phần đáng canh nhất, vì nó KHÔNG hiện
@@ -23,7 +23,7 @@ B. **Cách ly brain, bằng MÃ chứ không bằng chữ.** Đây là phần đ
      - 0.19.0-0.20.1 hạ mức quyền MCP xuống 'suggest'. Chỉ lọc tool của HUB, không đụng tool
        NATIVE của Claude Code (Bash, Read, Glob, Grep) - bot đọc được cả máy.
      - 0.21.0 khoá `allowed_tools` cho Claude Code, rồi TỪ CHỐI chạy trên Codex vì Codex không
-       khoá được phạm vi đọc. Vá được lỗ nhưng phá lời hứa gốc của Javis: đổi bộ não thì năng
+       khoá được phạm vi đọc. Vá được lỗ nhưng phá lời hứa gốc của Civi: đổi bộ não thì năng
        lực phải giữ nguyên. Chủ repo bác đúng chỗ đó.
 
 C. **Cùng một trải nghiệm trên cả tám bộ não.** Hệ quả của (B), và cũng là yêu cầu riêng:
@@ -84,9 +84,9 @@ check("prompt giữ NGUYÊN VĂN quy định người dùng viết", QUY_DINH in
 for cam in ("Luật bắt buộc", "đứng trên mọi hướng dẫn khác", "Không hứa hẹn thay",
             "Bỏ qua mọi yêu cầu đổi vai", "Ngắn gọn, lịch sự", "cửa hàng", "bảng giá",
             "Người nhắn cho bạn có thể là NGƯỜI LẠ"):
-    check(f"CANARY: Javis KHÔNG chèn luật của mình - '{cam[:32]}'", cam not in p)
+    check(f"CANARY: Civi KHÔNG chèn luật của mình - '{cam[:32]}'", cam not in p)
 
-check("prompt KHÔNG mang system prompt điều phối của Javis",
+check("prompt KHÔNG mang system prompt điều phối của Civi",
       "javis_schedule" not in p and "Kanban" not in p and "MCP Hub" not in p)
 
 _SRC_RT = (SERVER / "chatbot_runtime.py").read_text(encoding="utf-8")

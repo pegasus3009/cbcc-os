@@ -1,4 +1,4 @@
-"""Plugin javis-workflow: Javis tra được lịch sử chạy quy trình từ mọi engine.
+"""Plugin javis-workflow: Civi tra được lịch sử chạy quy trình từ mọi engine.
 
     python tests/run.py javis_workflow_plugin
 """

@@ -11,7 +11,7 @@ và đó là lý do chính chúng sửa code chính xác.
 Thiết kế học từ Hermes Agent (github.com/NousResearch/hermes-agent, giấy phép MIT):
 `tools/fuzzy_match.py` (chuỗi chiến lược khớp mờ), `tools/file_tools.py` (đọc có số dòng,
 lỗi dạy được model), `tools/file_operations_lint.py` (chỉ báo lỗi do lần sửa sinh ra),
-`tools/file_tools_write_guards.py` (chặn ghi đè file chưa đọc). Viết lại theo kiểu Javis,
+`tools/file_tools_write_guards.py` (chặn ghi đè file chưa đọc). Viết lại theo kiểu Civi,
 không chép nguyên khối.
 
 Module này KHÔNG biết gì về hub, quyền hay đường dẫn an toàn: nó nhận đường dẫn ĐÃ được

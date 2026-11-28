@@ -646,7 +646,7 @@ class TeamStore:
             return self._drop_member(c, team_id, agent_key, "removed", by, time.time())
 
     def mark_agent_gone(self, brain_id: str, agent_key: str) -> list:
-        """Agent bị xoá khỏi Javis (mã nghỉ): mọi nhóm của brain đánh dấu `agent_gone`. Trả danh sách nhóm bị ảnh hưởng."""
+        """Agent bị xoá khỏi Civi (mã nghỉ): mọi nhóm của brain đánh dấu `agent_gone`. Trả danh sách nhóm bị ảnh hưởng."""
         out = []
         now = time.time()
         with self._Tx(self) as c:
