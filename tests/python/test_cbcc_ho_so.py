@@ -1,0 +1,126 @@
+"""CBCC OS - plugin Hồ sơ công vụ (cbcc-ho-so).
+
+Kỳ vọng:
+  - bậc theo QĐ 368: HN/TP.HCM cao hơn nơi khác 1 bậc; kiêm nhiệm lấy bậc và quyền cao nhất;
+  - công chức không giữ chức vụ: không có bậc, quyền soạn thảo;
+  - bộ công cụ theo quyền và lĩnh vực, đánh dấu skill đã cài;
+  - lưu: ghi ho-so.json, memory/facts/ho-so-cong-vu.md, một dòng MEMORY.md (không lặp), lịch sử đổi chức vụ;
+  - thiếu trường bắt buộc hoặc mã chức vụ lạ: không ghi gì;
+  - đăng ký tool và đủ đường trang qua PluginContext thật.
+
+Chạy:
+    python tests/run.py cbcc_ho_so
+"""
+from _paths import ROOT, SERVER  # noqa: E402,F401
+import importlib.util
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import plugins_host  # noqa: E402
+
+fails = []
+
+
+def check(name, cond, extra=""):
+    print(("ok   " if cond else "FAIL ") + name + (f"  {extra}" if extra and not cond else ""))
+    if not cond:
+        fails.append(name)
+
+
+DIR = ROOT / "system/plugins/cbcc-ho-so"
+spec = importlib.util.spec_from_file_location("cbcc_ho_so_plugin", DIR / "plugin.py")
+h = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(h)
+
+# ---- vùng ----
+check("TP Hồ Chí Minh là HN/HCM", h.la_hn_hcm("TP Hồ Chí Minh") and h.la_hn_hcm("Thành phố Hà Nội") and h.la_hn_hcm("TP.HCM"))
+check("Đồng Nai không phải HN/HCM", not h.la_hn_hcm("Đồng Nai"))
+
+# ---- bậc, quyền ----
+pt = h.phan_tich({"tinh": "TP Hồ Chí Minh", "chuc_vu": ["chu-tich-ubnd"], "linh_vuc": []})
+check("Chủ tịch UBND phường TP.HCM: bậc 6, chủ trì", pt["bac"] == 6 and pt["quyen"] == "chu-tri", str(pt))
+pt = h.phan_tich({"tinh": "Đồng Nai", "chuc_vu": ["chu-tich-ubnd"], "linh_vuc": []})
+check("Chủ tịch UBND xã tỉnh khác: bậc 7", pt["bac"] == 7)
+pt = h.phan_tich({"tinh": "TP Hồ Chí Minh", "chuc_vu": ["pho-phong-ubnd", "uv-bch"], "linh_vuc": []})
+check("kiêm nhiệm: lấy bậc cao nhất (8)", pt["bac"] == 8)
+pt = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["cong-chuc"], "linh_vuc": ["Đất đai, địa chính"]})
+check("công chức: không bậc, quyền soạn thảo", pt["bac"] is None and pt["quyen"] == "soan-thao")
+bo = [m["skill"] for m in pt["bo_cong_cu"]]
+check("công chức địa chính: có skill chung, soạn thảo và thẩm định NN&MT",
+      {"dv-ho-so-cong-vu", "dv-tiep-nhan-van-ban-den", "dv-soan-ke-hoach-trien-khai", "dv-tham-dinh-ho-so-nnmt"} <= set(bo), str(bo))
+check("công chức: không có skill tổng hợp giao ban của lãnh đạo", "dv-tong-hop-giao-ban" not in bo)
+pt = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["chu-tich-ubnd"], "linh_vuc": []})
+check("lãnh đạo: có tổng hợp giao ban, kiểm căn cứ thẩm quyền",
+      {"dv-tong-hop-giao-ban", "dv-kiem-tra-can-cu-tham-quyen"} <= {m["skill"] for m in pt["bo_cong_cu"]})
+check("mọi mã chức vụ trong danh mục có quyền hợp lệ",
+      all(c["quyen"] in h.DANH_MUC["quyen"] for c in h.DANH_MUC["chuc_vu"]))
+
+# ---- lưu ----
+VAULT = Path(tempfile.mkdtemp(prefix="cbcc-hoso-"))
+(VAULT / "memory").mkdir()
+(VAULT / "memory/MEMORY.md").write_text("# MEMORY\n- [Cũ](facts/cu.md) - giữ nguyên\n", encoding="utf-8")
+(VAULT / "skills/dv-tiep-nhan-van-ban-den").mkdir(parents=True)
+(VAULT / "skills/dv-tiep-nhan-van-ban-den/SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+
+kq = h.luu(str(VAULT), {"don_vi": "UBND phường X"}, ngay="2026-12-01")
+check("thiếu trường: từ chối, không ghi", not kq["ok"] and not (VAULT / "Javis/cbcc/ho-so.json").exists(), str(kq))
+kq = h.luu(str(VAULT), {"don_vi": "UBND phường X", "tinh": "TP Hồ Chí Minh", "khoi": "ubnd", "chuc_vu": ["khong-co"]})
+check("mã chức vụ lạ: từ chối", not kq["ok"])
+
+hs = {"don_vi": "UBND phường X", "tinh": "TP Hồ Chí Minh", "khoi": "ubnd", "co_quan": "Phòng Kinh tế, Hạ tầng và Đô thị",
+      "chuc_vu": ["truong-phong-ubnd"], "vi_tri_viec_lam": "Trưởng phòng", "linh_vuc": ["Đầu tư công"],
+      "zalo_chinh": "Nguyễn A", "so_cccd": "012345678901"}
+kq = h.luu(str(VAULT), hs, ngay="2026-12-01")
+check("lưu hợp lệ", kq["ok"], str(kq))
+check("không lưu trường lạ (CCCD)", "so_cccd" not in json.dumps(json.loads((VAULT / "Javis/cbcc/ho-so.json").read_text(encoding="utf-8"))))
+md = (VAULT / "memory/facts/ho-so-cong-vu.md").read_text(encoding="utf-8")
+check("tệp memory có frontmatter type: user", md.startswith("---\ntype: user"))
+check("tệp memory ghi bậc 8 theo QĐ 368", "Bậc 8 theo QĐ 368-QĐ/TW" in md, md)
+check("tệp memory: VTVL tự khai ghi chưa xác nhận", "chưa xác nhận" in md)
+mem = (VAULT / "memory/MEMORY.md").read_text(encoding="utf-8")
+check("MEMORY.md thêm đúng một dòng, giữ dòng cũ", mem.count("facts/ho-so-cong-vu.md") == 1 and "facts/cu.md" in mem)
+check("skill đã cài được đánh dấu",
+      any(m["skill"] == "dv-tiep-nhan-van-ban-den" and m["da_cai"] for m in kq["phan_tich"]["bo_cong_cu"]))
+
+hs["chuc_vu"] = ["pho-chu-tich-ubnd"]
+h.luu(str(VAULT), hs, ngay="2026-12-15")
+mem = (VAULT / "memory/MEMORY.md").read_text(encoding="utf-8")
+check("lưu lần hai không lặp dòng MEMORY.md", mem.count("facts/ho-so-cong-vu.md") == 1)
+d = h.doc(str(VAULT))
+check("lịch sử ghi đổi chức vụ", len(d["lich_su"]) == 2 and "đổi chức vụ" in d["lich_su"][1]["tom_tat"], str(d["lich_su"]))
+md = (VAULT / "memory/facts/ho-so-cong-vu.md").read_text(encoding="utf-8")
+check("memory giữ ngày tạo, cập nhật ngày mới", "created: 2026-12-01" in md and "updated: 2026-12-15" in md)
+
+# ---- tool ----
+
+
+class Ctx:
+    vault_root = str(VAULT)
+
+
+out = h._tool({"op": "xem"}, Ctx())
+check("tool xem: có bậc 7 (Phó Chủ tịch, TP.HCM)", "Bậc: 7" in out, out[:200])
+check("tool danh_muc", "chu-tich-ubnd" in h._tool({"op": "danh_muc"}, Ctx()))
+
+
+class Rong:
+    vault_root = ""
+
+
+check("tool không có brain: báo lỗi", h._tool({"op": "xem"}, Rong()).startswith("ERROR"))
+
+# ---- đăng ký ----
+ctx = plugins_host.PluginContext("cbcc-ho-so", "bundled", DIR, str(VAULT))
+h.register(ctx)
+check("đăng ký tool cbcc_ho_so", any((t.get("name") or t.get("fn")) == "cbcc_ho_so" for t in ctx._tools))
+duong = {r.get("path") for r in ctx._http}
+check("đủ đường trang và API", {"", "api/danh-muc", "api/ho-so", "api/xem-truoc", "api/luu"} <= duong, str(duong))
+check("không đường nào công khai", not any(r.get("public") for r in ctx._http))
+check("trang HTML có 6 bước", (DIR / "page.html").read_text(encoding="utf-8").count('data-buoc="') == 6)
+
+if fails:
+    print(f"\nFAIL - test_cbcc_ho_so: {len(fails)} lỗi: {fails}")
+    sys.exit(1)
+print("\nOK - test_cbcc_ho_so: tất cả pass")

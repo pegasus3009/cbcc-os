@@ -1,7 +1,7 @@
 {
-  "name": "Javis OS",
-  "short_name": "Javis",
-  "description": "Javis - trợ lý AI cá nhân báo cáo kinh doanh và cuộc sống",
+  "name": "CBCC OS",
+  "short_name": "CBCC OS",
+  "description": "CBCC OS - trợ lý AI công vụ cho cán bộ, công chức, viên chức cấp xã, phường",
   "id": "/",
   "start_url": "/",
   "scope": "/",

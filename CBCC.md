@@ -2,23 +2,37 @@
 
 Trợ lý AI công vụ cho cán bộ, công chức, viên chức UBND xã, phường (mô hình chính quyền địa phương 2 cấp). Bản fork của Javis OS, giấy phép MIT.
 
-**Trạng thái: 0.0 thử nghiệm.** Chạy như Javis OS 0.646.0, cộng các thay đổi dưới đây.
+**Trạng thái: 0.1 thử nghiệm.** Chạy trên nền Javis OS 0.646.0, cộng các thay đổi dưới đây.
 
 ## Đã đổi so với Javis OS
-| Hạng mục | Thay đổi |
-|---|---|
-| Kho cài đặt | Mặc định là **Kho CBCC OS** (`pegasus3009/cbcc-store`) thay cho Javis Store |
-| Zalo | Kết nối Zalo mặc định **Chỉ đọc** (Javis: Toàn quyền) |
-| Plugin mới `cbcc-zalo-guard` | Rào Zalo công vụ: chặn gửi tin khi chưa cho phép, ngoài lượt chat của chủ máy, tới nhóm ngoài danh sách, quá số tin mỗi giờ; chỉ đọc lịch sử các nhóm công việc đã chọn |
+| Hạng mục | Thay đổi | Bản |
+|---|---|---|
+| Kho cài đặt | Mặc định là **Kho CBCC OS** (`pegasus3009/cbcc-store`, công khai) thay cho Javis Store | 0.0 |
+| Zalo | Kết nối Zalo mặc định **Chỉ đọc** (Javis: Toàn quyền) | 0.0 |
+| Plugin `cbcc-zalo-guard` | Rào Zalo công vụ: chặn gửi tin khi chưa cho phép, ngoài lượt chat của chủ máy, tới nhóm ngoài danh sách, quá số tin mỗi giờ; chỉ đọc lịch sử các nhóm công việc đã chọn | 0.0 |
+| Plugin `cbcc-ho-so` | **Hồ sơ công vụ**: trang khai báo 6 bước `/ext/cbcc-ho-so/` (đơn vị, khối và cơ quan, chức vụ, vị trí việc làm, lĩnh vực, xem trước bộ công cụ); tự tính bậc theo QĐ 368-QĐ/TW, quyền trong quy trình, đề xuất skill. Ghi vào bộ nhớ nên mọi lượt chat đều biết người dùng là ai. Tool `cbcc_ho_so` cho mọi engine | 0.1 |
+| Cài đặt lần đầu | Xong trình cài đặt là chuyển thẳng tới trang khai báo hồ sơ công vụ | 0.1 |
+| Tên, logo | Tiêu đề, thanh trên, thanh bên, ứng dụng cài trên điện thoại (PWA), trình cài Windows đổi thành **CBCC OS**; logo mới | 0.1 |
+| Connector ẩn mặc định | Bản cài mới ẩn: Botcake, Google Ads, Google Analytics, Search Console, Substack, Cloudflare. Cài lại được từng cái ở trang Kết nối | 0.1 |
+| Kênh cập nhật | Nút Cập nhật, kiểm tra bản mới, bộ cài lấy mã từ **`pegasus3009/cbcc-os`**, không từ Javis gốc (kéo từ Javis gốc sẽ ghi đè mọi thay đổi công vụ) | 0.1 |
+| Bộ cài Windows | Cài vào `%USERPROFILE%\CBCCOS`, AppId riêng, tên CBCC OS | 0.1 |
 
 Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
 
-## Cài bản 0.0
-1. Cài như Javis OS (bộ cài Windows, macOS, Docker: xem phần README của Javis), nhưng lấy mã từ repo này.
-2. Cài gói **CBCC OS cơ bản** từ Kho cài đặt (Kho CBCC OS, công khai, không cần cấu hình) vào brain đang dùng.
-3. Nói với trợ lý "khai báo hồ sơ công vụ": skill `dv-ho-so-cong-vu` hỏi lần lượt rồi ghi `memory/facts/ho-so-cong-vu.md` và một dòng trỏ tới nó trong `memory/MEMORY.md`.
-4. Kết nối Zalo bằng **tài khoản phụ**, giữ mức Chỉ đọc. Khai báo nhóm công việc:
-   `<brain>/Javis/cbcc/zalo-guard.json`
+## Cài đặt
+**Điều kiện:** repo `pegasus3009/cbcc-os` phải để **công khai**. Bộ cài và nút Cập nhật tải mã từ repo này mà không có token.
+
+**Windows** (sau khi CI đóng bộ cài lên release `desktop` của repo này):
+```powershell
+irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
+```
+Hoặc tải `JavisOS-Setup.exe` ở trang Releases (tên tệp giữ như Javis trong bản 0.1).
+
+**Sau khi cài:**
+1. Trình cài đặt lần đầu: đặt tài khoản, chọn mô hình AI, bấm "Tiếp: khai báo hồ sơ công vụ".
+2. Khai báo hồ sơ 6 bước. Sửa lại bất cứ lúc nào tại `/ext/cbcc-ho-so/` hoặc trang Plugin, nút "Mở trang".
+3. Kho cài đặt: cài gói **CBCC OS cơ bản**.
+4. Kết nối Zalo bằng **tài khoản phụ**, giữ mức Chỉ đọc. Khai báo nhóm công việc trong `<brain>/Javis/cbcc/zalo-guard.json`:
    ```json
    {"cho_phep_gui": false, "gui_toi_da_moi_gio": 10,
     "nhom_duoc_phep": [{"id": "<threadId>", "ten": "Nhóm điều hành UBND"}]}
@@ -26,14 +40,17 @@ Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
    Hoặc nhờ trợ lý: "thêm nhóm X vào danh sách được phép" (tool `cbcc_zalo_guard`). Quyền gửi (`cho_phep_gui`) chỉ người dùng sửa tay.
 
 ## Giới hạn đã biết
-- Rào Zalo không phân biệt được "người dùng đã bấm đồng ý" với "model tự gửi trong lượt chat của chủ". Chốt chặn chính vẫn là mức quyền kết nối: để Chỉ đọc nếu không thật cần gửi.
-- Đọc bộ đệm tin chung (`zalo_get_messages`) không lọc theo nhóm: vì vậy tài khoản phụ chỉ nên tham gia nhóm công việc.
-- Tên sản phẩm, logo, giao diện vẫn là Javis; màn hình khai báo hồ sơ công vụ chưa có (bản 0.1).
+- **Không cài chung một máy với Javis OS**: hai bản dùng chung cổng 7777 và tên mục tự khởi động `JavisOS`.
+- Trang hồ sơ công vụ lưu vào **brain mặc định**; tool `cbcc_ho_so` lưu vào brain của lượt chat.
+- Bộ cài vẫn tên `JavisOS-Setup.exe`, bản cho macOS chưa đổi tên; linh vật ngôi sao của Javis vẫn hiện ở thanh bên (đổi được trong Cài đặt).
+- Phần lớn chữ trong giao diện vẫn gọi trợ lý là "Javis"; trợ lý Core đặt tên lại được ngay trong chat.
+- Rào Zalo không phân biệt "người dùng bấm đồng ý" với "model tự gửi trong lượt chat của chủ". Chốt chặn chính vẫn là mức quyền kết nối.
+- Đọc bộ đệm tin chung (`zalo_get_messages`) không lọc theo nhóm: tài khoản phụ chỉ nên tham gia nhóm công việc.
 
 ## Lộ trình
 | Bản | Nội dung |
 |---|---|
-| 0.0 (hiện tại) | Kho CBCC OS, Zalo Chỉ đọc, Rào Zalo, gói cơ bản (skill tiếp nhận văn bản đến) |
-| 0.1 | Plugin hồ sơ công vụ, màn hình khai báo 6 bước, đổi tên và logo, ẩn module bán hàng, bộ cài riêng |
-| 0.2 | Đủ 6 skill gói cơ bản, Xưởng năng lực cho Admin |
+| 0.0 | Kho CBCC OS, Zalo Chỉ đọc, Rào Zalo, gói cơ bản |
+| 0.1 (hiện tại) | Hồ sơ công vụ và trang khai báo 6 bước, đổi tên và logo, ẩn connector bán hàng, kênh cập nhật và bộ cài Windows riêng |
+| 0.2 | Đủ 6 skill gói cơ bản, Xưởng năng lực cho Admin, đổi tên tệp bộ cài, chạy song song được với Javis |
 | 0.3 | Vòng cơ quan: kho văn bản đơn vị, gói đơn vị |

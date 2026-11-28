@@ -75,9 +75,9 @@ check("CANARY: macOS launcher hands an installed Javis to bin/javis-start.sh (op
       'exec "${JAVIS_HOME}/bin/javis-start.sh"' in launcher)
 
 # ---- one folder, agreed on everywhere ----
-check("installer CodeDir and bootstrap.ps1 default agree on %USERPROFILE%\\JavisOS",
-      "ExpandConstant('{%USERPROFILE}') + '\\JavisOS'" in iss
-      and '(Join-Path $env:USERPROFILE "JavisOS")' in boot)
+check("installer CodeDir and bootstrap.ps1 default agree on %USERPROFILE%\\CBCCOS (CBCC OS)",
+      "ExpandConstant('{%USERPROFILE}') + '\\CBCCOS'" in iss
+      and '(Join-Path $env:USERPROFILE "CBCCOS")' in boot)
 check("macOS launcher and bootstrap.sh agree on ~/JavisOS",
       'JAVIS_HOME="${JAVIS_HOME:-$HOME/JavisOS}"' in launcher and 'JAVIS_HOME="${JAVIS_HOME:-$HOME/JavisOS}"' in boot_sh)
 check("Windows wizard does not ask for a folder (the clone path is fixed)", "DisableDirPage=yes" in iss)
@@ -179,9 +179,9 @@ check("winget installs skip the Microsoft Store source and run quietly under a c
 check("vendor installers answer in plain text, not CLIXML", "-OutputFormat Text -EncodedCommand $enc" in install_ps1)
 check("CI runs the real Setup.exe and checks the lines the wizard captured",
       "dist\\JavisOS-Setup.exe -ArgumentList \"/VERYSILENT" in wf and "the wizard wrote no install.log" in wf
-      and 'Join-Path $env:USERPROFILE "JavisOS"' in wf)
+      and 'Join-Path $env:USERPROFILE "CBCCOS"' in wf)
 check("get-javis.ps1 says the rest happens in the Setup window",
-      "JAVIS OS Setup" in (PK / "windows" / "get-javis.ps1").read_text(encoding="utf-8"))
+      "CBCC OS Setup" in (PK / "windows" / "get-javis.ps1").read_text(encoding="utf-8"))
 
 # ---- Javis logo in the installers, optional signing (0.439.1) ----
 import struct  # noqa: E402
@@ -226,8 +226,8 @@ gsh = GET_SH.read_text(encoding="utf-8")
 check("get-javis.ps1 is pure ASCII (piped into Windows PowerShell 5.1)", GET_PS1.read_bytes().isascii())
 check("get-javis.ps1 runs inside & { } so `irm | iex` leaves no settings in the person's session",
       gps.split("# ===", 2)[-1].lstrip().split("\n", 1)[-1].lstrip().startswith("& {"))
-check("get-javis.ps1 downloads the published setup and opens it",
-      REL + "JavisOS-Setup.exe" in gps and "Start-Process -FilePath $out" in gps)
+check("get-javis.ps1 downloads the published setup (CBCC OS release) and opens it",
+      "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-Setup.exe" in gps and "Start-Process -FilePath $out" in gps)
 check("get-javis.sh downloads the published .dmg", REL + "JavisOS-macOS.dmg" in gsh)
 check("get-javis.sh gives the installer the keyboard back (stdin is the curl pipe)", "< /dev/tty" in gsh)
 check("get-javis.sh only replaces the app bundle, never ~/JavisOS (the brain)",

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hồ sơ công vụ - CBCC OS</title>
+<link rel="icon" href="/brand-logo">
+<style>
+:root{--nen:#F4F6F9;--the:#FFFFFF;--vien:#DDE3EB;--chu:#1B2433;--mo:#5A6676;--chinh:#1F4E8C;--chinh-dam:#163A6A;--do:#C8102E;--xanh:#1D6B3A;--xanh-nen:#E6F2EA;--vang-nen:#FFF6E5}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Be Vietnam Pro","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--nen);color:var(--chu);font-size:15px;line-height:1.5}
+header{background:#16263D;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+.logo{width:34px;height:34px;border-radius:8px;background:var(--do);display:flex;align-items:center;justify-content:center;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+.buoc{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px;padding:0;list-style:none}
+.buoc li{font-size:13px;padding:5px 10px;border-radius:16px;background:#E9EDF3;color:var(--mo)}
+.buoc li.dang{background:var(--chinh);color:#fff;font-weight:600}.buoc li.xong{background:var(--xanh-nen);color:var(--xanh)}
+.the{background:var(--the);border:1px solid var(--vien);border-radius:12px;padding:22px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 6px}
+.mo{color:var(--mo);font-size:14px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text],select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--vien);border-radius:8px;background:#fff;min-height:44px}
+input:focus,select:focus{outline:2px solid var(--chinh);outline-offset:1px}
+.lua{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:8px}
+.lua label{font-weight:400;margin:0;display:flex;gap:8px;align-items:flex-start;padding:10px;border:1px solid var(--vien);border-radius:8px;cursor:pointer;min-height:44px}
+.lua input{margin-top:3px}
+.nut{display:flex;gap:10px;justify-content:space-between;margin-top:22px;flex-wrap:wrap}
+button,a.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 18px;min-height:44px;cursor:pointer;border:1px solid var(--chinh);text-decoration:none;display:inline-flex;align-items:center}
+.chinh{background:var(--chinh);color:#fff}.chinh:hover{background:var(--chinh-dam)}.phu{background:#fff;color:var(--chinh)}
+.loi{color:#9B1C1C;background:#FDECEC;border-radius:8px;padding:10px 12px;margin-top:14px;display:none}
+.ok{color:var(--xanh);background:var(--xanh-nen);border-radius:8px;padding:12px;margin-top:14px;display:none;font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:#EEF2F8;color:var(--chinh)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}td{padding:8px 6px;border-top:1px solid #EEF1F5;vertical-align:top}
+td:first-child{color:var(--mo);width:38%}
+.goi-y{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.goi-y button{font-weight:400;font-size:13px;padding:6px 10px;min-height:36px;background:#fff;color:var(--chinh)}
+.an{display:none}
+</style>
+</head>
+<body>
+<header><div class="logo" aria-hidden="true">CB</div><div><div style="font-weight:700">CBCC OS</div><div style="font-size:12px;color:#B8C4D6">Hồ sơ công vụ</div></div></header>
+<main>
+  <h1>Khai báo hồ sơ công vụ</h1>
+  <p class="mo">Trợ lý dựa vào hồ sơ này để chọn quy trình, skill và quyền phù hợp với bạn. Sửa lại được bất cứ lúc nào. Không khai số CCCD, điện thoại cá nhân hay thông tin sức khỏe.</p>
+  <ol class="buoc" id="thanhBuoc"></ol>
+  <form class="the" id="form" novalidate>
+    <section data-buoc="1">
+      <h2>1. Đơn vị</h2>
+      <label for="don_vi">Xã, phường, đặc khu</label>
+      <input type="text" id="don_vi" placeholder="Ví dụ: UBND phường Bến Thành" autocomplete="organization">
+      <label for="tinh">Tỉnh, thành phố</label>
+      <input type="text" id="tinh" placeholder="Ví dụ: TP Hồ Chí Minh">
+      <p class="mo">Hà Nội và TP Hồ Chí Minh có bậc chức vụ cao hơn nơi khác 1 bậc theo Quy định 368-QĐ/TW.</p>
+    </section>
+    <section data-buoc="2" class="an">
+      <h2>2. Khối và cơ quan</h2>
+      <fieldset style="border:0;padding:0;margin:0"><legend class="mo">Bạn công tác ở khối nào?</legend><div class="lua" id="dsKhoi"></div></fieldset>
+      <label for="co_quan">Cơ quan, phòng, ban</label>
+      <input type="text" id="co_quan" placeholder="Chọn gợi ý hoặc tự gõ">
+      <div class="goi-y" id="goiYCoQuan"></div>
+    </section>
+    <section data-buoc="3" class="an">
+      <h2>3. Chức vụ</h2>
+      <p class="mo">Chọn tất cả chức vụ bạn đang giữ, kể cả kiêm nhiệm. Bậc và quyền tính theo chức vụ cao nhất.</p>
+      <div class="lua" id="dsChucVu"></div>
+      <label for="chuc_vu_khac">Chức vụ khác (nếu không có trong danh sách)</label>
+      <input type="text" id="chuc_vu_khac">
+    </section>
+    <section data-buoc="4" class="an">
+      <h2>4. Vị trí việc làm</h2>
+      <label for="vi_tri_viec_lam">Vị trí việc làm</label>
+      <input type="text" id="vi_tri_viec_lam" placeholder="Ví dụ: Công chức Địa chính - Xây dựng">
+      <label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="vtvl_xac_nhan"> Đúng tên trong danh mục vị trí việc làm của đơn vị</label>
+      <p class="mo">Chưa có danh mục thì cứ tự khai; hồ sơ ghi "chưa xác nhận" cho tới khi quản trị đơn vị duyệt.</p>
+    </section>
+    <section data-buoc="5" class="an">
+      <h2>5. Lĩnh vực phụ trách</h2>
+      <div class="lua" id="dsLinhVuc"></div>
+      <label for="zalo_chinh">Tên Zalo tài khoản chính (không bắt buộc)</label>
+      <input type="text" id="zalo_chinh" placeholder="Để Trợ lý Zalo lọc việc lãnh đạo tag giao cho bạn">
+      <label for="ho_ten">Họ tên (không bắt buộc, dùng khi ghi người ký vào dự thảo)</label>
+      <input type="text" id="ho_ten" autocomplete="name">
+    </section>
+    <section data-buoc="6" class="an">
+      <h2>6. Xem trước bộ công cụ</h2>
+      <p class="mo">Kiểm tra lại rồi bấm Lưu hồ sơ.</p>
+      <table id="tomTat"></table>
+      <h2 style="margin-top:18px">Bộ công cụ đề xuất</h2>
+      <table id="boCongCu"></table>
+      <p class="mo">Skill "chưa cài" cài từ Kho CBCC OS (trang Kho cài đặt).</p>
+    </section>
+    <div class="loi" id="loi" role="alert"></div>
+    <div class="ok" id="ok" role="status"></div>
+    <div class="nut">
+      <button type="button" class="phu" id="quayLai">Quay lại</button>
+      <span style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn phu" href="/">Để sau</a>
+        <button type="button" class="chinh" id="tiep">Tiếp</button>
+      </span>
+    </div>
+  </form>
+</main>
+<script>
+(function () {
+  "use strict";
+  var API = "/ext/cbcc-ho-so/api/";
+  var TEN_BUOC = ["Đơn vị", "Khối, cơ quan", "Chức vụ", "Vị trí việc làm", "Lĩnh vực", "Xem trước"];
+  var dm = null, buoc = 1, daLuu = false;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+  function chon(name) { return Array.prototype.map.call(document.querySelectorAll("input[name=" + name + "]:checked"), function (x) { return x.value; }); }
+  function baoLoi(ds) { var e = $("loi"); e.innerHTML = ds && ds.length ? esc(ds.join(". ")) + "." : ""; e.style.display = ds && ds.length ? "block" : "none"; }
+  function duLieu() {
+    var khoi = chon("khoi");
+    return { don_vi: $("don_vi").value, tinh: $("tinh").value, khoi: khoi[0] || "", co_quan: $("co_quan").value,
+      chuc_vu: chon("chuc_vu"), chuc_vu_khac: $("chuc_vu_khac").value, vi_tri_viec_lam: $("vi_tri_viec_lam").value,
+      vtvl_xac_nhan: $("vtvl_xac_nhan").checked, linh_vuc: chon("linh_vuc"), zalo_chinh: $("zalo_chinh").value, ho_ten: $("ho_ten").value };
+  }
+  function veThanh() {
+    $("thanhBuoc").innerHTML = TEN_BUOC.map(function (t, i) {
+      var c = i + 1 === buoc ? "dang" : (i + 1 < buoc ? "xong" : "");
+      return '<li class="' + c + '"' + (i + 1 === buoc ? ' aria-current="step"' : "") + ">" + (i + 1) + ". " + esc(t) + "</li>";
+    }).join("");
+  }
+  function hien() {
+    Array.prototype.forEach.call(document.querySelectorAll("section[data-buoc]"), function (s) { s.classList.toggle("an", +s.dataset.buoc !== buoc); });
+    $("quayLai").style.visibility = buoc > 1 ? "visible" : "hidden";
+    $("tiep").textContent = buoc < 6 ? "Tiếp" : (daLuu ? "Vào trang chính" : "Lưu hồ sơ");
+    veThanh(); baoLoi([]);
+    if (buoc === 6) xemTruoc();
+  }
+  function veGoiYCoQuan() {
+    var k = (dm.khoi.filter(function (x) { return x.ma === chon("khoi")[0]; })[0]) || null;
+    $("goiYCoQuan").innerHTML = k ? k.co_quan_goi_y.map(function (t) { return '<button type="button" data-t="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") : "";
+    veChucVu();
+  }
+  function veChucVu() {
+    var khoi = chon("khoi")[0], da = chon("chuc_vu");
+    $("dsChucVu").innerHTML = dm.chuc_vu.filter(function (c) { return !khoi || c.khoi.indexOf(khoi) >= 0 || da.indexOf(c.ma) >= 0; }).map(function (c) {
+      return '<label><input type="checkbox" name="chuc_vu" value="' + esc(c.ma) + '"' + (da.indexOf(c.ma) >= 0 ? " checked" : "") + "> " + esc(c.ten) + "</label>";
+    }).join("");
+  }
+  function kiemBuoc() {
+    var d = duLieu(), loi = [];
+    if (buoc === 1) { if (!d.don_vi.trim()) loi.push("Chưa khai đơn vị"); if (!d.tinh.trim()) loi.push("Chưa khai tỉnh, thành phố"); }
+    if (buoc === 2 && !d.khoi) loi.push("Chưa chọn khối");
+    if (buoc === 3 && !d.chuc_vu.length && !d.chuc_vu_khac.trim()) loi.push("Chưa chọn chức vụ");
+    baoLoi(loi); return !loi.length;
+  }
+  function gui(duong, body) {
+    return fetch(API + duong, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" } : { credentials: "same-origin" })
+      .then(function (r) { return r.json(); });
+  }
+  function xemTruoc() {
+    var d = duLieu();
+    gui("xem-truoc", d).then(function (k) {
+      var pt = k.phan_tich || {};
+      var cv = dm.chuc_vu.filter(function (c) { return d.chuc_vu.indexOf(c.ma) >= 0; }).map(function (c) { return c.ten; });
+      if (d.chuc_vu_khac.trim()) cv.push(d.chuc_vu_khac + " (tự khai)");
+      var khoi = (dm.khoi.filter(function (x) { return x.ma === d.khoi; })[0] || {}).ten || "";
+      var dong = [["Đơn vị", d.don_vi + ", " + d.tinh], ["Khối, cơ quan", khoi + (d.co_quan ? " - " + d.co_quan : "")],
+        ["Chức vụ", cv.join("; ")], ["Bậc (QĐ 368)", pt.bac ? "Nhóm IV, Bậc " + pt.bac : "Không thuộc danh mục, xác định theo vị trí việc làm"],
+        ["Quyền trong quy trình", pt.mo_ta_quyen || ""], ["Vị trí việc làm", (d.vi_tri_viec_lam || "chưa khai") + (d.vi_tri_viec_lam ? (d.vtvl_xac_nhan ? " (theo danh mục)" : " (chưa xác nhận)") : "")],
+        ["Lĩnh vực", d.linh_vuc.join(", ") || "chưa khai"]];
+      $("tomTat").innerHTML = dong.map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("");
+      $("boCongCu").innerHTML = (pt.bo_cong_cu || []).map(function (m) {
+        return "<tr><td><b>" + esc(m.skill) + "</b></td><td>" + esc(m.ly_do) + ' <span class="tag">' + (m.da_cai ? "đã cài" : "chưa cài") + "</span></td></tr>";
+      }).join("");
+      baoLoi(k.loi || []);
+    }).catch(function () { baoLoi(["Không kết nối được máy chủ"]); });
+  }
+  function luu() {
+    $("tiep").disabled = true;
+    gui("luu", duLieu()).then(function (k) {
+      $("tiep").disabled = false;
+      if (!k.ok) { baoLoi(k.loi || ["Không lưu được"]); return; }
+      daLuu = true; $("ok").style.display = "block";
+      $("ok").textContent = "Đã lưu hồ sơ. Từ lượt chat tiếp theo, trợ lý dùng hồ sơ này để chọn quy trình và quyền cho bạn.";
+      xemTruoc(); hien();
+    }).catch(function () { $("tiep").disabled = false; baoLoi(["Không kết nối được máy chủ"]); });
+  }
+  function dien(hs) {
+    if (!hs) return;
+    ["don_vi", "tinh", "co_quan", "chuc_vu_khac", "vi_tri_viec_lam", "zalo_chinh", "ho_ten"].forEach(function (k) { if (hs[k]) $(k).value = hs[k]; });
+    $("vtvl_xac_nhan").checked = !!hs.vtvl_xac_nhan;
+    Array.prototype.forEach.call(document.querySelectorAll("input[name=khoi]"), function (x) { x.checked = x.value === hs.khoi; });
+    veGoiYCoQuan();
+    Array.prototype.forEach.call(document.querySelectorAll("input[name=chuc_vu]"), function (x) { x.checked = (hs.chuc_vu || []).indexOf(x.value) >= 0; });
+    Array.prototype.forEach.call(document.querySelectorAll("input[name=linh_vuc]"), function (x) { x.checked = (hs.linh_vuc || []).indexOf(x.value) >= 0; });
+  }
+  $("tiep").addEventListener("click", function () {
+    if (buoc === 6) { if (daLuu) location.href = "/"; else luu(); return; }
+    if (kiemBuoc()) { buoc++; hien(); }
+  });
+  $("quayLai").addEventListener("click", function () { if (buoc > 1) { buoc--; hien(); } });
+  $("goiYCoQuan").addEventListener("click", function (e) { var t = e.target.getAttribute("data-t"); if (t) $("co_quan").value = t; });
+  Promise.all([gui("danh-muc"), gui("ho-so")]).then(function (kq) {
+    dm = kq[0];
+    $("dsKhoi").innerHTML = dm.khoi.map(function (k) { return '<label><input type="radio" name="khoi" value="' + esc(k.ma) + '"> ' + esc(k.ten) + "</label>"; }).join("");
+    $("dsLinhVuc").innerHTML = dm.linh_vuc.map(function (t) { return '<label><input type="checkbox" name="linh_vuc" value="' + esc(t) + '"> ' + esc(t) + "</label>"; }).join("");
+    $("dsKhoi").addEventListener("change", veGoiYCoQuan);
+    veChucVu(); dien(kq[1] && kq[1].ho_so); hien();
+  }).catch(function () { baoLoi(["Không tải được danh mục. Kiểm tra plugin Hồ sơ công vụ đang bật."]); });
+})();
+</script>
+</body>
+</html>

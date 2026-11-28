@@ -1,5 +1,5 @@
 # ============================================================
-# JAVIS OS - what JavisOS-Setup.exe runs after it copies its own few files.
+# CBCC OS - what JavisOS-Setup.exe runs after it copies its own few files.
 #
 #   powershell -ExecutionPolicy Bypass -File bootstrap.ps1 [-Dir <folder>] [-LogFile <path>]
 #
@@ -27,8 +27,8 @@
 # ASCII only: Windows PowerShell 5.1 reads a file without BOM in the ANSI codepage.
 # ============================================================
 param(
-  [string]$Dir = (Join-Path $env:USERPROFILE "JavisOS"),
-  [string]$Repo = "https://github.com/blogminhquy/javis-os.git",
+  [string]$Dir = (Join-Path $env:USERPROFILE "CBCCOS"),
+  [string]$Repo = "https://github.com/pegasus3009/cbcc-os.git",
   [string]$Branch = "main",
   [string]$LogFile = "",
   [switch]$SkipCli,   # passed on to install.ps1: no third-party CLI installers (wizard task unticked)
@@ -43,7 +43,7 @@ $ProgressPreference = "SilentlyContinue"
 # UTF-8 without BOM: the wizard reads these lines as UTF-8, and a BOM would show up as a stray
 # character at the start of its log.
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
-try { $Host.UI.RawUI.WindowTitle = "JAVIS OS - cai dat" } catch { }
+try { $Host.UI.RawUI.WindowTitle = "CBCC OS - cai dat" } catch { }
 if ($LogFile) { try { Start-Transcript -Path $LogFile -Force | Out-Null } catch { } }
 
 function Line($t) { Write-Host $t }
@@ -106,7 +106,7 @@ function Finish($code) {
     if (-not $NoPause) { Read-Host "Nhan Enter de dong cua so nay" | Out-Null }
   } else {
     Line ""
-    Ok "Xong. Lan sau mo Javis bang bieu tuong JAVIS OS tren Desktop hoac Start menu."
+    Ok "Xong. Lan sau mo Javis bang bieu tuong CBCC OS tren Desktop hoac Start menu."
     if (-not $NoPause) { Start-Sleep -Seconds 3 }
   }
   exit $code
@@ -114,7 +114,7 @@ function Finish($code) {
 
 Line ""
 Line " =========================================="
-Line "  JAVIS OS - kiem tra va cai nhung gi may con thieu"
+Line "  CBCC OS - kiem tra va cai nhung gi may con thieu"
 Line "  Thu muc cai: $Dir"
 Line " =========================================="
 

@@ -358,7 +358,8 @@ def drop_update_stash(stash_oid, restored):
 
 def release_source():
     """The same official release branch that /version checks in main.py."""
-    return "https://github.com/blogminhquy/javis-os.git", "main"
+    # CBCC OS: cập nhật từ repo CBCC. Kéo từ Javis gốc sẽ ghi đè mọi thay đổi công vụ.
+    return "https://github.com/pegasus3009/cbcc-os.git", "main"
 
 
 def _clean_tracked_tree():

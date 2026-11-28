@@ -1,0 +1,52 @@
+{
+  "_ghi_chu": "Danh mục cho Hồ sơ công vụ CBCC OS. Bậc chức vụ theo Quy định 368-QĐ/TW ngày 08/9/2025 (Nhóm IV, cấp xã); null = danh mục không nêu. Cán bộ tổ chức nên đối chiếu lại toàn văn trước khi dùng cho chế độ, chính sách.",
+  "khoi": [
+    {"ma": "dang-uy", "ten": "Đảng ủy", "co_quan_goi_y": ["Văn phòng Đảng ủy", "Ban Xây dựng Đảng", "Ủy ban Kiểm tra Đảng ủy"]},
+    {"ma": "hdnd", "ten": "HĐND", "co_quan_goi_y": ["Thường trực HĐND", "Ban Pháp chế", "Ban Kinh tế - Ngân sách", "Ban Văn hóa - Xã hội"]},
+    {"ma": "ubnd", "ten": "UBND", "co_quan_goi_y": ["Văn phòng HĐND và UBND", "Phòng Kinh tế", "Phòng Kinh tế, Hạ tầng và Đô thị", "Phòng Văn hóa - Xã hội", "Trung tâm Phục vụ hành chính công"]},
+    {"ma": "mttq", "ten": "MTTQ và các đoàn thể", "co_quan_goi_y": ["Ủy ban MTTQ Việt Nam", "Hội Liên hiệp Phụ nữ", "Đoàn Thanh niên", "Hội Nông dân", "Hội Cựu chiến binh", "Công đoàn"]},
+    {"ma": "su-nghiep", "ten": "Đơn vị sự nghiệp", "co_quan_goi_y": ["Trạm Y tế", "Trường học", "Trung tâm Văn hóa - Thể thao"]}
+  ],
+  "chuc_vu": [
+    {"ma": "bi-thu", "ten": "Bí thư Đảng ủy", "khoi": ["dang-uy"], "bac": {"hn_hcm": 5, "khac": 6}, "quyen": "chu-tri"},
+    {"ma": "pho-bi-thu", "ten": "Phó Bí thư Đảng ủy", "khoi": ["dang-uy"], "bac": {"hn_hcm": 6, "khac": 7}, "quyen": "chu-tri"},
+    {"ma": "chu-tich-hdnd", "ten": "Chủ tịch HĐND", "khoi": ["hdnd"], "bac": {"hn_hcm": 6, "khac": 7}, "quyen": "chu-tri"},
+    {"ma": "chu-tich-ubnd", "ten": "Chủ tịch UBND", "khoi": ["ubnd"], "bac": {"hn_hcm": 6, "khac": 7}, "quyen": "chu-tri"},
+    {"ma": "uv-btv", "ten": "Ủy viên Ban Thường vụ Đảng ủy", "khoi": ["dang-uy"], "bac": {"hn_hcm": 7, "khac": 8}, "quyen": "chu-tri"},
+    {"ma": "pho-chu-tich-hdnd", "ten": "Phó Chủ tịch HĐND", "khoi": ["hdnd"], "bac": {"hn_hcm": 7, "khac": 8}, "quyen": "chu-tri"},
+    {"ma": "pho-chu-tich-ubnd", "ten": "Phó Chủ tịch UBND", "khoi": ["ubnd"], "bac": {"hn_hcm": 7, "khac": 8}, "quyen": "chu-tri"},
+    {"ma": "chu-tich-mttq", "ten": "Chủ tịch Ủy ban MTTQ Việt Nam", "khoi": ["mttq"], "bac": {"hn_hcm": 7, "khac": 8}, "quyen": "chu-tri"},
+    {"ma": "uv-bch", "ten": "Ủy viên Ban Chấp hành Đảng bộ", "khoi": ["dang-uy"], "bac": {"hn_hcm": 8, "khac": 9}, "quyen": "duyet-phong"},
+    {"ma": "truong-co-quan-dang", "ten": "Cấp trưởng cơ quan tham mưu, giúp việc Đảng ủy", "khoi": ["dang-uy"], "bac": {"hn_hcm": 8, "khac": 9}, "quyen": "duyet-phong"},
+    {"ma": "truong-phong-ubnd", "ten": "Cấp trưởng cơ quan chuyên môn, tổ chức hành chính khác thuộc UBND", "khoi": ["ubnd"], "bac": {"hn_hcm": 8, "khac": 9}, "quyen": "duyet-phong"},
+    {"ma": "truong-ban-hdnd", "ten": "Cấp trưởng ban chuyên môn HĐND", "khoi": ["hdnd"], "bac": {"hn_hcm": 8, "khac": 9}, "quyen": "duyet-phong"},
+    {"ma": "pho-ct-mttq-truong-doan-the", "ten": "Phó Chủ tịch UB MTTQ là Trưởng tổ chức chính trị - xã hội", "khoi": ["mttq"], "bac": {"hn_hcm": 8, "khac": 9}, "quyen": "duyet-phong"},
+    {"ma": "pho-ct-mttq", "ten": "Phó Chủ tịch UB MTTQ", "khoi": ["mttq"], "bac": {"hn_hcm": 9, "khac": 10}, "quyen": "duyet-phong"},
+    {"ma": "pho-co-quan-dang", "ten": "Cấp phó cơ quan tham mưu, giúp việc, đơn vị sự nghiệp Đảng ủy", "khoi": ["dang-uy"], "bac": {"hn_hcm": 10, "khac": 10}, "quyen": "duyet-phong"},
+    {"ma": "pho-phong-ubnd", "ten": "Cấp phó cơ quan chuyên môn, tổ chức hành chính khác thuộc UBND", "khoi": ["ubnd"], "bac": {"hn_hcm": 10, "khac": 10}, "quyen": "duyet-phong"},
+    {"ma": "pho-ban-hdnd", "ten": "Cấp phó ban chuyên môn HĐND", "khoi": ["hdnd"], "bac": {"hn_hcm": 10, "khac": 10}, "quyen": "duyet-phong"},
+    {"ma": "uv-ubkt", "ten": "Ủy viên Ủy ban Kiểm tra Đảng ủy", "khoi": ["dang-uy"], "bac": {"hn_hcm": 10, "khac": null}, "quyen": "soan-thao"},
+    {"ma": "pho-doan-the", "ten": "Cấp phó tổ chức chính trị - xã hội", "khoi": ["mttq"], "bac": {"hn_hcm": null, "khac": 10}, "quyen": "soan-thao"},
+    {"ma": "cong-chuc", "ten": "Công chức, viên chức không giữ chức vụ", "khoi": ["dang-uy", "hdnd", "ubnd", "mttq", "su-nghiep"], "bac": {"hn_hcm": null, "khac": null}, "quyen": "soan-thao"}
+  ],
+  "quyen": {
+    "chu-tri": "Chủ trì, chỉ đạo, ký duyệt: xem tổng hợp, giao việc, duyệt dự thảo",
+    "duyet-phong": "Duyệt cấp phòng, ban: phân công, rà soát dự thảo của chuyên viên",
+    "soan-thao": "Soạn thảo, tham mưu: tạo dự thảo kèm Phiếu tự kiểm tra, trình duyệt"
+  },
+  "linh_vuc": [
+    "Văn phòng, tổng hợp", "Văn thư, lưu trữ", "Nội vụ, tổ chức cán bộ", "Tư pháp, hộ tịch", "Thủ tục hành chính",
+    "Đất đai, địa chính", "Nông nghiệp và môi trường", "Xây dựng, đô thị", "Trật tự xây dựng", "Giao thông, hạ tầng",
+    "Đầu tư công", "Tài chính, ngân sách, kế toán", "Kinh tế, thương mại", "Văn hóa, thông tin, thể thao",
+    "Giáo dục", "Y tế", "Lao động, người có công, bảo trợ xã hội", "Tiếp công dân, khiếu nại, tố cáo",
+    "Chuyển đổi số", "Quân sự, quốc phòng", "Công tác Đảng", "Công tác Mặt trận, đoàn thể"
+  ],
+  "ban_do_nang_luc": [
+    {"khi": {}, "skills": ["dv-ho-so-cong-vu", "dv-tiep-nhan-van-ban-den"], "ly_do": "Mọi người dùng"},
+    {"khi": {"quyen": ["soan-thao", "duyet-phong"]}, "skills": ["dv-soan-ke-hoach-trien-khai", "dv-soan-bao-cao-dinh-ky", "dv-kiem-tra-the-thuc"], "ly_do": "Soạn và rà soát dự thảo"},
+    {"khi": {"quyen": ["duyet-phong", "chu-tri"]}, "skills": ["dv-kiem-tra-can-cu-tham-quyen"], "ly_do": "Duyệt dự thảo trình lên"},
+    {"khi": {"quyen": ["chu-tri"]}, "skills": ["dv-tong-hop-giao-ban"], "ly_do": "Tổng hợp phục vụ chỉ đạo, điều hành"},
+    {"khi": {"linh_vuc": ["Đất đai, địa chính", "Nông nghiệp và môi trường"]}, "skills": ["dv-tham-dinh-ho-so-nnmt"], "ly_do": "Thẩm định hồ sơ lĩnh vực Nông nghiệp và Môi trường"},
+    {"khi": {"linh_vuc": ["Văn thư, lưu trữ"]}, "skills": ["dv-kiem-tra-the-thuc"], "ly_do": "Kiểm tra thể thức văn bản đi"}
+  ]
+}

@@ -1,5 +1,5 @@
 ﻿; ============================================================
-; JAVIS OS - Windows installer (Inno Setup 6), builds dist\JavisOS-Setup.exe
+; CBCC OS - Windows installer (Inno Setup 6), builds dist\JavisOS-Setup.exe
 ;
 ;   iscc /DAppVersion=0.439.0 packaging\windows\javis-setup.iss
 ;
@@ -30,14 +30,14 @@
 #endif
 
 [Setup]
-AppId={{8F3C2A51-5D7E-4C0B-9E61-6A2D4B7C9E10}
-AppName=JAVIS OS
+AppId={{3B9E6C27-1F4A-4D8B-A2C5-7E0F9B1D4C63}
+AppName=CBCC OS
 AppVersion={#AppVersion}
-AppVerName=JAVIS OS
-AppPublisher=Nguyen Minh Quy
-AppPublisherURL=https://github.com/blogminhquy/javis-os
-AppSupportURL=https://github.com/blogminhquy/javis-os/issues
-DefaultDirName={localappdata}\Programs\JAVIS OS
+AppVerName=CBCC OS
+AppPublisher=CBCC OS (fork of Javis OS by Nguyen Minh Quy)
+AppPublisherURL=https://github.com/pegasus3009/cbcc-os
+AppSupportURL=https://github.com/pegasus3009/cbcc-os/issues
+DefaultDirName={localappdata}\Programs\CBCC OS
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -45,7 +45,7 @@ OutputDir=..\..\dist
 OutputBaseFilename=JavisOS-Setup
 SetupIconFile=..\assets\javis.ico
 UninstallDisplayIcon={app}\javis.ico
-UninstallDisplayName=JAVIS OS
+UninstallDisplayName=CBCC OS
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -61,8 +61,8 @@ WizardImageFile=..\assets\wizard-100.bmp,..\assets\wizard-125.bmp,..\assets\wiza
 WizardSmallImageFile=..\assets\wizard-small-100.bmp,..\assets\wizard-small-125.bmp,..\assets\wizard-small-150.bmp,..\assets\wizard-small-175.bmp,..\assets\wizard-small-200.bmp,..\assets\wizard-small-225.bmp,..\assets\wizard-small-250.bmp
 WizardImageStretch=no
 VersionInfoCompany=Nguyen Minh Quy
-VersionInfoDescription=JAVIS OS Setup
-VersionInfoProductName=JAVIS OS
+VersionInfoDescription=CBCC OS Setup
+VersionInfoProductName=CBCC OS
 VersionInfoVersion={#AppVersion}
 ; Code signing, only when CI has a certificate (desktop-installers.yml passes /DSign and the
 ; matching /Sjavis=... command). Without it the build stays unsigned, exactly as before.
@@ -78,41 +78,41 @@ Name: "vi"; MessagesFile: "Vietnamese.isl"; InfoBeforeFile: "before-install.vi.t
 #endif
 
 [CustomMessages]
-en.DesktopIconTask=Put a JAVIS OS icon on the Desktop
-en.AutostartTask=Start JAVIS OS when I sign in to Windows
+en.DesktopIconTask=Put a CBCC OS icon on the Desktop
+en.AutostartTask=Start CBCC OS when I sign in to Windows
 en.BrainsTask=Install the AI command-line tools from their vendors (Claude Code, Codex, Antigravity, Grok)
-en.LaunchNow=Open JAVIS OS now
-en.StopApp=Stop JAVIS OS
+en.LaunchNow=Open CBCC OS now
+en.StopApp=Stop CBCC OS
 en.Bootstrapping=Checking this computer and installing what is missing. This takes a few minutes.
 en.StepGit=Step 1 of 5: checking Git
-en.StepClone=Step 2 of 5: downloading Javis
+en.StepClone=Step 2 of 5: downloading CBCC OS
 en.StepPython=Step 3 of 5: checking Python
 en.StepLibs=Step 4 of 5: installing Python libraries (the longest step)
 en.StepBrains=Step 5 of 5: installing the AI brains (Claude Code, Codex, Antigravity, Grok)
 en.StepFinish=Almost done: finishing up
 en.BootstrapFailed=Setup did not finish:%n%n%1%n%nFix it, then run JavisOS-Setup.exe again: steps already done are skipped.%n%nFull log: %2
 en.BootstrapNoDetail=One of the install steps reported an error.
-en.NotFinishedTitle=JAVIS OS is not installed yet
+en.NotFinishedTitle=CBCC OS is not installed yet
 en.NotFinishedText=One install step did not finish. Run JavisOS-Setup.exe again: steps already done are skipped.%n%nLog: %1
-en.DataKept=JAVIS OS was removed from this computer.%n%nYour brain (notes, memory, settings) is kept in:%n%1%n%nDelete that folder by hand if you want everything gone.
+en.DataKept=CBCC OS was removed from this computer.%n%nYour brain (notes, memory, settings) is kept in:%n%1%n%nDelete that folder by hand if you want everything gone.
 #if FileExists(AddBackslash(SourcePath) + "Vietnamese.isl")
-vi.DesktopIconTask=Đặt biểu tượng JAVIS OS ra Desktop
-vi.AutostartTask=Tự chạy JAVIS OS khi tôi đăng nhập Windows
+vi.DesktopIconTask=Đặt biểu tượng CBCC OS ra Desktop
+vi.AutostartTask=Tự chạy CBCC OS khi tôi đăng nhập Windows
 vi.BrainsTask=Cài các công cụ AI dòng lệnh từ chính hãng (Claude Code, Codex, Antigravity, Grok)
-vi.LaunchNow=Mở JAVIS OS ngay
-vi.StopApp=Tắt JAVIS OS
+vi.LaunchNow=Mở CBCC OS ngay
+vi.StopApp=Tắt CBCC OS
 vi.Bootstrapping=Đang kiểm tra máy và cài những gì còn thiếu. Việc này mất vài phút.
 vi.StepGit=Bước 1/5: kiểm tra Git
-vi.StepClone=Bước 2/5: tải Javis về máy
+vi.StepClone=Bước 2/5: tải CBCC OS về máy
 vi.StepPython=Bước 3/5: kiểm tra Python
 vi.StepLibs=Bước 4/5: cài thư viện Python (bước lâu nhất)
 vi.StepBrains=Bước 5/5: cài các bộ não AI (Claude Code, Codex, Antigravity, Grok)
 vi.StepFinish=Sắp xong: hoàn tất cài đặt
 vi.BootstrapFailed=Cài đặt chưa xong:%n%n%1%n%nSửa xong thì chạy lại JavisOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký đầy đủ: %2
 vi.BootstrapNoDetail=Một bước cài đặt báo lỗi.
-vi.NotFinishedTitle=JAVIS OS chưa cài xong
+vi.NotFinishedTitle=CBCC OS chưa cài xong
 vi.NotFinishedText=Có một bước cài chưa xong. Chạy lại JavisOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký: %1
-vi.DataKept=Đã gỡ JAVIS OS khỏi máy.%n%nBộ não của bạn (ghi chú, trí nhớ, cài đặt) vẫn được giữ ở:%n%1%n%nMuốn xoá sạch thì tự xoá thư mục đó.
+vi.DataKept=Đã gỡ CBCC OS khỏi máy.%n%nBộ não của bạn (ghi chú, trí nhớ, cài đặt) vẫn được giữ ở:%n%1%n%nMuốn xoá sạch thì tự xoá thư mục đó.
 #endif
 
 [Tasks]
@@ -128,8 +128,8 @@ Source: "..\assets\javis.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 ; wscript + open-javis.vbs: no console window, and a second click only reopens the window
 ; instead of restarting the server (see the header of open-javis.vbs).
-Name: "{autoprograms}\JAVIS OS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
-Name: "{autodesktop}\JAVIS OS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"; Tasks: desktopicon
+Name: "{autoprograms}\CBCC OS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
+Name: "{autodesktop}\CBCC OS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"; Tasks: desktopicon
 Name: "{autoprograms}\{cm:StopApp}"; Filename: "{code:CodeDir}\stop-javis.bat"; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
 
 [Run]
@@ -153,7 +153,7 @@ var
   bootstrap.ps1. }
 function CodeDir(Param: String): String;
 begin
-  Result := ExpandConstant('{%USERPROFILE}') + '\JavisOS';
+  Result := ExpandConstant('{%USERPROFILE}') + '\CBCCOS';
 end;
 
 function BootstrapOk: Boolean;

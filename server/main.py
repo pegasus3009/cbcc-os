@@ -18564,7 +18564,7 @@ async def config():
 # ============================================
 # Phiên bản + cập nhật trong UI
 # ============================================
-GITHUB_REPO = "blogminhquy/javis-os"
+GITHUB_REPO = "pegasus3009/cbcc-os"   # CBCC OS: kiểm tra và tải bản mới từ repo CBCC, không từ Javis gốc
 _UPDATE_TASKS = set()   # giữ ref mạnh cho asyncio.create_task (tránh GC nuốt mất task)
 
 

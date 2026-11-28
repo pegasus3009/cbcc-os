@@ -1,0 +1,13 @@
+name: Hồ sơ công vụ (CBCC OS)
+name_en: "Civil-service profile (CBCC OS)"
+slug: cbcc-ho-so
+version: 0.1.0
+description: Khai báo đơn vị, chức vụ (theo QĐ 368), vị trí việc làm, lĩnh vực; tự tính bậc, quyền trong quy trình và đề xuất bộ công cụ. Có trang khai báo 6 bước.
+description_en: "Declare unit, position (per Regulation 368), job position and fields; derives rank, workflow rights and a suggested toolkit. Ships a 6-step declaration page."
+author: CBCC OS
+enabled: true
+min_mode: safe
+page: ""
+tools:
+  - cbcc_ho_so
+hooks: []

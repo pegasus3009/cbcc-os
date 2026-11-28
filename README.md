@@ -6,7 +6,7 @@
 >
 > Khác Javis OS nguyên bản ở chỗ: khai báo **hồ sơ công vụ** (chức vụ, vị trí việc làm, lĩnh vực) để chọn đúng agent, skill, quy trình; kho cài đặt mặc định là **[Kho CBCC OS](https://github.com/pegasus3009/cbcc-store)** do Admin duyệt; kết nối Zalo mặc định **Chỉ đọc**, có plugin **Rào Zalo công vụ** chặn gửi tin ngoài lượt của chủ và chỉ đọc nhóm được phép; tài liệu mật không bao giờ nạp vào hệ thống.
 >
-> Trạng thái: **0.0 thử nghiệm**. Xem [CBCC.md](CBCC.md) để biết đã đổi gì, cách cài, lộ trình; [UPSTREAM.md](UPSTREAM.md) để biết cách đồng bộ với Javis gốc. Phần dưới đây là README nguyên bản của Javis OS.
+> Trạng thái: **0.1 thử nghiệm**. Xem [CBCC.md](CBCC.md) để biết đã đổi gì, cách cài, lộ trình; [UPSTREAM.md](UPSTREAM.md) để biết cách đồng bộ với Javis gốc. Phần dưới đây là README nguyên bản của Javis OS.
 
 ---
 

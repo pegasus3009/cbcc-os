@@ -8,6 +8,10 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | Bản chụp | `d11b24471ace52dc3953b7bd9d3a4a2dcfea64ef` (Javis OS 0.646.0, 27/11/2026) |
 | Commit nhập | commit đầu tiên của repo này, "Nhập mã nguồn Javis OS 0.646.0" |
 
+## Phần CBCC nằm trong file mới (không đụng file Javis)
+- `system/plugins/cbcc-zalo-guard/`, `cbcc-ho-so/`, `cbcc-mac-dinh/` (ẩn connector bán hàng một lần qua `core_off`)
+- `tests/python/test_cbcc_*.py`, `CBCC.md`, `UPSTREAM.md`
+
 ## Nguyên tắc để còn cập nhật được
 - Thay đổi của CBCC đặt vào **file mới** (plugin trong `system/plugins/cbcc-*`, tài liệu `CBCC.md`) hơn là sửa file của Javis.
 - Khi buộc phải sửa file của Javis: sửa ít dòng nhất, ghi chú `CBCC OS:` ngay tại chỗ, và liệt kê trong bảng dưới.
@@ -20,6 +24,14 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `system/mcp-catalog.json` | Zalo: `default_perm` `full` → `readonly`, sửa câu cảnh báo | An toàn công vụ: không tự gửi tin |
 | `tests/python/test_kho_goi.py` | Kiểm tra kho mặc định là `cbcc-store` | Đi theo thay đổi trên |
 | `README.md` | Thêm khối giới thiệu CBCC OS ở đầu, giữ nguyên phần còn lại | |
+| `server/main.py` | `GITHUB_REPO` → `pegasus3009/cbcc-os` (1 dòng) | Kiểm tra bản mới từ repo CBCC |
+| `server/updater.py` | `release_source()` → `pegasus3009/cbcc-os` | Nút Cập nhật không kéo Javis gốc đè lên |
+| `server/self_upgrade.py` | `SOURCE_REPO` → `pegasus3009/cbcc-os` | Cùng lý do |
+| `dashboard/app.js` | Xong trình cài đặt lần đầu chuyển tới `/ext/cbcc-ho-so/` (1 dòng) | Khai báo hồ sơ công vụ ngay |
+| `dashboard/index.html`, `dashboard/manifest.json`, `dashboard/i18n/vi.json`, `en.json` | Tên CBCC OS ở tiêu đề, thanh trên, thanh bên, trình cài đặt, PWA | Thương hiệu |
+| `dashboard/logo.png`, `favicon.png`, `icon-192.png`, `icon-512.png` | Logo CBCC OS | Thương hiệu |
+| `packaging/windows/*`, `packaging/macos/bootstrap.sh`, `.github/workflows/desktop-installers.yml` | Repo `pegasus3009/cbcc-os`, thư mục `CBCCOS`, AppId và tên CBCC OS | Bộ cài riêng |
+| `tests/python/test_update_diagnose.py`, `test_desktop_installer.py`, `tests/js/test_linh_vat.js` | Đi theo các thay đổi trên | |
 
 ## Cách kéo bản mới của Javis về
 Vì không chung lịch sử, kéo bằng cách áp phần khác biệt giữa hai bản của Javis:

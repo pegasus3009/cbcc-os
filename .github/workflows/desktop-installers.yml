@@ -4,7 +4,7 @@ name: Desktop installers
 #   JavisOS-Setup.exe   (Windows, Inno Setup)   packaging/windows/
 #   JavisOS-macOS.dmg   (macOS, drag to Applications)   packaging/macos/
 # and publishes them on the fixed release tag "desktop", so the download links never change:
-#   https://github.com/blogminhquy/javis-os/releases/download/desktop/JavisOS-Setup.exe
+#   https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-Setup.exe
 #   https://github.com/blogminhquy/javis-os/releases/download/desktop/JavisOS-macOS.dmg
 #
 # Both installers are thin: they clone the newest Javis on first run, so they only need a
@@ -122,14 +122,14 @@ jobs:
       # Real install of THIS commit on a clean runner, all four CLI brains included: bootstrap
       # clones the checkout and runs install.ps1 (venv, deps, Claude Code, Codex, Antigravity,
       # Grok, autostart). Then the server's own finders must see all four brains, and Javis
-      # must answer /health. Installed where the wizard installs (%USERPROFILE%\JavisOS), so the
+      # must answer /health. Installed where the wizard installs (%USERPROFILE%\CBCCOS), so the
       # next step can run the real Setup.exe over it.
       - name: Smoke test - full install, four brains, Javis starts
         shell: pwsh
         timeout-minutes: 45
         run: |
           git branch -f smoke-install HEAD
-          $dir = Join-Path $env:USERPROFILE "JavisOS"
+          $dir = Join-Path $env:USERPROFILE "CBCCOS"
           powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\bootstrap.ps1 -Dir $dir -Repo $env:GITHUB_WORKSPACE -Branch smoke-install -NoPause -LogFile (Join-Path $env:RUNNER_TEMP "install.log")
           if ($LASTEXITCODE -ne 0) { Get-Content (Join-Path $env:RUNNER_TEMP "install.log") -Tail 80; exit 1 }
           $vpy = Join-Path $dir ".venv\Scripts\python.exe"

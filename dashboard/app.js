@@ -5856,7 +5856,8 @@ if (document.getElementById("wzFinish")) {
       const _ork = (document.getElementById("wzOrKeyInput") || {}).value;
       if (prov === "openrouter" && _ork && _ork.trim()) _mp.openrouter_key = _ork.trim();
       await fetch("/settings", { method: "POST", body: _fd({ section: "model", data: JSON.stringify(_mp) }) });
-      location.reload();
+      // CBCC OS: sau bước cài đặt, đi thẳng tới trang khai báo hồ sơ công vụ (plugin cbcc-ho-so).
+      location.href = "/ext/cbcc-ho-so/";
     } catch (e) { err.textContent = window.t("app.err_net"); btn.disabled = false; btn.textContent = window.t("app.wz_start"); }
   });
 }
