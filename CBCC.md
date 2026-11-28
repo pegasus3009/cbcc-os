@@ -26,7 +26,7 @@ Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
 ```powershell
 irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 ```
-Hoặc tải `JavisOS-Setup.exe` ở trang Releases (tên tệp giữ như Javis trong bản 0.1).
+Hoặc tải `CBCCOS-Setup.exe` ở trang Releases (tên tệp giữ như Javis trong bản 0.1).
 
 **Sau khi cài:**
 1. Trình cài đặt lần đầu: đặt tài khoản, chọn mô hình AI, bấm "Tiếp: khai báo hồ sơ công vụ".
@@ -42,7 +42,7 @@ Hoặc tải `JavisOS-Setup.exe` ở trang Releases (tên tệp giữ như Javis
 ## Giới hạn đã biết
 - **Không cài chung một máy với Javis OS**: hai bản dùng chung cổng 7777 và tên mục tự khởi động `JavisOS`.
 - Trang hồ sơ công vụ lưu vào **brain mặc định**; tool `cbcc_ho_so` lưu vào brain của lượt chat.
-- Bộ cài vẫn tên `JavisOS-Setup.exe`, bản cho macOS chưa đổi tên; linh vật ngôi sao của Javis vẫn hiện ở thanh bên (đổi được trong Cài đặt).
+- Bộ cài vẫn tên `CBCCOS-Setup.exe`, bản cho macOS chưa đổi tên; linh vật ngôi sao của Javis vẫn hiện ở thanh bên (đổi được trong Cài đặt).
 - Phần lớn chữ trong giao diện vẫn gọi trợ lý là "Javis"; trợ lý Core đặt tên lại được ngay trong chat.
 - Rào Zalo không phân biệt "người dùng bấm đồng ý" với "model tự gửi trong lượt chat của chủ". Chốt chặn chính vẫn là mức quyền kết nối.
 - Đọc bộ đệm tin chung (`zalo_get_messages`) không lọc theo nhóm: tài khoản phụ chỉ nên tham gia nhóm công việc.

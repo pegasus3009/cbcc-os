@@ -2,11 +2,11 @@
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-> **Status (2026-11-23):** SignPath Foundation accepted the project. Signing is being tested with the `test-signing` policy; the production certificate follows SignPath's review. Until then, `JavisOS-Setup.exe` is published **unsigned**, and Windows shows a warning when you download or open it. [QUICKSTART](../QUICKSTART.en.md) explains how to install anyway. This page describes how signing works once it is on.
+> **Status (2026-11-23):** SignPath Foundation accepted the project. Signing is being tested with the `test-signing` policy; the production certificate follows SignPath's review. Until then, `CBCCOS-Setup.exe` is published **unsigned**, and Windows shows a warning when you download or open it. [QUICKSTART](../QUICKSTART.en.md) explains how to install anyway. This page describes how signing works once it is on.
 
 ## What is signed
 
-Only one file: **`JavisOS-Setup.exe`**, the Windows installer of JAVIS OS, published on the [`desktop` release](https://github.com/blogminhquy/javis-os/releases/tag/desktop).
+Only one file: **`CBCCOS-Setup.exe`**, the Windows installer of JAVIS OS, published on the [`desktop` release](https://github.com/pegasus3009/cbcc-os/releases/tag/desktop).
 
 - It is built from this repository by the public workflow [`.github/workflows/desktop-installers.yml`](../.github/workflows/desktop-installers.yml), on GitHub-hosted runners, from [`packaging/windows/javis-setup.iss`](../packaging/windows/javis-setup.iss). Nobody builds or signs a release on a personal computer.
 - It contains the installer script `bootstrap.ps1`, two short text pages, an icon and the wizard pictures. No third-party binary is packed inside it.
@@ -44,10 +44,10 @@ The details, including the public files Javis downloads on its own to check for 
 
 ## Checking a download
 
-Right-click `JavisOS-Setup.exe`, **Properties**, **Digital Signatures**: a signed file lists **SignPath Foundation**. In PowerShell:
+Right-click `CBCCOS-Setup.exe`, **Properties**, **Digital Signatures**: a signed file lists **SignPath Foundation**. In PowerShell:
 
 ```
-Get-AuthenticodeSignature .\JavisOS-Setup.exe | Format-List Status, SignerCertificate
+Get-AuthenticodeSignature .\CBCCOS-Setup.exe | Format-List Status, SignerCertificate
 ```
 
 `Status` must be `Valid`. A file that claims to be the JAVIS OS installer and is signed by someone else, or a signed file that misbehaves, is a security problem: please report it as described in [SECURITY.md](../SECURITY.md).
@@ -70,14 +70,14 @@ The artifact the workflow submits is the zip GitHub makes of one file, so the ar
 <?xml version="1.0" encoding="utf-8"?>
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
-    <pe-file path="JavisOS-Setup.exe">
+    <pe-file path="CBCCOS-Setup.exe">
       <authenticode-sign/>
     </pe-file>
   </zip-file>
 </artifact-configuration>
 ```
 
-**Testing first.** With `SIGNPATH_SIGNING_POLICY_SLUG` set to `test-signing`, press **Run workflow** on *Desktop installers*. The job signs with SignPath's self-signed test certificate, checks that a signature is there, and keeps the file as the run artifact `JavisOS-Setup-testsigned` (Windows shows the signature as not trusted, which is expected). The release keeps the unsigned `.exe`: a test certificate never reaches users. Once SignPath imports the production certificate, change the variable to `release-signing`.
+**Testing first.** With `SIGNPATH_SIGNING_POLICY_SLUG` set to `test-signing`, press **Run workflow** on *Desktop installers*. The job signs with SignPath's self-signed test certificate, checks that a signature is there, and keeps the file as the run artifact `CBCCOS-Setup-testsigned` (Windows shows the signature as not trusted, which is expected). The release keeps the unsigned `.exe`: a test certificate never reaches users. Once SignPath imports the production certificate, change the variable to `release-signing`.
 
 After that, a change to the installer on `main` (or **Run workflow** by hand) creates a signing request. It waits up to two hours for the approval at SignPath, then the signed file replaces the published one. A run that does not change the installer asks for nothing and keeps the published file, so its hash and its reputation stay.
 

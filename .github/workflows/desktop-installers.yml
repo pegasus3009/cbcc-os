@@ -1,11 +1,11 @@
 name: Desktop installers
 
 # Builds the two files a person downloads to install Javis like an app:
-#   JavisOS-Setup.exe   (Windows, Inno Setup)   packaging/windows/
+#   CBCCOS-Setup.exe   (Windows, Inno Setup)   packaging/windows/
 #   JavisOS-macOS.dmg   (macOS, drag to Applications)   packaging/macos/
 # and publishes them on the fixed release tag "desktop", so the download links never change:
-#   https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-Setup.exe
-#   https://github.com/blogminhquy/javis-os/releases/download/desktop/JavisOS-macOS.dmg
+#   https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe
+#   https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg
 #
 # Both installers are thin: they clone the newest Javis on first run, so they only need a
 # rebuild when the installer files themselves change, not on every release.
@@ -83,7 +83,7 @@ jobs:
       # With them, Inno Setup signs both the setup .exe and its uninstaller (SignTool=javis in
       # javis-setup.iss), so Windows shows the publisher name instead of "Unknown publisher".
       # Without them the build is unsigned, exactly as before. Fork PRs never see secrets.
-      - name: Build JavisOS-Setup.exe
+      - name: Build CBCCOS-Setup.exe
         shell: pwsh
         env:
           CERT_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
@@ -113,11 +113,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if ($env:CERT_B64) {
             Remove-Item $pfx -Force
-            $sig = Get-AuthenticodeSignature dist\JavisOS-Setup.exe
+            $sig = Get-AuthenticodeSignature dist\CBCCOS-Setup.exe
             Write-Host "Signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
-            if ($sig.Status -ne "Valid") { throw "JavisOS-Setup.exe is not validly signed" }
+            if ($sig.Status -ne "Valid") { throw "CBCCOS-Setup.exe is not validly signed" }
           }
-          Get-Item dist\JavisOS-Setup.exe | Format-List Name, Length
+          Get-Item dist\CBCCOS-Setup.exe | Format-List Name, Length
 
       # Real install of THIS commit on a clean runner, all four CLI brains included: bootstrap
       # clones the checkout and runs install.ps1 (venv, deps, Claude Code, Codex, Antigravity,
@@ -147,7 +147,7 @@ jobs:
           Write-Host "Javis is up after a fresh install"
           & (Join-Path $dir "stop-javis.bat")
 
-      # The wizard itself: JavisOS-Setup.exe runs bootstrap.ps1 HIDDEN and shows its lines in the
+      # The wizard itself: CBCCOS-Setup.exe runs bootstrap.ps1 HIDDEN and shows its lines in the
       # Setup window (no black console). Silent mode runs the same [Code], so this proves on a real
       # Windows that the hidden run starts, its lines reach the wizard and it ends on its own. The
       # clone from the step above is already there, so this takes about a minute.
@@ -155,7 +155,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 20
         run: |
-          $p = Start-Process -FilePath dist\JavisOS-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:RUNNER_TEMP\setup.log`"" -PassThru
+          $p = Start-Process -FilePath dist\CBCCOS-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:RUNNER_TEMP\setup.log`"" -PassThru
           $null = $p.Handle
           if (-not $p.WaitForExit(15 * 60000)) { taskkill /PID $p.Id /T /F; throw "Setup.exe did not end within 15 minutes" }
           $log = Join-Path $env:LOCALAPPDATA "Programs\CBCC OS\install.log"
@@ -175,8 +175,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         id: upload
         with:
-          name: JavisOS-Setup
-          path: dist/JavisOS-Setup.exe
+          name: CBCCOS-Setup
+          path: dist/CBCCOS-Setup.exe
           if-no-files-found: error
 
   macos:
@@ -241,7 +241,7 @@ jobs:
   # signed one. A request nobody approves in two hours fails the job, and nothing is published.
   # TEST MODE: while SIGNPATH_SIGNING_POLICY_SLUG starts with "test" (SignPath's test-signing
   # policy, a self-signed certificate Windows does not trust), the job signs and checks that a
-  # signature is there, keeps the result as the artifact JavisOS-Setup-testsigned to download
+  # signature is there, keeps the result as the artifact CBCCOS-Setup-testsigned to download
   # and look at, and the release keeps the UNSIGNED .exe: a test certificate never reaches users.
   sign-windows:
     needs: [ windows ]
@@ -264,7 +264,7 @@ jobs:
           FORCE: ${{ github.event_name == 'workflow_dispatch' }}
         run: bash packaging/publish-desktop.sh --plan
 
-      - name: Sign JavisOS-Setup.exe at SignPath (waits for the approval)
+      - name: Sign CBCCOS-Setup.exe at SignPath (waits for the approval)
         if: steps.plan.outputs.replace == 'true'
         uses: signpath/github-action-submit-signing-request@v3
         with:
@@ -282,24 +282,24 @@ jobs:
         if: steps.plan.outputs.replace == 'true'
         shell: pwsh
         run: |
-          $f = Get-ChildItem signed -Recurse -Filter JavisOS-Setup.exe | Select-Object -First 1
-          if (-not $f) { throw "SignPath returned no JavisOS-Setup.exe" }
+          $f = Get-ChildItem signed -Recurse -Filter CBCCOS-Setup.exe | Select-Object -First 1
+          if (-not $f) { throw "SignPath returned no CBCCOS-Setup.exe" }
           $sig = Get-AuthenticodeSignature $f.FullName
           Write-Host "Signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
           if ($env:TEST_SIGNING -eq "true") {
             # A test certificate is self-signed, so Windows reports UnknownError, not Valid.
-            if (-not $sig.SignerCertificate) { throw "JavisOS-Setup.exe carries no signature" }
+            if (-not $sig.SignerCertificate) { throw "CBCCOS-Setup.exe carries no signature" }
             if ($sig.Status -in @("NotSigned", "HashMismatch")) { throw "test signature is broken: $($sig.Status)" }
             Write-Host "Test signing works. The release keeps the unsigned .exe until the policy is release-signing."
-          } elseif ($sig.Status -ne "Valid") { throw "JavisOS-Setup.exe is not validly signed" }
+          } elseif ($sig.Status -ne "Valid") { throw "CBCCOS-Setup.exe is not validly signed" }
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item $f.FullName dist\JavisOS-Setup.exe -Force
+          Copy-Item $f.FullName dist\CBCCOS-Setup.exe -Force
 
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.replace == 'true'
         with:
-          name: ${{ env.TEST_SIGNING == 'true' && 'JavisOS-Setup-testsigned' || 'JavisOS-Setup-signed' }}
-          path: dist/JavisOS-Setup.exe
+          name: ${{ env.TEST_SIGNING == 'true' && 'CBCCOS-Setup-testsigned' || 'CBCCOS-Setup-signed' }}
+          path: dist/CBCCOS-Setup.exe
           if-no-files-found: error
 
   publish:
@@ -322,16 +322,16 @@ jobs:
           path: out
       - uses: actions/download-artifact@v4
         with:
-          name: JavisOS-Setup
+          name: CBCCOS-Setup
           path: out
       - uses: actions/download-artifact@v4
         if: needs.sign-windows.outputs.signed == 'true'
         with:
-          name: JavisOS-Setup-signed
+          name: CBCCOS-Setup-signed
           path: out-signed
       - name: Take the signed .exe when this run signed one
         if: needs.sign-windows.outputs.signed == 'true'
-        run: cp -f out-signed/JavisOS-Setup.exe out/JavisOS-Setup.exe
+        run: cp -f out-signed/CBCCOS-Setup.exe out/CBCCOS-Setup.exe
       # The .dmg is replaced every time. The unsigned .exe only when something inside it
       # changed, so its file hash (all that Edge, SmartScreen and antivirus engines know it by)
       # stays the same between installer changes. "Run workflow" by hand always replaces it.

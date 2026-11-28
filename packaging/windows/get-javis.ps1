@@ -3,7 +3,7 @@
 #
 #   irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 #
-# Downloads the same JavisOS-Setup.exe the website links to and opens its wizard.
+# Downloads the same CBCCOS-Setup.exe the website links to and opens its wizard.
 # Why this avoids "Windows protected your PC": SmartScreen checks files the BROWSER saved
 # (they carry a "downloaded from the Internet" mark) and the .exe is not code-signed yet.
 # A file PowerShell downloads itself carries no such mark. Claude Code, Antigravity and Grok
@@ -17,8 +17,8 @@
   $ErrorActionPreference = "Stop"
   $ProgressPreference = "SilentlyContinue"   # the PS 5.1 progress bar makes downloads 10x slower
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $url = "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-Setup.exe"
-  $out = Join-Path $env:TEMP "JavisOS-Setup.exe"
+  $url = "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe"
+  $out = Join-Path $env:TEMP "CBCCOS-Setup.exe"
   Write-Host ""
   Write-Host "  CBCC OS: dang tai bo cai... (downloading the installer)" -ForegroundColor Cyan
   try {

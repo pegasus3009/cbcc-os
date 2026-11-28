@@ -1,4 +1,4 @@
-"""Desktop installers: JavisOS-Setup.exe (Windows) and JavisOS-macOS.dmg (macOS).
+"""Desktop installers: CBCCOS-Setup.exe (Windows) and JavisOS-macOS.dmg (macOS).
 
     python tests/run.py desktop_installer
 
@@ -178,7 +178,7 @@ check("winget installs skip the Microsoft Store source and run quietly under a c
       and "--source winget" in boot and "-Quiet" in boot)
 check("vendor installers answer in plain text, not CLIXML", "-OutputFormat Text -EncodedCommand $enc" in install_ps1)
 check("CI runs the real Setup.exe and checks the lines the wizard captured",
-      "dist\\JavisOS-Setup.exe -ArgumentList \"/VERYSILENT" in wf and "the wizard wrote no install.log" in wf
+      "dist\\CBCCOS-Setup.exe -ArgumentList \"/VERYSILENT" in wf and "the wizard wrote no install.log" in wf
       and 'Join-Path $env:USERPROFILE "CBCCOS"' in wf)
 check("get-javis.ps1 says the rest happens in the Setup window",
       "CBCC OS Setup" in (PK / "windows" / "get-javis.ps1").read_text(encoding="utf-8"))
@@ -218,7 +218,7 @@ check(".dmg mounts with the Javis icon (.VolumeIcon.icns + custom-icon flag)",
       ".VolumeIcon.icns" in build_dmg and "-a C" in build_dmg and "UDRW" in build_dmg)
 
 # ---- one-line installs, no SmartScreen / Gatekeeper block (0.439.1) ----
-REL = "https://github.com/blogminhquy/javis-os/releases/download/desktop/"
+REL = "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/"
 GET_PS1 = PK / "windows" / "get-javis.ps1"
 GET_SH = PK / "macos" / "get-javis.sh"
 gps = GET_PS1.read_text(encoding="utf-8")
@@ -227,7 +227,7 @@ check("get-javis.ps1 is pure ASCII (piped into Windows PowerShell 5.1)", GET_PS1
 check("get-javis.ps1 runs inside & { } so `irm | iex` leaves no settings in the person's session",
       gps.split("# ===", 2)[-1].lstrip().split("\n", 1)[-1].lstrip().startswith("& {"))
 check("get-javis.ps1 downloads the published setup (CBCC OS release) and opens it",
-      "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-Setup.exe" in gps and "Start-Process -FilePath $out" in gps)
+      "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe" in gps and "Start-Process -FilePath $out" in gps)
 check("get-javis.sh downloads the published .dmg", REL + "JavisOS-macOS.dmg" in gsh)
 check("get-javis.sh gives the installer the keyboard back (stdin is the curl pipe)", "< /dev/tty" in gsh)
 check("get-javis.sh only replaces the app bundle, never ~/JavisOS (the brain)",
@@ -262,7 +262,7 @@ check("in-repo JAVIS OS.app now has the icon its Info.plist names",
       (ROOT / "JAVIS OS.app" / "Contents" / "Resources" / "javis.icns").exists())
 
 # ---- publishing and docs agree on the download links ----
-base = "https://github.com/blogminhquy/javis-os/releases/download/desktop/"
+base = "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/"
 PUBLISH = PK / "publish-desktop.sh"
 publish = PUBLISH.read_text(encoding="utf-8")
 check("workflow publishes through packaging/publish-desktop.sh on the fixed 'desktop' release",
@@ -295,7 +295,7 @@ if shutil.which("bash") and os.name != "nt" and in_git:
         bindir = os.path.join(tmp, "bin")
         for d in (state, outdir, bindir):
             os.mkdir(d)
-        for name in ("JavisOS-Setup.exe", "JavisOS-macOS.dmg"):
+        for name in ("CBCCOS-Setup.exe", "JavisOS-macOS.dmg"):
             with open(os.path.join(outdir, name), "w") as fh:
                 fh.write("build 1 " + name)
         # A stand-in for gh: the release is a folder, an upload copies the file into it.
@@ -307,7 +307,7 @@ case "$1 $2" in
   "release view")
     [ -e "$GH_STATE/exists" ] || exit 1
     case "$*" in *"--json assets"*) ls "$GH_STATE" | grep -v -e '^exists$' -e '^calls.log$' || true ;; esac ;;
-  "release download") cat "$GH_STATE/JavisOS-Setup.inputs" 2>/dev/null || exit 1 ;;
+  "release download") cat "$GH_STATE/CBCCOS-Setup.inputs" 2>/dev/null || exit 1 ;;
   "release create") touch "$GH_STATE/exists" ;;
   "release edit") ;;
   "release upload") cp "$4" "$GH_STATE/" ;;
@@ -330,19 +330,19 @@ esac
             return r, ups, calls
 
         def published_exe():
-            return open(os.path.join(state, "JavisOS-Setup.exe")).read()
+            return open(os.path.join(state, "CBCCOS-Setup.exe")).read()
 
         r, ups, calls = publish_run()
         check("first publish creates the release and uploads the .dmg, the .exe, then the fingerprint",
-              r.returncode == 0 and ups == ["JavisOS-macOS.dmg", "JavisOS-Setup.exe", "JavisOS-Setup.inputs"]
+              r.returncode == 0 and ups == ["JavisOS-macOS.dmg", "CBCCOS-Setup.exe", "CBCCOS-Setup.inputs"]
               and re.search(r"^release create desktop .*--latest=false$", "\n".join(calls), re.M | re.S) is not None,
               (r.stderr[-300:], ups))
         ver = (ROOT / "VERSION").read_text().strip()
-        fp_file = os.path.join(state, "JavisOS-Setup.inputs")
+        fp_file = os.path.join(state, "CBCCOS-Setup.inputs")
         fp = open(fp_file).read().split() if os.path.exists(fp_file) else []
         check("the fingerprint file holds <fingerprint> <version>", len(fp) == 2 and fp[1] == ver, fp)
 
-        with open(os.path.join(outdir, "JavisOS-Setup.exe"), "w") as fh:
+        with open(os.path.join(outdir, "CBCCOS-Setup.exe"), "w") as fh:
             fh.write("build 2, same inputs")
         r, ups, _ = publish_run()
         check("CANARY: a rebuild with nothing changed inside the .exe keeps the published file (same hash)",
@@ -353,20 +353,20 @@ esac
 
         r, ups, _ = publish_run(FORCE="true")
         check("'Run workflow' by hand replaces the .exe anyway",
-              r.returncode == 0 and "JavisOS-Setup.exe" in ups and published_exe().startswith("build 2"), ups)
+              r.returncode == 0 and "CBCCOS-Setup.exe" in ups and published_exe().startswith("build 2"), ups)
 
-        with open(os.path.join(outdir, "JavisOS-Setup.exe"), "w") as fh:
+        with open(os.path.join(outdir, "CBCCOS-Setup.exe"), "w") as fh:
             fh.write("build 3, signed")
         r, ups, _ = publish_run(SIGNED="true")
         check("the first signed build replaces the unsigned .exe",
-              r.returncode == 0 and "JavisOS-Setup.exe" in ups and published_exe().startswith("build 3"), ups)
+              r.returncode == 0 and "CBCCOS-Setup.exe" in ups and published_exe().startswith("build 3"), ups)
         r, ups, _ = publish_run(SIGNED="true")
         check("and the signed .exe is then kept as well", r.returncode == 0 and ups == ["JavisOS-macOS.dmg"], ups)
 
-        os.remove(os.path.join(state, "JavisOS-Setup.exe"))
+        os.remove(os.path.join(state, "CBCCOS-Setup.exe"))
         r, ups, _ = publish_run(SIGNED="true")
         check("a release that lost its .exe gets it back even when the fingerprint matches",
-              r.returncode == 0 and "JavisOS-Setup.exe" in ups, ups)
+              r.returncode == 0 and "CBCCOS-Setup.exe" in ups, ups)
 
         os.remove(os.path.join(outdir, "JavisOS-macOS.dmg"))
         r, ups, _ = publish_run()
@@ -401,12 +401,12 @@ check("the signed file is checked before it is handed on",
 check("CANARY: a test-signed .exe is kept on the run, never published",
       "TEST_SIGNING: ${{ startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test') }}" in sign_job
       and "signed: ${{ steps.plan.outputs.replace == 'true' && !startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test') }}" in sign_job
-      and "'JavisOS-Setup-testsigned' || 'JavisOS-Setup-signed'" in sign_job
-      and "name: JavisOS-Setup-testsigned" not in publish_job)
+      and "'CBCCOS-Setup-testsigned' || 'CBCCOS-Setup-signed'" in sign_job
+      and "name: CBCCOS-Setup-testsigned" not in publish_job)
 check("CANARY: publish picks artifacts by name (signed and unsigned .exe share one file name)",
       "merge-multiple" not in publish_job and publish_job.count("actions/download-artifact@v4") == 3
-      and "name: JavisOS-Setup-signed" in publish_job
-      and "cp -f out-signed/JavisOS-Setup.exe out/JavisOS-Setup.exe" in publish_job)
+      and "name: CBCCOS-Setup-signed" in publish_job
+      and "cp -f out-signed/CBCCOS-Setup.exe out/CBCCOS-Setup.exe" in publish_job)
 check("CANARY: a failed signing stops the publish, a skipped one does not",
       "always()" in publish_job and "needs.sign-windows.result == 'success' || needs.sign-windows.result == 'skipped'"
       in publish_job and "needs.windows.result == 'success' && needs.macos.result == 'success'" in publish_job)
@@ -467,7 +467,7 @@ for f in (ROOT / "docs" / "code-signing-policy.md", ROOT / "PRIVACY.md"):
     check(f"{f.name} has no em/en dash", "\u2014" not in t and "\u2013" not in t)
 for doc in ("QUICKSTART.md", "QUICKSTART.en.md"):
     s = (ROOT / doc).read_text(encoding="utf-8")
-    check(f"{doc} links the Windows installer", base + "JavisOS-Setup.exe" in s)
+    check(f"{doc} links the Windows installer", base + "CBCCOS-Setup.exe" in s)
     check(f"{doc} links the macOS installer", base + "JavisOS-macOS.dmg" in s)
 
 # ---- repo rule: no long dashes ----

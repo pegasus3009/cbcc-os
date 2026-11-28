@@ -1,5 +1,5 @@
 ﻿; ============================================================
-; CBCC OS - Windows installer (Inno Setup 6), builds dist\JavisOS-Setup.exe
+; CBCC OS - Windows installer (Inno Setup 6), builds dist\CBCCOS-Setup.exe
 ;
 ;   iscc /DAppVersion=0.439.0 packaging\windows\javis-setup.iss
 ;
@@ -42,7 +42,7 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\..\dist
-OutputBaseFilename=JavisOS-Setup
+OutputBaseFilename=CBCCOS-Setup
 SetupIconFile=..\assets\javis.ico
 UninstallDisplayIcon={app}\javis.ico
 UninstallDisplayName=CBCC OS
@@ -90,10 +90,10 @@ en.StepPython=Step 3 of 5: checking Python
 en.StepLibs=Step 4 of 5: installing Python libraries (the longest step)
 en.StepBrains=Step 5 of 5: installing the AI brains (Claude Code, Codex, Antigravity, Grok)
 en.StepFinish=Almost done: finishing up
-en.BootstrapFailed=Setup did not finish:%n%n%1%n%nFix it, then run JavisOS-Setup.exe again: steps already done are skipped.%n%nFull log: %2
+en.BootstrapFailed=Setup did not finish:%n%n%1%n%nFix it, then run CBCCOS-Setup.exe again: steps already done are skipped.%n%nFull log: %2
 en.BootstrapNoDetail=One of the install steps reported an error.
 en.NotFinishedTitle=CBCC OS is not installed yet
-en.NotFinishedText=One install step did not finish. Run JavisOS-Setup.exe again: steps already done are skipped.%n%nLog: %1
+en.NotFinishedText=One install step did not finish. Run CBCCOS-Setup.exe again: steps already done are skipped.%n%nLog: %1
 en.DataKept=CBCC OS was removed from this computer.%n%nYour brain (notes, memory, settings) is kept in:%n%1%n%nDelete that folder by hand if you want everything gone.
 #if FileExists(AddBackslash(SourcePath) + "Vietnamese.isl")
 vi.DesktopIconTask=Đặt biểu tượng CBCC OS ra Desktop
@@ -108,10 +108,10 @@ vi.StepPython=Bước 3/5: kiểm tra Python
 vi.StepLibs=Bước 4/5: cài thư viện Python (bước lâu nhất)
 vi.StepBrains=Bước 5/5: cài các bộ não AI (Claude Code, Codex, Antigravity, Grok)
 vi.StepFinish=Sắp xong: hoàn tất cài đặt
-vi.BootstrapFailed=Cài đặt chưa xong:%n%n%1%n%nSửa xong thì chạy lại JavisOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký đầy đủ: %2
+vi.BootstrapFailed=Cài đặt chưa xong:%n%n%1%n%nSửa xong thì chạy lại CBCCOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký đầy đủ: %2
 vi.BootstrapNoDetail=Một bước cài đặt báo lỗi.
 vi.NotFinishedTitle=CBCC OS chưa cài xong
-vi.NotFinishedText=Có một bước cài chưa xong. Chạy lại JavisOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký: %1
+vi.NotFinishedText=Có một bước cài chưa xong. Chạy lại CBCCOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký: %1
 vi.DataKept=Đã gỡ CBCC OS khỏi máy.%n%nBộ não của bạn (ghi chú, trí nhớ, cài đặt) vẫn được giữ ở:%n%1%n%nMuốn xoá sạch thì tự xoá thư mục đó.
 #endif
 

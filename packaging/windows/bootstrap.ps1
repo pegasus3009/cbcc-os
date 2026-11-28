@@ -1,5 +1,5 @@
 # ============================================================
-# CBCC OS - what JavisOS-Setup.exe runs after it copies its own few files.
+# CBCC OS - what CBCCOS-Setup.exe runs after it copies its own few files.
 #
 #   powershell -ExecutionPolicy Bypass -File bootstrap.ps1 [-Dir <folder>] [-LogFile <path>]
 #
@@ -102,7 +102,7 @@ function Finish($code) {
     Line ""
     Err "Cai dat chua xong. Doc cac dong mau do o tren de biet thieu gi."
     if ($LogFile) { Line "    Nhat ky: $LogFile" }
-    Line "    Sua xong thi chay lai JavisOS-Setup.exe, cac buoc da xong se duoc bo qua."
+    Line "    Sua xong thi chay lai CBCCOS-Setup.exe, cac buoc da xong se duoc bo qua."
     if (-not $NoPause) { Read-Host "Nhan Enter de dong cua so nay" | Out-Null }
   } else {
     Line ""
@@ -149,7 +149,7 @@ if (-not (Have "git")) {
   }
 }
 if (-not (Have "git")) {
-  Err "Chua co Git. Cai Git o https://git-scm.com/download/win roi chay lai JavisOS-Setup.exe."
+  Err "Chua co Git. Cai Git o https://git-scm.com/download/win roi chay lai CBCCOS-Setup.exe."
   Finish 1
 }
 Ok ((git --version) 2>&1)
@@ -163,7 +163,7 @@ if (Test-Path (Join-Path $Dir ".git")) {
 } else {
   if ((Test-Path $Dir) -and (Get-ChildItem -Force $Dir | Select-Object -First 1)) {
     Err "Thu muc $Dir da co file nhung khong phai ban Javis tai bang git."
-    Line "    Doi ten hoac chuyen thu muc do di cho khac, roi chay lai JavisOS-Setup.exe."
+    Line "    Doi ten hoac chuyen thu muc do di cho khac, roi chay lai CBCCOS-Setup.exe."
     Finish 1
   }
   # blob:none = every commit, file contents fetched only when needed. The updater merges and

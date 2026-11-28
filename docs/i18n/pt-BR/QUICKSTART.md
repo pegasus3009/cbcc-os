@@ -11,14 +11,14 @@ Coloque o Javis OS para rodar em poucos minutos. Guias completos: [docs/en/](../
 
 Instale o Javis como qualquer outro app: baixe um arquivo, abra e pronto, você ganha um ícone JAVIS OS para clicar todo dia. O instalador verifica o que falta no computador (Git, Python, Node, os cérebros de IA) e instala só isso.
 
-- **Windows 10/11:** baixe [JavisOS-Setup.exe](https://github.com/blogminhquy/javis-os/releases/download/desktop/JavisOS-Setup.exe), dê dois cliques e aperte Next até o fim. O progresso da instalação aparece dentro da própria janela do Setup, passo a passo (alguns minutos), sem uma janela preta separada. No final aparece um ícone JAVIS OS na Área de Trabalho e no menu Iniciar.
+- **Windows 10/11:** baixe [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe), dê dois cliques e aperte Next até o fim. O progresso da instalação aparece dentro da própria janela do Setup, passo a passo (alguns minutos), sem uma janela preta separada. No final aparece um ícone JAVIS OS na Área de Trabalho e no menu Iniciar.
 - **macOS 11 ou mais novo:** abra o **Terminal** (Launchpad, digite Terminal), cole esta linha e aperte Enter. Instalando assim, o macOS não mostra nenhum aviso:
   ```
   curl -fsSL https://raw.githubusercontent.com/blogminhquy/javis-os/main/packaging/macos/get-javis.sh | bash
   ```
   O comando baixa o Javis, copia **JAVIS OS** para **Applications** e instala ali mesmo, na janela do Terminal (pode pedir para criar uma conta de administrador do Javis e a senha do Mac uma vez). Depois, abra o JAVIS OS pelo Launchpad.
 
-  Prefere um arquivo? Baixe [JavisOS-macOS.dmg](https://github.com/blogminhquy/javis-os/releases/download/desktop/JavisOS-macOS.dmg), abra, arraste **JAVIS OS** para **Applications** e abra pelo Launchpad. Ele ainda não é assinado com um Apple Developer ID, então o macOS bloqueia a primeira abertura: como liberar está mais abaixo, na parte sobre downloads bloqueados.
+  Prefere um arquivo? Baixe [JavisOS-macOS.dmg](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg), abra, arraste **JAVIS OS** para **Applications** e abra pelo Launchpad. Ele ainda não é assinado com um Apple Developer ID, então o macOS bloqueia a primeira abertura: como liberar está mais abaixo, na parte sobre downloads bloqueados.
 
 Ao clicar no ícone, o Javis abre em uma janela própria (sem barra de endereço), inicia junto com o computador e o botão **Update** do app funciona normalmente. Seus dados ficam na pasta `JavisOS` dentro da sua pasta de usuário; desinstalar o app mantém essa pasta.
 
@@ -30,7 +30,7 @@ irm https://raw.githubusercontent.com/blogminhquy/javis-os/main/packaging/window
 O que os instaladores mudam no seu computador, quem os assina e o que o Javis envia e para onde: [Code signing policy](../../../docs/code-signing-policy.md) · [Privacy policy](../../../PRIVACY.md) (em inglês).
 
 Se você já baixou o arquivo pelo navegador e ele foi bloqueado:
-- O Edge ou o Chrome diz "JavisOS-Setup.exe isn't commonly downloaded" e não salva o arquivo: na caixa de Downloads, passe o mouse sobre essa linha, clique nos três pontos, escolha **Keep**, depois **Show more** e **Keep anyway**.
+- O Edge ou o Chrome diz "CBCCOS-Setup.exe isn't commonly downloaded" e não salva o arquivo: na caixa de Downloads, passe o mouse sobre essa linha, clique nos três pontos, escolha **Keep**, depois **Show more** e **Keep anyway**.
 - O Windows mostra "Windows protected your PC": clique em **More info** e depois em **Run anyway**.
 - Seu antivírus apaga o arquivo, ou o Windows bloqueia sem o botão **Run anyway** (Smart App Control está ativado): instale sem o .exe. Instale o [Git](https://git-scm.com/download/win), abra o PowerShell, cole esta linha e aperte Enter. Ao terminar, o Javis abre em http://localhost:7777 e inicia junto com o computador:
   ```

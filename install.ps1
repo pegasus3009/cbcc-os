@@ -19,7 +19,7 @@
 # QUAN TRONG: Javis doc PATH LUC NO BAT. Cai them CLI sau khi server dang chay thi phai
 # khoi dong lai Javis moi thay (stop-javis.bat roi start-javis.vbs).
 #
-# KHONG DUOC DUNG CHO BAN PHIM: JavisOS-Setup.exe chay file nay AN (khong co cua so den) va
+# KHONG DUOC DUNG CHO BAN PHIM: CBCCOS-Setup.exe chay file nay AN (khong co cua so den) va
 # hien tung dong ngay trong man hinh Setup. Moi chuong trinh ngoai (winget, npm, pip, script
 # cai cua nha cung cap) di qua Invoke-Capped: cho dung tien trinh do, co gioi han thoi gian.
 #
