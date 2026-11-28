@@ -62,6 +62,7 @@ server/tools/
 server/bin/
 # Lựa chọn GỠ năng lực mặc định (connector lõi...). Dữ liệu người dùng, mỗi máy một kiểu.
 server/core-off.json
+server/cbcc-mac-dinh.json
 # Gói mở rộng người dùng cài (connector/plugin thả vào lúc chạy). Dữ liệu người dùng.
 server/packs/
 server/packs.json*

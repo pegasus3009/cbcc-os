@@ -20,8 +20,14 @@ import sys
 import tempfile
 from pathlib import Path
 
+import core_off
 import mcp_catalog
 import packs
+
+# CBCC OS: plugin cbcc-mac-dinh gỡ Cloudflare khỏi danh sách trên máy đã chạy app (STATE_DIR dùng chung
+# của bộ test). Test này kiểm cơ chế gói/lõi của Javis, nên chạy trên một sổ gỡ trống riêng.
+core_off.STORE = Path(tempfile.mkdtemp(prefix="cbcc-coreoff-")) / "core-off.json"
+core_off._cache.update(sig=None, data={})
 
 _fails = []
 
