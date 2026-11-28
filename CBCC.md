@@ -15,10 +15,9 @@ Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
 
 ## Cài bản 0.0
 1. Cài như Javis OS (bộ cài Windows, macOS, Docker: xem phần README của Javis), nhưng lấy mã từ repo này.
-2. Kho CBCC OS đang để **riêng tư** và chưa có ô nhập token trên giao diện: thêm token GitHub chỉ đọc vào `settings.json` (khóa `packs.tokens`, host `raw.githubusercontent.com`), xem README của kho. Khi kho chuyển sang công khai thì bỏ bước này.
-3. Cài gói **CBCC OS cơ bản** từ Kho, vào brain đang dùng.
-4. Tạo hồ sơ công vụ `memory/facts/ho-so-cong-vu.md` theo mẫu trong gói, thêm một dòng trỏ tới nó trong `memory/MEMORY.md`.
-5. Kết nối Zalo bằng **tài khoản phụ**, giữ mức Chỉ đọc. Khai báo nhóm công việc:
+2. Cài gói **CBCC OS cơ bản** từ Kho cài đặt (Kho CBCC OS, công khai, không cần cấu hình) vào brain đang dùng.
+3. Nói với trợ lý "khai báo hồ sơ công vụ": skill `dv-ho-so-cong-vu` hỏi lần lượt rồi ghi `memory/facts/ho-so-cong-vu.md` và một dòng trỏ tới nó trong `memory/MEMORY.md`.
+4. Kết nối Zalo bằng **tài khoản phụ**, giữ mức Chỉ đọc. Khai báo nhóm công việc:
    `<brain>/Javis/cbcc/zalo-guard.json`
    ```json
    {"cho_phep_gui": false, "gui_toi_da_moi_gio": 10,
