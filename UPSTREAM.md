@@ -42,6 +42,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `CLAUDE.md` | Kernel công vụ: vai trò NGUỒN → QUY TRÌNH → SẢN PHẨM, mục "Public-service safety", mức quyền auto, Zalo phụ; bỏ mục hộp thư khách hàng, Data Cache doanh thu, công thức phân tích kinh doanh. Phần kỹ thuật (engine, tool, bộ nhớ) giữ nguyên | Kéo bản mới: nhận phần kỹ thuật của Javis, giữ các mục CBCC |
 | `server/claude_secret_hook.py` | Thêm `EXTRA_HOOKS` (danh sách hook PreToolUse plugin gắn thêm), `add_to_options` gắn cả danh sách | Plugin `cbcc-an-toan` rào tool riêng của Claude Code mà không bọc `ClaudeSDK._options` |
 | `tests/python/test_nhac_hen_muc_quyen.py`, `test_javis_schedule.py`, `test_giao_viec_moi_engine.py`, `test_zalo_mcp.py`, `tests/js/test_level_note_0275.js`, `test_tasks_review_0426.js` | Kỳ vọng theo chính sách CBCC (mặc định auto, model truyền full bị từ chối, Zalo chỉ đọc) | Đi theo các thay đổi trên |
+| `tests/python/test_improvement_trial_records.py` | Lấy nguyên bản từ Javis `c2876c5` (sửa test chập chờn do dọn rác SQLite, 2026-12-02) | Khi kéo bản mới thì trùng với Javis |
 
 ## Cách kéo bản mới của Javis về
 Vì không chung lịch sử, kéo bằng cách áp phần khác biệt giữa hai bản của Javis:
