@@ -46,6 +46,7 @@ CAU_HINH_TEN = "cbcc-an-toan.json"
 MODEL_DUYET_MAC_DINH = ["ollama-local"]
 CAP = {"": 0, "cong-khai": 0, "noi-bo": 1, "mat": 2}
 DOC_DAU = 6000
+DOC_FM = 65536          # frontmatter dài hơn khung đầu tệp vẫn phải đọc hết
 TRAN_TEP_QUET = 20000
 TRAN_TEP_GHI = 4 * 1024 * 1024
 BO_QUA_THU_MUC = {".git", "node_modules", "__pycache__", ".venv", ".obsidian", ".trash"}
@@ -217,9 +218,15 @@ def _dong_sach(line: str) -> str:
     return s.upper()
 
 
+_THE_XUONG_DONG = re.compile(r"<\s*(br|/p|/div|/h[1-6]|/li|/tr|/td|/center)\b[^>]*>", re.I)
+_THE_HTML = re.compile(r"<[^>]{0,400}>")
+
+
 def _co_dau_mat(body: str) -> bool:
     dem = 0
-    for line in str(body or "").splitlines():
+    body = _THE_HTML.sub(" ", _THE_XUONG_DONG.sub("\n", str(body or "")))
+    body = body.replace("&nbsp;", " ")
+    for line in body.splitlines():
         if not line.strip():
             continue
         dem += 1
@@ -235,9 +242,12 @@ def _co_dau_mat(body: str) -> bool:
 
 def phan_loai_noi_dung(text) -> str:
     """'mat' | 'noi-bo' | 'cong-khai' | '' (không ghi mức, không dấu mật)."""
-    head = unicodedata.normalize("NFC", str(text or ""))[:DOC_DAU]
-    m = _FM.match(head)
+    full = unicodedata.normalize("NFC", str(text or ""))[:DOC_FM]
+    m = _FM.match(full)
     muc = ""
+    if not m and re.match(r"\A\ufeff?\s*---[ \t]*\r?\n", full):
+        # Mở frontmatter mà không thấy dòng đóng trong khung đọc: không biết mức, coi như mật.
+        return "mat"
     if m:
         fm_text = m.group(1)
         try:
@@ -252,9 +262,9 @@ def phan_loai_noi_dung(text) -> str:
         if not muc:   # YAML hỏng hoặc khoá viết lạ: dò từng dòng
             for mm in _DONG_MUC.finditer(_bo_dau(fm_text)):
                 muc = max([muc, chuan_muc(mm.group(2))], key=lambda x: CAP[x])
-        body = head[m.end():]
+        body = full[m.end():m.end() + DOC_DAU]
     else:
-        body = head
+        body = full[:DOC_DAU]
     if _co_dau_mat(body):
         return "mat"
     return muc
@@ -262,6 +272,25 @@ def phan_loai_noi_dung(text) -> str:
 
 def _la_nhi_phan(b: bytes) -> bool:
     return b"\x00" in b[:4096]
+
+
+def _dau_trang_docx(p: Path) -> str:
+    """Chữ ở đầu trang (header) của DOCX: dấu MẬT hay được đặt ở đó, mà doc_text bỏ qua."""
+    try:
+        import docx
+        d = docx.Document(str(p))
+        out = []
+        for sec in d.sections:
+            for hd in (sec.header, sec.first_page_header, sec.even_page_header):
+                try:
+                    out += [x.text for x in hd.paragraphs]
+                    for tb in hd.tables:
+                        out += [c.text for row in tb.rows for c in row.cells]
+                except Exception:  # noqa: BLE001
+                    continue
+        return "\n".join(x for x in out if x and x.strip())
+    except Exception:  # noqa: BLE001 - không có python-docx: chỉ dựa vào phần thân
+        return ""
 
 
 def doc_dau_tep(p: Path):
@@ -273,11 +302,14 @@ def doc_dau_tep(p: Path):
             t = doc_text.extract(p)
             if str(t).startswith("ERROR:"):
                 raise OSError(t)
-            return str(t)[:DOC_DAU]
+            t = str(t)
+            if suf == ".docx":
+                t = _dau_trang_docx(p) + "\n" + t
+            return t[:DOC_FM]
     except ImportError:
         pass
     with p.open("rb") as f:
-        b = f.read(DOC_DAU)
+        b = f.read(DOC_FM)
     if _la_nhi_phan(b):
         return None
     return b.decode("utf-8", errors="replace")
@@ -339,6 +371,32 @@ def _vung_nhan_file() -> Path | None:
         return (d / ".staging") if d else None
 
 
+def _ds(x) -> list:
+    if not x:
+        return []
+    return [str(v) for v in x if v] if isinstance(x, (list, tuple, set)) else [str(x)]
+
+
+def goc_lam_viec(turn) -> list:
+    """Các thư mục làm việc của phiên Coding của lượt (hub đọc ghi được ở đó ngoài brain)."""
+    sid = str((turn or {}).get("session_id") or "") if isinstance(turn, dict) else ""
+    if not sid:
+        return []
+    out = []
+    try:
+        import coding_store
+        c = coding_store.cwd_cua_phien(sid)
+        if c:
+            out.append(c)
+        for r in coding_store.thu_muc_cua_phien(sid) or []:
+            v = (r or {}).get("lam_viec") or (r or {}).get("duong_dan")
+            if v and v not in out:
+                out.append(v)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def ung_vien(vault_root, raw, cwd=None, staging=True) -> list:
     """Mọi tệp mà một tool có thể hiểu `raw` là: tuyệt đối; ghép brain; ghép thư mục làm việc; vùng đính kèm."""
     s = str(raw or "").strip().replace("\\", "/")
@@ -349,7 +407,7 @@ def ung_vien(vault_root, raw, cwd=None, staging=True) -> list:
     if q.is_absolute():
         goc.append(q)
     else:
-        for base in (vault_root, cwd):
+        for base in (vault_root, *_ds(cwd)):
             if base:
                 goc.append(Path(str(base)) / q)
     stage = _vung_nhan_file() if staging else None
@@ -488,16 +546,23 @@ def kiem_loop(text_cu, text_moi) -> str:
     mode = fm_moi.get("mode")
     if not isinstance(mode, str) or mode not in ("auto", "suggest"):
         return _cau_loop(f"mode phải là auto hoặc suggest (đang là {mode!r})")
-    if fm_moi.get("enabled") not in (None, False, "false", "False", 0) and not (fm_cu and fm_cu.get("enabled") is True):
-        return _cau_loop("AI không được tự bật loop")
+    en = fm_moi.get("enabled")
+    tat = en is None or en is False or (type(en) is int and en == 0)
+    if not tat and not (fm_cu and fm_cu.get("enabled") is True and en is True):
+        # Bộ chạy loop đọc bool(enabled): chuỗi "false" cũng là bật. Chỉ nhận đúng false (hoặc giữ nguyên true cũ).
+        return _cau_loop("AI không được tự bật loop (enabled phải là false, không đặt trong ngoặc kép)")
     return ""
 
 
 def kiem_cap_nhat_loop(vault_root, args) -> str:
     """javis_schedule op=update trên một loop người dùng đã nâng Toàn quyền."""
     rid = str((args or {}).get("id") or "").strip()
-    if not rid or not vault_root or "/" in rid or "\\" in rid or ".." in rid:
+    if not rid:
         return ""
+    if not vault_root:
+        return _cau_loop("không xác định được brain của lượt này")
+    if "/" in rid or "\\" in rid or ".." in rid or rid.startswith("."):
+        return _cau_loop("mã loop không hợp lệ")
     p = Path(str(vault_root)) / "Javis" / "loops" / f"{rid}.md"
     try:
         fm = _fm_yaml(p.read_text(encoding="utf-8")) if p.is_file() else None
@@ -584,25 +649,39 @@ def kiem_ghi(vault_root, raw_path, providers, *, noi_dung=None, sua=None, cwd=No
     return ""
 
 
-def kiem_tim(vault_root, raw_path, providers, cwd=None) -> str:
-    idx = chi_muc(vault_root)
+def _tim_mot_goc(goc, raw_path, providers, cwd) -> tuple:
+    idx = chi_muc(goc)
     if not idx:
-        return ""
-    root = Path(str(vault_root)).resolve()
-    cvs = ung_vien(vault_root, raw_path, cwd) if raw_path else [Path(str(cwd)).resolve() if cwd else root]
+        return 0, 0
+    root = Path(str(goc)).resolve()
+    if raw_path:
+        cvs = ung_vien(goc, raw_path, cwd)
+    else:
+        cvs = [Path(str(c)).resolve() for c in _ds(cwd)] or [root]
     pham_vi = set()
     for base in cvs:
-        rel_base = _rel(vault_root, base)
+        rel_base = _rel(goc, base)
         if rel_base is not None:
             pham_vi.add("" if rel_base in ("", ".") else rel_base.rstrip("/"))
-        elif _trong(root, base):     # tìm ở thư mục cha của brain: phủ cả brain
+        elif _trong(root, base):     # tìm ở thư mục cha: phủ cả gốc này
             pham_vi.add("")
     if not pham_vi:
-        return ""
+        return 0, 0
     trong = [v for k, v in idx.items()
              if k.startswith("<") or any(not pv or k == pv or k.startswith(pv + "/") for pv in pham_vi)]
     so_mat = sum(1 for v in trong if v == "mat")
     so_nb = 0 if duoc_duyet_het(providers) else sum(1 for v in trong if v == "noi-bo")
+    return so_mat, so_nb
+
+
+def kiem_tim(vault_root, raw_path, providers, cwd=None) -> str:
+    """Tìm theo nội dung. Xét brain và mọi thư mục làm việc (`cwd`: một thư mục hoặc danh sách)."""
+    so_mat = so_nb = 0
+    for goc in [vault_root, *_ds(cwd)]:
+        if not goc:
+            continue
+        m, n = _tim_mot_goc(goc, raw_path, providers, cwd if goc == vault_root else None)
+        so_mat, so_nb = so_mat + m, so_nb + n
     if so_mat or so_nb:
         return _cau_tim(so_mat, so_nb)
     return ""
@@ -611,6 +690,31 @@ def kiem_tim(vault_root, raw_path, providers, cwd=None) -> str:
 def _la_tim_ten(target) -> bool:
     # Đúng y luật của coding_files.tim, kể cả không bỏ khoảng trắng: "files " ở đó là tìm nội dung.
     return str(target or "").lower() in ("files", "file", "ten", "name")
+
+
+def kiem_hoan_tac(vault_root, change_id, providers, ws=None) -> str:
+    """javis_improve op=undo: dựng lại bytes sẽ được trả về rồi kiểm như một lần ghi. Undo còn trả bản diff của tệp
+    HIỆN TẠI, nên tệp hiện tại cũng phải đọc được."""
+    import self_upgrade as SU
+    try:
+        cid = int(str(change_id).lstrip("#"))
+    except (TypeError, ValueError):
+        return ""                     # tool tự báo lỗi id
+    d = SU._load(str(vault_root))
+    ch = next((c for c in d.get("changes", []) if c.get("id") == cid), None)
+    if ch is None or ch.get("undone_by"):
+        return ""
+    full, _rel_p, _kind = SU.resolve(str(vault_root), ch["path"])
+    why = kiem_doc(vault_root, str(full), providers, ws)
+    if why:
+        return why
+    if ch.get("created"):             # hoàn tác = xoá tệp do AI tạo
+        ly_do = _tep_bao_ve(Path(full).resolve(), vault_root)
+        return _cau_bao_ve(Path(full).name, ly_do) if ly_do else ""
+    restored = SU._get_blob(str(vault_root), ch.get("before") or "")
+    if restored is None:
+        return ""
+    return kiem_ghi(vault_root, str(full), providers, noi_dung=restored, cwd=ws)
 
 
 def kiem_hub(tool_name, args, vault_root, provider: str | None = None, turn=None) -> str:
@@ -625,15 +729,19 @@ def kiem_hub(tool_name, args, vault_root, provider: str | None = None, turn=None
     if ten not in _HUB_DOC | _HUB_GHI | _HUB_TIM | {"javis_improve"}:
         return ""
     providers = {provider} if provider is not None else cac_model_co_the(turn, vault_root)
+    ws = goc_lam_viec(turn) or None      # thư mục làm việc của phiên Coding: hub đọc ghi được ở đó
     if ten in _HUB_DOC:
-        return kiem_doc(vault_root, a.get("path"), providers)
+        return kiem_doc(vault_root, a.get("path"), providers, ws)
     if ten == "javis_write_file":
-        return kiem_ghi(vault_root, a.get("path"), providers, noi_dung=a.get("content") or "")
+        return kiem_ghi(vault_root, a.get("path"), providers, noi_dung=a.get("content") or "", cwd=ws)
     if ten == "javis_edit_file":
         return kiem_ghi(vault_root, a.get("path"), providers,
-                        sua=[(a.get("old_string"), a.get("new_string"), bool(a.get("replace_all")))])
+                        sua=[(a.get("old_string"), a.get("new_string"), bool(a.get("replace_all")))], cwd=ws)
     if ten == "javis_improve":
-        if str(a.get("op") or "").strip().lower() != "save":
+        op = str(a.get("op") or "").strip().lower()
+        if op == "undo":
+            return kiem_hoan_tac(vault_root, a.get("id"), providers, ws)
+        if op != "save":
             return ""
         if a.get("content") is not None:
             return kiem_ghi(vault_root, a.get("path"), providers, noi_dung=a.get("content"))
@@ -641,7 +749,7 @@ def kiem_hub(tool_name, args, vault_root, provider: str | None = None, turn=None
                 bool((e or {}).get("replace_all"))) for e in (a.get("edits") or []) if isinstance(e, dict)]
         return kiem_ghi(vault_root, a.get("path"), providers, sua=sua)
     if ten in _HUB_TIM and not _la_tim_ten(a.get("target", "content")):
-        return kiem_tim(vault_root, a.get("path"), providers)
+        return kiem_tim(vault_root, a.get("path"), providers, ws)
     return ""
 
 
@@ -669,12 +777,42 @@ def kiem_claude(tool_name, tool_input, vault_root, provider: str = "anthropic-cl
 
 
 # ---------------- hook Hub ----------------
-def _hook(tool_name=None, args=None, mode=None, vault_root=None, turn=None, **_kw):
+def cac_brain() -> list:
+    """Mọi brain của máy. Dùng khi lời gọi tool không kèm brain (tool plugin chạy trong engine Claude Code)."""
+    out = []
     try:
-        why = kiem_hub(tool_name, args, vault_root, turn=turn)
+        main = sys.modules.get("main")
+        if main is None:
+            return []
+        out.append(str(main._default_brain_dir()))
+        for k, v in dict(getattr(main, "_BRAIN_IS_DIR", {}) or {}).items():
+            if v and str(k) not in out:
+                out.append(str(k))
+    except Exception:  # noqa: BLE001
+        return []
+    return [b for b in out if b and Path(b).is_dir()]
+
+
+_CAN_BRAIN = _HUB_DOC | _HUB_GHI | _HUB_TIM | {"javis_improve", "javis_schedule"}
+
+
+def _hook(tool_name=None, args=None, mode=None, vault_root=None, turn=None, **_kw):
+    ten = str(tool_name or "").split("__")[-1]
+    try:
+        if vault_root:
+            why = kiem_hub(tool_name, args, vault_root, turn=turn)
+        else:
+            # Lời gọi không kèm brain: kiểm trên MỌI brain, một brain chặn là chặn. Không biết brain nào thì đóng.
+            brains = cac_brain()
+            if not brains and ten in _CAN_BRAIN:
+                why = kiem_muc_quyen(ten, args if isinstance(args, dict) else {})
+                op = str((args or {}).get("op") or "").strip().lower() if isinstance(args, dict) else ""
+                if not why and (ten != "javis_schedule" or op == "update"):
+                    why = "CBCC OS: không xác định được brain của lời gọi này, chặn cho an toàn."
+            else:
+                why = next((w for w in (kiem_hub(tool_name, args, b, turn=turn) for b in brains or [None]) if w), "")
     except Exception as e:  # noqa: BLE001 - đóng với đọc/ghi tệp và đặt mức quyền
-        ten = str(tool_name or "").split("__")[-1]
-        if ten in _HUB_DOC | _HUB_GHI | _HUB_TIM | {"javis_improve"} or ten in _JOB_FIELD:
+        if ten in _CAN_BRAIN or ten in _JOB_FIELD:
             return {"deny": f"CBCC OS: rào an toàn gặp lỗi ({type(e).__name__}), chặn lời gọi này cho an toàn."}
         return None
     return {"deny": why} if why else None

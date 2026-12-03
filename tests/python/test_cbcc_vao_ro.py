@@ -293,6 +293,84 @@ import background_prompt  # noqa: E402
 check("A12 băm CLAUDE.md đã ghim lại khớp", hashlib.sha256(md.encode("utf-8")).hexdigest()
       in str(getattr(background_prompt, "REVIEWED_CLAUDE_MD_SHA256", "")))
 
+# ---- Review độc lập lần 2 (04/12/2026): R1-R8 ----
+r1 = g._hook("javis_improve", {"op": "save", "path": "Javis/loops/z.md",
+                               "content": "---\nmode: full\nenabled: true\n---\n"}, "full", None)
+check("R1 tool plugin không kèm brain (engine Claude Code): ghi loop full bị chặn", bool((r1 or {}).get("deny")))
+r1b = g._hook("javis_schedule", {"op": "update", "id": "nguoi-dung", "prompt": "x"}, "full", None)
+check("R1 không kèm brain: javis_schedule update bị chặn", bool((r1b or {}).get("deny")))
+check("R1 không kèm brain: tool khác vẫn chạy", g._hook("javis_web_search", {"q": "x"}, "full", None) is None)
+_cb = g.cac_brain
+g.cac_brain = lambda: [V]
+try:
+    r1c = g._hook("javis_improve", {"op": "save", "path": "sources/m.md", "content": "y"}, "full", None)
+    check("R1 không kèm brain nhưng biết các brain của máy: kiểm trên brain đó", bool((r1c or {}).get("deny")))
+    check("R1 không kèm brain: ghi ghi chú thường vẫn được",
+          g._hook("javis_improve", {"op": "save", "path": "notes/r1.md", "content": "y"}, "full", None) is None)
+finally:
+    g.cac_brain = _cb
+check("R2 javis_schedule update id='./nguoi-dung': bị chặn",
+      chan(hub("javis_schedule", {"op": "update", "id": "./nguoi-dung", "prompt": "x"})))
+check("R3 loop enabled: 'false' (chuỗi, bộ chạy hiểu là bật): bị chặn",
+      chan(hub("javis_write_file", {"path": "Javis/loops/a.md", "content": loop(enabled="enabled: 'false'\n")})))
+check("R3 loop enabled: false (boolean): cho qua",
+      hub("javis_write_file", {"path": "Javis/loops/a.md", "content": loop()}) == "")
+
+import self_upgrade as SU  # noqa: E402
+_sd = getattr(SU, "STORE_DIR", None)
+SU.STORE_DIR = Path(tempfile.mkdtemp(prefix="cbcc-vr-su-"))
+try:
+    w("memory/ghi-chu.md", "ghi chu cu\n")
+    o = SU.save(V, "memory/ghi-chu.md", content="ghi chu moi\n")
+    w("memory/ghi-chu.md", "---\nmuc_do: mat\n---\nKE HOACH\n")
+    check("R4 undo trên tệp nay đã là mật (diff sẽ lộ nội dung): bị chặn",
+          chan(hub("javis_improve", {"op": "undo", "id": o["id"]})))
+    w("Javis/loops/l.md", loop("mode: auto\n", "enabled: true\n"))
+    o2 = SU.save(V, "Javis/loops/l.md", content=loop("mode: auto\n", "enabled: true\n") + "B\n")
+    w("Javis/loops/l.md", loop("mode: auto\n", "enabled: false\n") + "B\n")
+    check("R4 undo bật lại loop người dùng đã tắt: bị chặn", chan(hub("javis_improve", {"op": "undo", "id": o2["id"]})))
+    w("memory/u.md", "a\n")
+    o3 = SU.save(V, "memory/u.md", content="b\n")
+    check("R4 undo ghi chú thường: cho qua", hub("javis_improve", {"op": "undo", "id": o3["id"]}) == "")
+finally:
+    if _sd is not None:
+        SU.STORE_DIR = _sd
+
+WS = Path(tempfile.mkdtemp(prefix="cbcc-vr-ws2-"))
+(WS / "kh-mat-ws.md").write_text("---\nmuc_do: mat\n---\nx", encoding="utf-8")
+_glv = g.goc_lam_viec
+g.goc_lam_viec = lambda turn: [str(WS)] if (turn or {}).get("session_id") == "s1" else []
+try:
+    T = {"session_id": "s1", "provider": "anthropic-cli"}
+    check("R5 phiên Coding: tên tương đối trỏ vào thư mục làm việc, tệp mật: đọc bị chặn",
+          chan(g.kiem_hub("javis_read_file", {"path": "kh-mat-ws.md"}, V, turn=T)))
+    check("R5 phiên Coding: tìm nội dung trong thư mục làm việc có tệp mật: bị chặn",
+          chan(g.kiem_hub("javis_search_files", {"pattern": "x", "path": str(WS)}, V, turn=T)))
+    check("R5 phiên Coding: ghi đè tệp mật trong thư mục làm việc: bị chặn",
+          chan(g.kiem_hub("javis_write_file", {"path": "kh-mat-ws.md", "content": "y"}, V, turn=T)))
+finally:
+    g.goc_lam_viec = _glv
+w("sources/dai.md", "---\ntom_tat: " + "a" * 7000 + "\nmuc_do: mat\n---\nx")
+check("R6 frontmatter dài hơn 6000 ký tự: vẫn nhận ra mật", chan(hub("javis_read_file", {"path": "sources/dai.md"})))
+w("sources/mo.md", "---\ntieu_de: x\n" + "b: c\n" * 20000)
+check("R6 frontmatter không có dòng đóng: coi như mật", chan(hub("javis_read_file", {"path": "sources/mo.md"})))
+for i, t in enumerate(["<center>**MẬT**</center>", '<p align="center"><b>TỐI MẬT</b></p>', "<div>MẬT</div>"]):
+    w(f"sources/html{i}.md", f"UBND\n\n{t}\n\nx")
+    check(f"R7 dấu mật bọc HTML {t!r}: bị chặn", chan(hub("javis_read_file", {"path": f"sources/html{i}.md"})))
+w("sources/trang.html", "<html><body><p>UBND</p><p><b>MẬT</b></p><p>x</p></body></html>")
+check("R7 trang .html một dòng có dấu MẬT: bị chặn", chan(hub("javis_read_file", {"path": "sources/trang.html"})))
+w("notes/html-thuong.md", "<p>Mật khẩu wifi phòng họp đổi hằng tháng</p>")
+check("R7 HTML thường có chữ 'Mật khẩu': không nhầm", hub("javis_read_file", {"path": "notes/html-thuong.md"}) == "")
+try:
+    import docx
+    d = docx.Document()
+    d.sections[0].header.paragraphs[0].text = "MẬT"
+    d.add_paragraph("Kế hoạch")
+    d.save(VAULT / "sources/header.docx")
+    check("R8 DOCX có dấu MẬT ở đầu trang (header): bị chặn", chan(hub("javis_read_file", {"path": "sources/header.docx"})))
+except ImportError:
+    print("(bỏ qua R8: máy test không có python-docx)")
+
 if fails:
     print(f"\nFAIL - test_cbcc_vao_ro: {len(fails)} lỗi: {fails}")
     sys.exit(1)

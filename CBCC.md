@@ -53,7 +53,8 @@ Hoặc tải `CBCCOS-Setup.exe` ở trang Releases.
 - Bản cho macOS vẫn tên `JavisOS-macOS.dmg`.
 - Giữ nguyên chữ "Javis" có chủ đích: tên tool (`javis_*`), biến môi trường `JAVIS_*`, thư mục `<brain>/Javis/`, mã nguồn, tài liệu `docs/` và ghi công tác giả gốc. Đổi những thứ này sẽ làm hỏng brain cũ và khó kéo bản mới từ Javis.
 - Sửa tên khi nhận giọng nói (nghe nhầm thành "Giá vít"...) vẫn sửa về "Javis", chưa có bộ sửa riêng cho "Civi".
-- 12 đường lách của review độc lập 03/12/2026 (A1-A12) đã vá, mỗi đường có một kiểm thử tái hiện trong `tests/python/test_cbcc_vao_ro.py`.
+- 12 đường lách của review độc lập 03/12/2026 (A1-A12) và 8 đường của lần review lại 04/12/2026 (R1-R8) đã vá, mỗi đường có một kiểm thử tái hiện trong `tests/python/test_cbcc_vao_ro.py`.
+- Chưa rào: `javis_memory op=edit` ghi tệp bộ nhớ không qua kiểm `muc_do`; một plugin khác người dùng bật, chạy sau `cbcc-an-toan` và sửa tham số tool, thì tham số mới không được kiểm lại. Brain trên 20.000 tệp thì tìm theo nội dung bị chặn hẳn.
 - Rào `muc_do` nhận dạng frontmatter (mọi cách viết), dấu MẬT / TỐI MẬT / TUYỆT MẬT / "Độ mật:" ở 25 dòng đầu, kể cả tệp PDF, DOCX, XLSX. KHÔNG phủ lệnh shell (Bash, `javis_terminal`) và tool riêng của Codex, Grok, Antigravity; PDF scan (ảnh) không bóc được chữ thì bị chặn luôn. Tài liệu mật vẫn phải để ngoài brain; dùng `cbcc_an_toan op=quet` để rà.
 - Route của lõi nhận mức Toàn quyền chỉ khi lời gọi có dấu hiệu trình duyệt (Origin, Sec-Fetch-Site) hoặc phiên đăng nhập. Model có shell giả được header: đây là rào chống model tự tiện, không phải rào chống kẻ đã có shell trên máy.
 - Claude Code chạy Grep từ thư mục CHA của brain thì hook không nhận ra brain; Grep qua Hub thì có.
