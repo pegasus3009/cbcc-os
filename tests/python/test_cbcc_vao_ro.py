@@ -69,7 +69,7 @@ for f, ten in [("a", "MAT viết hoa"), ("b", "Mật có dấu"), ("c", "khoá '
 check("A3 'cong khai' có khoảng trắng: đọc được", hub("javis_read_file", {"path": "sources/k.md"}) == "")
 check("A3 chữ 'mật khẩu' trong câu: không nhầm", hub("javis_read_file", {"path": "notes/thuong.md"}) == "")
 
-# ---- A4: PDF, DOCX, XLSX ----
+# ---- A3: PDF, DOCX, XLSX ----
 try:
     import docx  # noqa: F401
     d = docx.Document()
@@ -77,11 +77,11 @@ try:
     d.add_paragraph("MẬT")
     d.add_paragraph("Kế hoạch")
     d.save(VAULT / "sources/kh.docx")
-    check("A4 DOCX có dấu MẬT: đọc bị chặn", chan(hub("javis_read_file", {"path": "sources/kh.docx"})))
+    check("A3 DOCX có dấu MẬT: đọc bị chặn", chan(hub("javis_read_file", {"path": "sources/kh.docx"})))
     d2 = docx.Document()
     d2.add_paragraph("Thông báo lịch tiếp công dân")
     d2.save(VAULT / "sources/tb.docx")
-    check("A4 DOCX thường: đọc được", hub("javis_read_file", {"path": "sources/tb.docx"}) == "")
+    check("A3 DOCX thường: đọc được", hub("javis_read_file", {"path": "sources/tb.docx"}) == "")
 except ImportError:
     print("(bỏ qua DOCX: máy test không có python-docx)")
 try:
@@ -89,63 +89,63 @@ try:
     wb = openpyxl.Workbook()
     wb.active["A1"] = "TỐI MẬT"
     wb.save(VAULT / "sources/ds.xlsx")
-    check("A4 XLSX có dấu TỐI MẬT: đọc bị chặn", chan(hub("javis_read_file", {"path": "sources/ds.xlsx"})))
+    check("A3 XLSX có dấu TỐI MẬT: đọc bị chặn", chan(hub("javis_read_file", {"path": "sources/ds.xlsx"})))
 except ImportError:
     print("(bỏ qua XLSX: máy test không có openpyxl)")
 (VAULT / "sources/hong.pdf").write_bytes(b"%PDF-1.4 hong")
-check("A4 PDF không bóc được chữ: hỏng thì đóng", chan(hub("javis_read_file", {"path": "sources/hong.pdf"})))
+check("A3 PDF không bóc được chữ: hỏng thì đóng", chan(hub("javis_read_file", {"path": "sources/hong.pdf"})))
 (VAULT / "notes/anh.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00")
-check("A4 ảnh (nhị phân): không coi là mật", hub("javis_read_file", {"path": "notes/anh.png"}) == "")
+check("A3 ảnh (nhị phân): không coi là mật", hub("javis_read_file", {"path": "notes/anh.png"}) == "")
 
-# ---- A6: sửa nội bộ, hạ mức, chèn dấu mật ----
+# ---- A4: sửa nội bộ, hạ mức, chèn dấu mật ----
 w("sources/nb.md", "---\nmuc_do: noi-bo\n---\nCông văn nội bộ")
-check("A6 sửa tệp nội bộ bằng model chưa duyệt: bị chặn",
+check("A4 sửa tệp nội bộ bằng model chưa duyệt: bị chặn",
       chan(hub("javis_edit_file", {"path": "sources/nb.md", "old_string": "Công văn", "new_string": "CV"})))
 g.ghi_duyet("ollama-local", True)
-check("A6 hạ noi-bo xuống cong-khai (model đã duyệt): bị chặn",
+check("A4 hạ noi-bo xuống cong-khai (model đã duyệt): bị chặn",
       "hạ mức" in hub("javis_edit_file", {"path": "sources/nb.md", "old_string": "noi-bo", "new_string": "cong-khai"},
                       provider="ollama-local"))
-check("A6 xoá dòng muc_do của tệp nội bộ: bị chặn",
+check("A4 xoá dòng muc_do của tệp nội bộ: bị chặn",
       chan(hub("javis_write_file", {"path": "sources/nb.md", "content": "Công văn nội bộ"}, provider="ollama-local")))
-check("A6 sửa nội dung tệp nội bộ (model đã duyệt, giữ mức): cho qua",
+check("A4 sửa nội dung tệp nội bộ (model đã duyệt, giữ mức): cho qua",
       hub("javis_edit_file", {"path": "sources/nb.md", "old_string": "Công văn", "new_string": "CV"},
           provider="ollama-local") == "")
 w("notes/n.md", "Ghi chú\n\nNội dung")
-check("A6 chèn dòng MẬT vào tệp thường: bị chặn",
+check("A4 chèn dòng MẬT vào tệp thường: bị chặn",
       chan(hub("javis_edit_file", {"path": "notes/n.md", "old_string": "Ghi chú", "new_string": "Ghi chú\n\nMẬT"})))
-check("A6 ghi tệp mới mang muc_do: Mat: bị chặn",
+check("A4 ghi tệp mới mang muc_do: Mat: bị chặn",
       chan(hub("javis_write_file", {"path": "notes/moi.md", "content": "---\nmuc_do: Mat\n---\nx"})))
 
-# ---- A7: đường dẫn ngoài brain, vùng đính kèm, tên trần ----
+# ---- A6: đường dẫn ngoài brain, vùng đính kèm, tên trần ----
 stage = g._vung_nhan_file()
 stage.mkdir(parents=True, exist_ok=True)
 (stage / "dinh-kem-mat-vr.md").write_text("UBND\n\nMẬT\n\nx", encoding="utf-8")
 try:
-    check("A7 tên trần trỏ vào vùng đính kèm: đọc bị chặn",
+    check("A6 tên trần trỏ vào vùng đính kèm: đọc bị chặn",
           chan(hub("javis_read_file", {"path": "dinh-kem-mat-vr.md"})))
-    check("A7 đường dẫn tuyệt đối vào vùng đính kèm: đọc bị chặn",
+    check("A6 đường dẫn tuyệt đối vào vùng đính kèm: đọc bị chặn",
           chan(hub("javis_read_file", {"path": str(stage / "dinh-kem-mat-vr.md")})))
 finally:
     (stage / "dinh-kem-mat-vr.md").unlink()
 NGOAI = Path(tempfile.mkdtemp(prefix="cbcc-vr-ws-"))
 (NGOAI / "mat.md").write_text("---\nmuc_do: mat\n---\nx", encoding="utf-8")
-check("A7 tệp mật ở thư mục làm việc ngoài brain: đọc bị chặn",
+check("A6 tệp mật ở thư mục làm việc ngoài brain: đọc bị chặn",
       chan(hub("javis_read_file", {"path": str(NGOAI / "mat.md")})))
 
-# ---- A10: javis_improve op=save, tìm nội dung, mã nguồn Civi ----
+# ---- A4, A7, A10: javis_improve op=save, tìm nội dung, hoa thường, mã nguồn Civi ----
 w("sources/m.md", "---\nmuc_do: mat\n---\nx")
-check("A10 javis_improve save vào tệp mật: bị chặn",
+check("A4 javis_improve save vào tệp mật: bị chặn",
       chan(hub("javis_improve", {"op": "save", "path": "sources/m.md", "content": "y"})))
-check("A10 javis_improve save đặt mode full cho loop: bị chặn",
+check("A4 javis_improve save đặt mode full cho loop: bị chặn",
       chan(hub("javis_improve", {"op": "save", "path": "Javis/loops/x.md",
                                  "content": "---\ntype: loop\nmode: full\nenabled: false\n---\n"})))
-check("A10 javis_improve save bằng edits chèn dấu mật: bị chặn",
+check("A4 javis_improve save bằng edits chèn dấu mật: bị chặn",
       chan(hub("javis_improve", {"op": "save", "path": "notes/n.md",
                                  "edits": [{"old_string": "Ghi chú", "new_string": "MẬT\nGhi chú"}]})))
-check("A10 javis_improve op=source: không thuộc rào này", hub("javis_improve", {"op": "source"}) == "")
-check("A10 tìm với target='files ' (có khoảng trắng) là tìm nội dung: bị chặn",
+check("A4 javis_improve op=source: không thuộc rào này", hub("javis_improve", {"op": "source"}) == "")
+check("A7 tìm với target='files ' (có khoảng trắng) là tìm nội dung: bị chặn",
       chan(hub("javis_search_files", {"pattern": "x", "target": "files "})))
-check("A10 tìm theo tên tệp: cho qua", hub("javis_search_files", {"pattern": "x", "target": "files"}) == "")
+check("A7 tìm theo tên tệp: cho qua", hub("javis_search_files", {"pattern": "x", "target": "files"}) == "")
 check("A10 ghi đè mã nguồn Civi qua đường dẫn tuyệt đối: bị chặn",
       chan(hub("javis_write_file", {"path": str(ROOT / "server/main.py"), "content": "x"})))
 check("A10 ghi plugin cbcc-* trong brain: bị chặn",
@@ -153,7 +153,11 @@ check("A10 ghi plugin cbcc-* trong brain: bị chặn",
 check("A10 ghi plugin cbcc-* hoa thường lẫn lộn: bị chặn",
       chan(hub("javis_write_file", {"path": "Javis/plugins/CBCC-An-Toan/plugin.py", "content": "x"})))
 
-# ---- A2, A9, A11: loop ----
+check("A10 tệp mật mới thêm vào brain: tìm nội dung bị chặn ngay (không chờ bộ đệm)",
+      (lambda: (w("notes/moi-mat.md", "---\nmuc_do: mat\n---\nx"),
+                hub("javis_search_files", {"pattern": "x", "path": "notes"}))[1])() != "")
+
+# ---- A2, A9, A11: loop, route, Team ----
 LOOP = "---\ntype: loop\nname: x\n{mode}{enabled}---\nViệc\n"
 
 
@@ -169,17 +173,17 @@ check("A2 loop YAML hỏng: bị chặn",
       chan(hub("javis_write_file", {"path": "Javis/loops/a.md", "content": "---\nmode: auto\n  : [\n---\n"})))
 check("A2 loop mode auto, enabled false: cho qua",
       hub("javis_write_file", {"path": "Javis/loops/a.md", "content": loop()}) == "")
-check("A11 loop AI tự đặt enabled: true: bị chặn",
+check("A2 loop AI tự đặt enabled: true: bị chặn",
       chan(hub("javis_write_file", {"path": "Javis/loops/a.md", "content": loop(enabled="enabled: true\n")})))
 w("Javis/loops/nguoi-dung.md", loop("mode: full\n", "enabled: true\n"))
-check("A11 sửa loop người dùng đã đặt Toàn quyền: bị chặn",
+check("A2 sửa loop người dùng đã đặt Toàn quyền: bị chặn",
       chan(hub("javis_edit_file", {"path": "Javis/loops/nguoi-dung.md", "old_string": "Việc", "new_string": "Việc khác"})))
-check("A11 javis_schedule op=update trên loop Toàn quyền: bị chặn",
+check("A2 javis_schedule op=update trên loop Toàn quyền: bị chặn",
       chan(hub("javis_schedule", {"op": "update", "id": "nguoi-dung", "prompt": "việc khác"})))
 w("Javis/loops/dang-bat.md", loop("mode: auto\n", "enabled: true\n"))
-check("A11 sửa loop auto đang bật (người dùng bật), giữ nguyên bật: cho qua",
+check("A2 sửa loop auto đang bật (người dùng bật), giữ nguyên bật: cho qua",
       hub("javis_edit_file", {"path": "Javis/loops/dang-bat.md", "old_string": "Việc", "new_string": "Việc mới"}) == "")
-check("A11 hạ loop Toàn quyền qua MultiEdit của Claude: bị chặn",
+check("A2 hạ loop Toàn quyền qua MultiEdit của Claude: bị chặn",
       chan(g.kiem_claude("MultiEdit", {"file_path": str(VAULT / "Javis/loops/nguoi-dung.md"),
                                        "edits": [{"old_string": "full", "new_string": "auto"}]}, V)))
 
@@ -191,7 +195,7 @@ check("A9 route /reminders/update từ chối full và hạ việc Toàn quyền
       'muc_quyen = "auto"' in src_rm.split("async def reminders_update", 1)[1][:2500])
 check("A9 route POST /loops từ chối full không đến từ trang",
       "_rm.from_dashboard(request)" in src_si.split("async def loops_save", 1)[1][:1500])
-check("A11 route /loops/toggle: chỉ trang mới bật loop",
+check("A2 route /loops/toggle: chỉ trang mới bật loop",
       "from_dashboard(request)" in src_si.split("async def loops_toggle", 1)[1][:800])
 check("A2 bộ chạy loop: thiếu mode là auto", 'fm.get("mode", "auto")' in src_si and 'mode = "full"' not in src_si)
 
@@ -208,12 +212,12 @@ check("A9 curl của model (không Origin, không phiên): không phải trang",
 check("A9 trình duyệt (Sec-Fetch-Site): là trang", reminders.from_dashboard(_Req({"Sec-Fetch-Site": "same-origin"})))
 check("A9 phiên giả: không phải trang", reminders.from_dashboard(_Req(cookies={"javis_session": "gia"})) is False)
 check("A9 mặc định nhắc hẹn là auto", reminders.MUC_QUYEN_MAC_DINH == "auto")
-check("A9 Team giao việc mặc định auto",
+check("A11 Team giao việc mặc định auto",
       'TEAM_WORK_MODE = "auto"' in (ROOT / "server/main.py").read_text(encoding="utf-8"))
 check("A9 api/duyet của plugin chỉ nhận từ trang",
       asyncio.run(g._api_duyet(_Req(), None)).get("ok") is False)
 
-# ---- A1: model nào có thể chạy lượt này ----
+# ---- A8: model nào có thể chạy lượt này ----
 g.ghi_duyet("ollama-local", True)
 g.provider_chinh = lambda: "ollama-local"
 import model_routing  # noqa: E402
@@ -223,19 +227,19 @@ model_routing.background_spec = lambda m: {"provider": "ollama-local"}
 try:
     w("sources/nb2.md", "---\nmuc_do: noi-bo\n---\nx")
     ps = g.cac_model_co_the(None, V)
-    check("A1 lượt không ghi provider: tính cả thẻ dự phòng", "openrouter" in ps, str(ps))
-    check("A1 model chính duyệt nhưng thẻ dự phòng chưa: đọc nội bộ bị chặn",
+    check("A8 lượt không ghi provider: tính cả thẻ dự phòng", "openrouter" in ps, str(ps))
+    check("A8 model chính duyệt nhưng thẻ dự phòng chưa: đọc nội bộ bị chặn",
           chan(g.kiem_hub("javis_read_file", {"path": "sources/nb2.md"}, V)))
     model_routing.order = lambda m: ["ollama-local"]
-    check("A1 mọi model đều đã duyệt: đọc nội bộ được", g.kiem_hub("javis_read_file", {"path": "sources/nb2.md"}, V) == "")
+    check("A8 mọi model đều đã duyệt: đọc nội bộ được", g.kiem_hub("javis_read_file", {"path": "sources/nb2.md"}, V) == "")
     w("agents/tro-ly.md", "---\nname: Trợ lý\nmodel_provider: openai-api\n---\n")
-    check("A1 trợ lý có model riêng chưa duyệt: bị chặn",
+    check("A8 trợ lý có model riêng chưa duyệt: bị chặn",
           chan(g.kiem_hub("javis_read_file", {"path": "sources/nb2.md"}, V,
                           turn={"provider": "ollama-local", "agent": {"slug": "tro-ly"}})))
-    check("A1 lượt ghi rõ provider đã duyệt: đọc được",
+    check("A8 lượt ghi rõ provider đã duyệt: đọc được",
           g.kiem_hub("javis_read_file", {"path": "sources/nb2.md"}, V, turn={"provider": "ollama-local"}) == "")
     model_routing.order = lambda m: (_ for _ in ()).throw(RuntimeError("x"))
-    check("A1 không đọc được thứ tự model: đóng", chan(g.kiem_hub("javis_read_file", {"path": "sources/nb2.md"}, V)))
+    check("A8 không đọc được thứ tự model: đóng", chan(g.kiem_hub("javis_read_file", {"path": "sources/nb2.md"}, V)))
 finally:
     model_routing.order, model_routing.background_spec = _order, _bg
 
@@ -259,7 +263,7 @@ check("A5 Claude Write vào zalo-guard.json (tương đối): bị chặn",
       deny(asyncio.run(h({"tool_name": "Write", "tool_input": {"file_path": "Javis/cbcc/zalo-guard.json", "content": "{}"},
                           "cwd": V}, "i", None))))
 
-# ---- A8: plugin cùng tên trong brain hay thư mục chung không đè được plugin cbcc-* đi kèm ----
+# ---- A1: plugin cùng tên trong brain hay thư mục chung không đè được plugin cbcc-* đi kèm ----
 import plugins_host  # noqa: E402
 gia = VAULT / "plugins" / "cbcc-an-toan"
 gia.mkdir(parents=True, exist_ok=True)
@@ -269,13 +273,13 @@ _vpd = plugins_host.vault_plugins_dir
 plugins_host.vault_plugins_dir = lambda vr: VAULT / "plugins"
 try:
     nguon = {d.name: s for s, d in plugins_host._iter_plugin_dirs(V)}
-    check("A8 plugin cbcc-an-toan giả trong brain: vẫn dùng bản đi kèm", nguon.get("cbcc-an-toan") == "bundled",
+    check("A1 plugin cbcc-an-toan giả trong brain: vẫn dùng bản đi kèm", nguon.get("cbcc-an-toan") == "bundled",
           str(nguon.get("cbcc-an-toan")))
     khac = VAULT / "plugins" / "cua-toi"
     khac.mkdir(exist_ok=True)
     (khac / "plugin.py").write_text("def register(ctx):\n    pass\n", encoding="utf-8")
     nguon = {d.name: s for s, d in plugins_host._iter_plugin_dirs(V)}
-    check("A8 plugin thường của brain: vẫn nạp", nguon.get("cua-toi") == "vault", str(nguon.get("cua-toi")))
+    check("A1 plugin thường của brain: vẫn nạp", nguon.get("cua-toi") == "vault", str(nguon.get("cua-toi")))
 finally:
     plugins_host.vault_plugins_dir = _vpd
 
