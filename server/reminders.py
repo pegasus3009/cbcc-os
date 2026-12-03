@@ -54,7 +54,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Callable, List, Optional
 
-from fastapi import APIRouter, Body, Form, Query
+from fastapi import APIRouter, Body, Form, Query, Request
 
 import cron_util
 import channel_context   # bóc khối JAVIS_* trước khi gửi Telegram - kênh chữ, không phải web
@@ -115,6 +115,26 @@ VALID_MUC_QUYEN = {"suggest", "auto", "full"}
 MUC_QUYEN_MAC_DINH = "auto"  # CBCC OS: Javis gốc là "full"
 
 NHAN_MUC_QUYEN = {"suggest": "chỉ đọc", "auto": "được ghi file", "full": "toàn quyền"}
+
+
+def tu_dashboard(request) -> bool:
+    """CBCC OS: lời gọi đến từ trang dashboard (trình duyệt gửi Origin/Sec-Fetch-Site, hoặc có phiên đăng nhập), không
+    phải lệnh curl của model trên máy này. Chỉ lời gọi như vậy mới được đặt mức Toàn quyền. Model có shell giả được
+    header, nên đây là rào chống model tự tiện, không phải rào chống kẻ tấn công đã có shell."""
+    if request is None:
+        return False
+    h = request.headers
+    if h.get("sec-fetch-site") or h.get("origin"):
+        return True
+    try:
+        import config as _cfg
+        return bool(_cfg.valid_session(request.cookies.get("javis_session", "")))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+CAU_FULL_TU_TOOL = ("CBCC OS: mức Toàn quyền (full) chỉ người dùng đặt trên trang Việc. Bỏ trống mức quyền (mặc định "
+                    "auto) hoặc dùng suggest.")
 
 
 def muc_quyen_cua(rem: dict) -> str:
@@ -1484,11 +1504,13 @@ class RemindersFeature:
                     "notify": {"ok": ready, "error": why}}
 
         @router.post("/reminders")
-        async def reminders_add(payload: dict = Body(None)):
+        async def reminders_add(request: Request, payload: dict = Body(None)):
             """Tạo nhắc hẹn / job. Agent gọi bằng curl JSON từ localhost (miễn đăng nhập qua
             _AUTH_LOCAL_EXACT). Body: {"text", (một trong) "delay_min"|"at"|"due_at"|"cron",
             ["chat_id","mode"(notify|task|script),"script","repeat_min","label","brain"]}."""
             p = payload or {}
+            if str(p.get("muc_quyen") or "").strip().lower() == "full" and not tu_dashboard(request):
+                return {"ok": False, "error": CAU_FULL_TU_TOOL}
             brain = str(p.get("brain") or "brain")
             # Body thiếu 'brain' → rơi Brain Default. Sau khi recipe curl (channel_context) và tool
             # javis_schedule đều gắn brain, thiếu brain là BẤT THƯỜNG (model quên) → log để soi chứ
@@ -1560,7 +1582,7 @@ class RemindersFeature:
             return {"ok": hit, "error": ("" if hit else "not found")}
 
         @router.post("/reminders/update")
-        async def reminders_update(id: str = Form(...), brain: str = Form("brain"),
+        async def reminders_update(request: Request, id: str = Form(...), brain: str = Form("brain"),
                                    text: str = Form(None), label: str = Form(None),
                                    mode: str = Form(None), chat_id: str = Form(None),
                                    cron: str = Form(None), at: str = Form(None),
@@ -1569,6 +1591,14 @@ class RemindersFeature:
                                    speak: str = Form(None), call: str = Form(None)):
             """Sửa nhắc/lịch đang chờ (trang Việc định kỳ: nút Sửa). Bỏ trống trường nào thì giữ
             nguyên trường đó; truyền cron HOẶC at/delay_min/due_at để đổi thời điểm."""
+            if not tu_dashboard(request):
+                if str(muc_quyen or "").strip().lower() == "full":
+                    return {"ok": False, "error": CAU_FULL_TU_TOOL}
+                # Model sửa nội dung một việc người dùng đã nâng Toàn quyền: hạ về auto, chờ người dùng duyệt lại.
+                cur = next((r for r in self._load(brain).get("reminders", []) if r.get("id") == id), None)
+                if cur is not None and muc_quyen_cua(cur) == "full" and any(
+                        v not in (None, "") for v in (text, mode, chat_id, cron, at, delay_min, due_at)):
+                    muc_quyen = "auto"
             async with self._io:
                 return self.update(brain, id, text=text, label=label, mode=mode, chat_id=chat_id,
                                    cron=cron, at=at, delay_min=delay_min, due_at=due_at,

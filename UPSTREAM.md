@@ -45,6 +45,10 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `tests/python/test_improvement_trial_records.py` | Lấy nguyên bản từ Javis `c2876c5` (sửa test chập chờn do dọn rác SQLite, 2026-12-02) | Khi kéo bản mới thì trùng với Javis |
 | `.claude/skills/javis-builder/SKILL.md` | Mẫu loop và rào an toàn: `mode: auto` mặc định, không ghi `full`, không bỏ trống `mode` | Đi theo mức quyền CBCC |
 | `tests/python/test_prefix_slim.py` | Luật giữ trong CLAUDE.md là `mode: auto` | Đi theo kernel |
+| `server/self_improve.py`, `server/improvement_trial_catalog.py` | Loop thiếu hoặc lạ `mode` chạy `auto` (Javis: `full`); route `/loops` và `/loops/toggle` chỉ nhận Toàn quyền và lệnh bật từ trang | Vá A2, A9, A11 |
+| `server/reminders.py` | `tu_dashboard()`; route `/reminders` và `/reminders/update` từ chối `full` không đến từ trang, hạ việc Toàn quyền về auto khi model sửa nội dung | Vá A9 |
+| `server/main.py` | `TEAM_WORK_MODE = "auto"` | Team giao việc không chạy Toàn quyền |
+| `server/plugins_host.py` | `_khoa_slug`: plugin đi kèm `cbcc-*` không bị gói, người dùng hay brain đè | Vá A8 |
 
 ## Cách kéo bản mới của Javis về
 Vì không chung lịch sử, kéo bằng cách áp phần khác biệt giữa hai bản của Javis:

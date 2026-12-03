@@ -120,8 +120,9 @@ check("the Work step was built through build_tools, not the text-only build",
 tb = seen["tools"][0]["base"] if seen["tools"] else None
 check("the tool engine runs in the brain (no pinned folder), like a private chat",
       tb is not None and Path(tb.cwd).resolve() == Path(main._brain_root(t["brain_id"])).resolve(), getattr(tb, "cwd", None))
-check("the tool engine has the hub attached at the private chat level (full) and knows its brain",
-      tb is not None and tb.javis_mode == "full" and seen["tools"][0]["mode"] == "full"
+# CBCC OS: Team giao việc chạy mức auto (TEAM_WORK_MODE), không Toàn quyền.
+check("the tool engine has the hub attached at the CBCC work level (auto) and knows its brain",
+      tb is not None and tb.javis_mode == "auto" and seen["tools"][0]["mode"] == "auto"
       and Path(tb.javis_vault).resolve() == Path(main._brain_root(t["brain_id"])).resolve()
       and not getattr(tb, "allowed_tools", None), (getattr(tb, "javis_mode", None), getattr(tb, "allowed_tools", None)))
 check("the tool engine is not the empty team sandbox", tb is not None and "team_cwd" not in str(tb.cwd))

@@ -20,7 +20,7 @@ Trợ lý AI công vụ cho cán bộ, công chức, viên chức UBND xã, phư
 | Tên trợ lý | Mọi chữ hiển thị (giao diện, i18n, prompt hệ thống CLAUDE.md, thông báo) gọi trợ lý là **Civi**; "Javis OS" thành "CBCC OS", "Javis Store" thành "Civi Store". Từ đánh thức giọng nói nhận thêm "Civi" | 0.1 |
 | Lời mời gắn sao | Tắt mặc định (lời mời gắn sao repo Javis gốc) | 0.1 |
 | Mức quyền mặc định | Nhắc hẹn, loop, việc Kanban mặc định **auto** (chỉ ghi nháp; Javis: Toàn quyền). Chỉ người dùng nâng lên Toàn quyền ở trang Việc | 0.2 |
-| Plugin `cbcc-an-toan` | Model tự đặt Toàn quyền thì bị từ chối; tài liệu `muc_do: mat` (hoặc có dấu MẬT đầu văn bản) không đọc, không ghi, không tìm được; tài liệu `noi-bo` chỉ đọc khi model chính được đơn vị duyệt (mặc định chỉ Ollama trên máy); AI không sửa được tệp cấu hình Zalo và tệp duyệt model. Tool `cbcc_an_toan` (xem, quét) | 0.2 |
+| Plugin `cbcc-an-toan` | Model tự đặt Toàn quyền thì bị từ chối; tài liệu `muc_do: mat` (hoặc có dấu MẬT đầu văn bản) không đọc, không ghi, không tìm được; tài liệu `noi-bo` chỉ đọc khi model chính được đơn vị duyệt (mặc định chỉ Ollama trên máy); AI không sửa được tệp cấu hình Zalo và tệp duyệt model, plugin `cbcc-*` và mã nguồn Civi; plugin trùng tên trong brain không đè được rào. Tool `cbcc_an_toan` (xem, quét) | 0.2 |
 | Trợ lý theo vị trí công tác | Hồ sơ công vụ, bước 4: chọn 1 trong 25 vai trò khu vực công (khối Đảng, Chính quyền, MTTQ), tự gợi ý theo chức vụ cao nhất. Mỗi vai trò là một agent `vt-<mã>` trong gói `cbcc.vai-tro` của Civi Store | 0.2 |
 | Trang hồ sơ: An toàn dữ liệu | Hiện model đang dùng, cảnh báo dữ liệu đi ra máy chủ nhà cung cấp, nút ghi nhận phê duyệt / bỏ phê duyệt | 0.2 |
 | Kernel `CLAUDE.md` | Trợ lý công vụ Civi: NGUỒN → QUY TRÌNH → SẢN PHẨM, Phiếu tự kiểm tra, không tự gửi, tự ban hành, không bịa số hiệu; bỏ phần trợ lý kinh doanh | 0.2 |
@@ -53,9 +53,11 @@ Hoặc tải `CBCCOS-Setup.exe` ở trang Releases.
 - Bản cho macOS vẫn tên `JavisOS-macOS.dmg`.
 - Giữ nguyên chữ "Javis" có chủ đích: tên tool (`javis_*`), biến môi trường `JAVIS_*`, thư mục `<brain>/Javis/`, mã nguồn, tài liệu `docs/` và ghi công tác giả gốc. Đổi những thứ này sẽ làm hỏng brain cũ và khó kéo bản mới từ Javis.
 - Sửa tên khi nhận giọng nói (nghe nhầm thành "Giá vít"...) vẫn sửa về "Javis", chưa có bộ sửa riêng cho "Civi".
-- **Rào `cbcc-an-toan` còn đường lách đã biết** (review độc lập 03/12/2026): mức ghi viết hoa (`MAT`, `mode: FULL`), dấu mật có ký hiệu markdown, tệp PDF/DOCX chưa phân loại, sửa dòng `muc_do`, plugin trong brain đè slug, Grep không có đường dẫn trong Claude Code. Chưa phát hành cho cán bộ trước khi vá.
-- Rào `muc_do` chỉ đọc frontmatter và dấu độ mật ở tệp `.md`/`.txt`; không phủ lệnh shell ở mức Toàn quyền và tool riêng của Codex, Grok, Antigravity. Tài liệu mật vẫn phải để ngoài brain; dùng `cbcc_an_toan op=quet` để rà.
-- Duyệt model tính theo model chính của máy; trợ lý gán model riêng chưa được kiểm riêng.
+- 12 đường lách của review độc lập 03/12/2026 (A1-A12) đã vá, mỗi đường có một kiểm thử tái hiện trong `tests/python/test_cbcc_vao_ro.py`.
+- Rào `muc_do` nhận dạng frontmatter (mọi cách viết), dấu MẬT / TỐI MẬT / TUYỆT MẬT / "Độ mật:" ở 25 dòng đầu, kể cả tệp PDF, DOCX, XLSX. KHÔNG phủ lệnh shell (Bash, `javis_terminal`) và tool riêng của Codex, Grok, Antigravity; PDF scan (ảnh) không bóc được chữ thì bị chặn luôn. Tài liệu mật vẫn phải để ngoài brain; dùng `cbcc_an_toan op=quet` để rà.
+- Route của lõi nhận mức Toàn quyền chỉ khi lời gọi có dấu hiệu trình duyệt (Origin, Sec-Fetch-Site) hoặc phiên đăng nhập. Model có shell giả được header: đây là rào chống model tự tiện, không phải rào chống kẻ đã có shell trên máy.
+- Claude Code chạy Grep từ thư mục CHA của brain thì hook không nhận ra brain; Grep qua Hub thì có.
+- Duyệt model tính trên MỌI model có thể chạy lượt đó: model chính, các thẻ dự phòng, model chạy nền và model riêng của trợ lý. Một model chưa duyệt là chặn tài liệu nội bộ.
 - Rào Zalo không phân biệt "người dùng bấm đồng ý" với "model tự gửi trong lượt chat của chủ". Chốt chặn chính vẫn là mức quyền kết nối.
 - Đọc bộ đệm tin chung (`zalo_get_messages`) không lọc theo nhóm: tài khoản phụ chỉ nên tham gia nhóm công việc.
 

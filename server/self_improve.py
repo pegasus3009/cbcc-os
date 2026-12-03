@@ -65,7 +65,7 @@ from typing import Any, Callable, List, Optional, Tuple
 
 import yaml
 import fastyaml
-from fastapi import APIRouter, Form, Query
+from fastapi import APIRouter, Form, Query, Request
 
 from claude_cli import claude_engine, cancel_all, _empty_mcp_file
 import aux_engine   # engine viec nen theo model phu nguoi dung chon
@@ -277,7 +277,7 @@ class LoopFeature:
                           "workspace": "vault", "tools_profile": "vault-safe",
                           "quiet_hours": "", "max_runs_per_day": 0, "body": ""}
             old.update({
-                "enabled": bool(cfg.get("enabled")), "mode": cfg.get("mode", "full"),
+                "enabled": bool(cfg.get("enabled")), "mode": cfg.get("mode", "auto"),
                 "goal": cfg.get("goal", "business"),
                 "interval_min": max(5, int(cfg.get("interval_min", 60) or 60)),
                 "body": cfg.get("custom_goal", old.get("body", "")),
@@ -325,9 +325,10 @@ class LoopFeature:
         goal = str(fm.get("goal", "custom") or "custom").strip().lower()
         if goal not in GOALS:
             goal = "custom"
-        mode = str(fm.get("mode", "full") or "").strip().lower()
+        # CBCC OS: thiếu hoặc lạ mức -> auto (Javis gốc: full). Toàn quyền phải được ghi rõ.
+        mode = str(fm.get("mode", "auto") or "").strip().lower()
         if mode not in ("suggest", "auto", "full"):
-            mode = "full"
+            mode = "auto"
         try:
             interval = max(5, int(fm.get("interval_min", 60)))
         except (TypeError, ValueError):
@@ -565,7 +566,7 @@ class LoopFeature:
             self.save_loop(brain, {
                 "slug": LEGACY_SLUG, "name": "Vòng lặp tự cải thiện",
                 "enabled": bool(cfg.get("enabled")), "goal": cfg.get("goal", "business"),
-                "mode": cfg.get("mode", "full"),
+                "mode": cfg.get("mode", "auto"),
                 "interval_min": cfg.get("interval_min", 60),
                 "workspace": "vault", "tools_profile": "vault-safe",
                 "quiet_hours": "", "max_runs_per_day": 0,
@@ -960,7 +961,7 @@ class LoopFeature:
             self._running = (str(Path(self.deps.brain_root(brain)).resolve()), slug)
             try:
                 # #1165: memories this loop writes are not stamped with a chat open at the same time.
-                with memory_control.background_writer(self.deps.brain_root(brain), loop.get("mode") or "full"):
+                with memory_control.background_writer(self.deps.brain_root(brain), loop.get("mode") or "auto"):
                     # Scored per loop (job_scorecard.py): its verify run is what tells a model that is too
                     # weak for THIS loop from one that is enough.
                     with job_scorecard.run(f"loop:{slug}@{brain}", "loop", str(loop.get("name") or slug)[:80]):
@@ -1238,14 +1239,21 @@ class LoopFeature:
 
         @router.post("/loops")
         async def loops_save(
+            request: Request,
             name: str = Form(...), slug: str = Form(""), enabled: str = Form(None),
-            goal: str = Form(None), mode: str = Form("full"), interval_min: str = Form("60"),
+            goal: str = Form(None), mode: str = Form("auto"), interval_min: str = Form("60"),
             workspace: str = Form(None), tools_profile: str = Form(None),
             quiet_hours: str = Form(None), max_runs_per_day: str = Form(None),
             owner_chat: str = Form(None), notify: str = Form(None),
             body: str = Form(""), brain: str = Form("brain"),
         ):
             self.ensure_migrated()
+            try:   # CBCC OS: Toàn quyền chỉ từ trang dashboard, không từ lệnh curl của model.
+                import reminders as _rm
+                if mode == "full" and not _rm.tu_dashboard(request):
+                    return {"ok": False, "error": _rm.CAU_FULL_TU_TOOL}
+            except ImportError:
+                pass
             if mode not in ("suggest", "auto", "full"):
                 return {"ok": False, "error": localefmt.chu("mode phải là suggest, auto hoặc full", "mode must be suggest, auto or full")}
             # Tra loop cũ theo slug NGUYÊN VĂN trước (stem tự do, vd tiếng Việt user tự đặt),
@@ -1295,8 +1303,15 @@ class LoopFeature:
             return {"ok": True, "loop": self.loop_view(brain, loop)}
 
         @router.post("/loops/toggle")
-        async def loops_toggle(slug: str = Form(...), brain: str = Form("brain")):
+        async def loops_toggle(request: Request, slug: str = Form(...), brain: str = Form("brain")):
             self.ensure_migrated()
+            try:   # CBCC OS: chỉ người dùng BẬT loop (trang Việc); lệnh curl của model chỉ được tắt.
+                import reminders as _rm
+                cu = self.get_loop(brain, slug)
+                if cu is not None and not cu.get("enabled") and not _rm.tu_dashboard(request):
+                    return {"ok": False, "error": "CBCC OS: chỉ người dùng bật loop, trên trang Việc."}
+            except ImportError:
+                pass
             lp = self.toggle(brain, slug)
             if not lp:
                 return {"ok": False, "error": "not found"}

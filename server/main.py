@@ -33103,7 +33103,8 @@ def _team_reasoning(eng, level, prompt, prov: str = ""):
 _TEAM_ENGINE_BUILD_REAL = team_engine.build
 _TEAM_ENGINE_BUILD_TOOLS_REAL = team_engine.build_tools
 # Level of a team Work/Help turn (0.194.0): the same `full` as a private chat with the member (_muc_quyen_luot_chat).
-TEAM_WORK_MODE = "full"
+# CBCC OS: auto (drafts only): a Team runs on its own, so it follows the background default, not the owner chat.
+TEAM_WORK_MODE = "auto"
 
 
 def _codex_config_toml():

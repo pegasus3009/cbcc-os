@@ -242,15 +242,29 @@ def _iter_plugin_dirs(vault_root: Optional[str]):
             if d.is_dir() and any((d / e).is_file() for e in _ENTRY_FILES):
                 seen[d.name] = (source, d)
     for slug, d, _pid in _pack_plugin_dirs():
+        if _khoa_slug(slug, seen):
+            continue
         seen[slug] = ("pack", d)
     for source, base in (("user", GLOBAL_DIR), ("vault", vault_plugins_dir(vault_root))):
         if not base or not Path(base).is_dir():
             continue
         for d in sorted(Path(base).iterdir()):
             if d.is_dir() and any((d / e).is_file() for e in _ENTRY_FILES):
+                if _khoa_slug(d.name, seen):
+                    continue
                 seen[d.name] = (source, d)   # trùng slug: nguồn sau ghi đè
     for _slug, (source, d) in seen.items():
         yield source, d
+
+
+KHOA_TIEN_TO = ("cbcc-",)
+
+
+def _khoa_slug(slug: str, seen: dict) -> bool:
+    """CBCC OS: plugin đi kèm có tiền tố `cbcc-` (rào an toàn công vụ) KHÔNG bị plugin của gói, của người dùng hay của
+    brain đè. Nếu đè được thì chỉ cần ghi một tệp plugin.py rỗng cùng tên vào brain là tắt được rào."""
+    cu = seen.get(slug)
+    return bool(cu and cu[0] == "bundled" and str(slug).lower().startswith(KHOA_TIEN_TO))
 
 
 def _slug_bundled() -> set:
