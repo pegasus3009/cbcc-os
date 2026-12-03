@@ -186,13 +186,13 @@ check("A11 hạ loop Toàn quyền qua MultiEdit của Claude: bị chặn",
 src_rm = (ROOT / "server/reminders.py").read_text(encoding="utf-8")
 src_si = (ROOT / "server/self_improve.py").read_text(encoding="utf-8")
 check("A9 route POST /reminders từ chối full không đến từ trang",
-      "async def reminders_add(request: Request" in src_rm and "CAU_FULL_TU_TOOL" in src_rm)
+      "async def reminders_add(request: Request" in src_rm and "FULL_FROM_TOOL_MSG" in src_rm)
 check("A9 route /reminders/update từ chối full và hạ việc Toàn quyền khi model sửa",
       'muc_quyen = "auto"' in src_rm.split("async def reminders_update", 1)[1][:2500])
 check("A9 route POST /loops từ chối full không đến từ trang",
-      "_rm.tu_dashboard(request)" in src_si.split("async def loops_save", 1)[1][:1500])
+      "_rm.from_dashboard(request)" in src_si.split("async def loops_save", 1)[1][:1500])
 check("A11 route /loops/toggle: chỉ trang mới bật loop",
-      "tu_dashboard(request)" in src_si.split("async def loops_toggle", 1)[1][:800])
+      "from_dashboard(request)" in src_si.split("async def loops_toggle", 1)[1][:800])
 check("A2 bộ chạy loop: thiếu mode là auto", 'fm.get("mode", "auto")' in src_si and 'mode = "full"' not in src_si)
 
 import reminders  # noqa: E402
@@ -204,9 +204,9 @@ class _Req:
         self.cookies = cookies or {}
 
 
-check("A9 curl của model (không Origin, không phiên): không phải trang", reminders.tu_dashboard(_Req()) is False)
-check("A9 trình duyệt (Sec-Fetch-Site): là trang", reminders.tu_dashboard(_Req({"Sec-Fetch-Site": "same-origin"})))
-check("A9 phiên giả: không phải trang", reminders.tu_dashboard(_Req(cookies={"javis_session": "gia"})) is False)
+check("A9 curl của model (không Origin, không phiên): không phải trang", reminders.from_dashboard(_Req()) is False)
+check("A9 trình duyệt (Sec-Fetch-Site): là trang", reminders.from_dashboard(_Req({"Sec-Fetch-Site": "same-origin"})))
+check("A9 phiên giả: không phải trang", reminders.from_dashboard(_Req(cookies={"javis_session": "gia"})) is False)
 check("A9 mặc định nhắc hẹn là auto", reminders.MUC_QUYEN_MAC_DINH == "auto")
 check("A9 Team giao việc mặc định auto",
       'TEAM_WORK_MODE = "auto"' in (ROOT / "server/main.py").read_text(encoding="utf-8"))

@@ -117,7 +117,7 @@ MUC_QUYEN_MAC_DINH = "auto"  # CBCC OS: Javis gốc là "full"
 NHAN_MUC_QUYEN = {"suggest": "chỉ đọc", "auto": "được ghi file", "full": "toàn quyền"}
 
 
-def tu_dashboard(request) -> bool:
+def from_dashboard(request) -> bool:
     """CBCC OS: lời gọi đến từ trang dashboard (trình duyệt gửi Origin/Sec-Fetch-Site, hoặc có phiên đăng nhập), không
     phải lệnh curl của model trên máy này. Chỉ lời gọi như vậy mới được đặt mức Toàn quyền. Model có shell giả được
     header, nên đây là rào chống model tự tiện, không phải rào chống kẻ tấn công đã có shell."""
@@ -133,7 +133,7 @@ def tu_dashboard(request) -> bool:
         return False
 
 
-CAU_FULL_TU_TOOL = ("CBCC OS: mức Toàn quyền (full) chỉ người dùng đặt trên trang Việc. Bỏ trống mức quyền (mặc định "
+FULL_FROM_TOOL_MSG = ("CBCC OS: mức Toàn quyền (full) chỉ người dùng đặt trên trang Việc. Bỏ trống mức quyền (mặc định "
                     "auto) hoặc dùng suggest.")
 
 
@@ -1509,8 +1509,8 @@ class RemindersFeature:
             _AUTH_LOCAL_EXACT). Body: {"text", (một trong) "delay_min"|"at"|"due_at"|"cron",
             ["chat_id","mode"(notify|task|script),"script","repeat_min","label","brain"]}."""
             p = payload or {}
-            if str(p.get("muc_quyen") or "").strip().lower() == "full" and not tu_dashboard(request):
-                return {"ok": False, "error": CAU_FULL_TU_TOOL}
+            if str(p.get("muc_quyen") or "").strip().lower() == "full" and not from_dashboard(request):
+                return {"ok": False, "error": FULL_FROM_TOOL_MSG}
             brain = str(p.get("brain") or "brain")
             # Body thiếu 'brain' → rơi Brain Default. Sau khi recipe curl (channel_context) và tool
             # javis_schedule đều gắn brain, thiếu brain là BẤT THƯỜNG (model quên) → log để soi chứ
@@ -1591,9 +1591,9 @@ class RemindersFeature:
                                    speak: str = Form(None), call: str = Form(None)):
             """Sửa nhắc/lịch đang chờ (trang Việc định kỳ: nút Sửa). Bỏ trống trường nào thì giữ
             nguyên trường đó; truyền cron HOẶC at/delay_min/due_at để đổi thời điểm."""
-            if not tu_dashboard(request):
+            if not from_dashboard(request):
                 if str(muc_quyen or "").strip().lower() == "full":
-                    return {"ok": False, "error": CAU_FULL_TU_TOOL}
+                    return {"ok": False, "error": FULL_FROM_TOOL_MSG}
                 # Model sửa nội dung một việc người dùng đã nâng Toàn quyền: hạ về auto, chờ người dùng duyệt lại.
                 cur = next((r for r in self._load(brain).get("reminders", []) if r.get("id") == id), None)
                 if cur is not None and muc_quyen_cua(cur) == "full" and any(

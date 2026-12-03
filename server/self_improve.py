@@ -1250,8 +1250,8 @@ class LoopFeature:
             self.ensure_migrated()
             try:   # CBCC OS: Toàn quyền chỉ từ trang dashboard, không từ lệnh curl của model.
                 import reminders as _rm
-                if mode == "full" and not _rm.tu_dashboard(request):
-                    return {"ok": False, "error": _rm.CAU_FULL_TU_TOOL}
+                if mode == "full" and not _rm.from_dashboard(request):
+                    return {"ok": False, "error": _rm.FULL_FROM_TOOL_MSG}
             except ImportError:
                 pass
             if mode not in ("suggest", "auto", "full"):
@@ -1308,7 +1308,7 @@ class LoopFeature:
             try:   # CBCC OS: chỉ người dùng BẬT loop (trang Việc); lệnh curl của model chỉ được tắt.
                 import reminders as _rm
                 cu = self.get_loop(brain, slug)
-                if cu is not None and not cu.get("enabled") and not _rm.tu_dashboard(request):
+                if cu is not None and not cu.get("enabled") and not _rm.from_dashboard(request):
                     return {"ok": False, "error": "CBCC OS: chỉ người dùng bật loop, trên trang Việc."}
             except ImportError:
                 pass

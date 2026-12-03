@@ -41,14 +41,14 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `server/background_prompt.py` | Câu mặc định mức quyền của việc nền; hash `REVIEWED_CLAUDE_MD_SHA256` | Đi theo kernel |
 | `CLAUDE.md` | Kernel công vụ: vai trò NGUỒN → QUY TRÌNH → SẢN PHẨM, mục "Public-service safety", mức quyền auto, Zalo phụ; bỏ mục hộp thư khách hàng, Data Cache doanh thu, công thức phân tích kinh doanh. Phần kỹ thuật (engine, tool, bộ nhớ) giữ nguyên | Kéo bản mới: nhận phần kỹ thuật của Javis, giữ các mục CBCC |
 | `server/claude_secret_hook.py` | Thêm `EXTRA_HOOKS` (danh sách hook PreToolUse plugin gắn thêm), `add_to_options` gắn cả danh sách | Plugin `cbcc-an-toan` rào tool riêng của Claude Code mà không bọc `ClaudeSDK._options` |
-| `tests/python/test_nhac_hen_muc_quyen.py`, `test_javis_schedule.py`, `test_giao_viec_moi_engine.py`, `test_zalo_mcp.py`, `tests/js/test_level_note_0275.js`, `test_tasks_review_0426.js` | Kỳ vọng theo chính sách CBCC (mặc định auto, model truyền full bị từ chối, Zalo chỉ đọc) | Đi theo các thay đổi trên |
+| `tests/python/test_nhac_hen_muc_quyen.py`, `test_javis_schedule.py`, `test_team_gate_factory_0207.py`, `test_team_work_tools.py`, `test_improvement_trial_catalog.py`, `test_giao_viec_moi_engine.py`, `test_zalo_mcp.py`, `tests/js/test_level_note_0275.js`, `test_tasks_review_0426.js` | Kỳ vọng theo chính sách CBCC (mặc định auto, model truyền full bị từ chối, Zalo chỉ đọc) | Đi theo các thay đổi trên |
 | `tests/python/test_improvement_trial_records.py` | Lấy nguyên bản từ Javis `c2876c5` (sửa test chập chờn do dọn rác SQLite, 2026-12-02) | Khi kéo bản mới thì trùng với Javis |
 | `.claude/skills/javis-builder/SKILL.md` | Mẫu loop và rào an toàn: `mode: auto` mặc định, không ghi `full`, không bỏ trống `mode` | Đi theo mức quyền CBCC |
 | `tests/python/test_prefix_slim.py` | Luật giữ trong CLAUDE.md là `mode: auto` | Đi theo kernel |
 | `server/self_improve.py`, `server/improvement_trial_catalog.py` | Loop thiếu hoặc lạ `mode` chạy `auto` (Javis: `full`); route `/loops` và `/loops/toggle` chỉ nhận Toàn quyền và lệnh bật từ trang | Vá A2, A9, A11 |
-| `server/reminders.py` | `tu_dashboard()`; route `/reminders` và `/reminders/update` từ chối `full` không đến từ trang, hạ việc Toàn quyền về auto khi model sửa nội dung | Vá A9 |
+| `server/reminders.py` | `from_dashboard()`; route `/reminders` và `/reminders/update` từ chối `full` không đến từ trang, hạ việc Toàn quyền về auto khi model sửa nội dung | Vá A9 |
 | `server/main.py` | `TEAM_WORK_MODE = "auto"` | Team giao việc không chạy Toàn quyền |
-| `server/plugins_host.py` | `_khoa_slug`: plugin đi kèm `cbcc-*` không bị gói, người dùng hay brain đè | Vá A8 |
+| `server/plugins_host.py` | `_is_locked_slug`: plugin đi kèm `cbcc-*` không bị gói, người dùng hay brain đè | Vá A8 |
 
 ## Cách kéo bản mới của Javis về
 Vì không chung lịch sử, kéo bằng cách áp phần khác biệt giữa hai bản của Javis:

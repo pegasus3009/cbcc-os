@@ -6,7 +6,7 @@
    - Ghi hoặc sửa `Javis/loops/*.md`: frontmatter phải đọc được bằng YAML, `mode` phải đúng `auto` hoặc
      `suggest`; model không được tự đặt `enabled: true`; loop người dùng đã nâng Toàn quyền thì model không
      được sửa (kể cả qua `javis_schedule op=update`).
-   - Route nhắc hẹn và loop của lõi chỉ nhận mức Toàn quyền từ trang dashboard (xem `reminders.tu_dashboard`).
+   - Route nhắc hẹn và loop của lõi chỉ nhận mức Toàn quyền từ trang dashboard (xem `reminders.from_dashboard`).
 
 2. MỨC ĐỘ TÀI LIỆU (`muc_do`: cong-khai | noi-bo | mat).
    - Nhận dạng không phân biệt hoa thường, có dấu hay không dấu, có ký hiệu markdown hay không. Giá trị lạ
@@ -792,7 +792,7 @@ async def _json(request) -> dict:
 def _tu_dashboard(request) -> bool:
     try:
         import reminders
-        return reminders.tu_dashboard(request)
+        return reminders.from_dashboard(request)
     except Exception:  # noqa: BLE001
         return False
 

@@ -207,7 +207,8 @@ full_turn = (SEEN_TURN[0] or {}) if len(SEEN_TURN) == 1 else {}
 full_execution = full_turn.get("execution") or {}
 stored_turn = tm.turn(full_execution.get("turn_id") or "") or {}
 stored_step = next((s for s in tm.steps(task["id"]) if s["step_id"] == full_execution.get("step_id")), {})
-check("full: Claude at full with a bound team turn and no tool gate", b is not None and b.javis_mode == "full"
+# CBCC OS: Team không gate chạy mức auto (TEAM_WORK_MODE), kể cả khi chủ chọn work_mode full.
+check("full: Claude at auto (CBCC) with a bound team turn and no tool gate", b is not None and b.javis_mode == "auto"
       and not b.team_gate and full_turn.get("kenh") == "team" and not full_turn.get("team_gate"),
       (getattr(b, "javis_mode", None), SEEN_TURN))
 check("full: usage context carries the actual host execution identifiers", stored_turn and stored_step
@@ -219,7 +220,7 @@ check("full: usage context carries the actual host execution identifiers", store
       and full_execution.get("attempt") == task["attempts"] and full_execution.get("execution_id"), full_execution)
 check("full: execution context is released after the turn", turn_context.current() is None)
 seen, task, tm, t = one_job("agy-full", aux_engine.ANTIGRAVITY, work_mode="full")
-check("full: Antigravity runs (the owner chose full)", seen and seen[0]["mode"] == "full")
+check("full: Antigravity runs at auto (CBCC)", seen and seen[0]["mode"] == "auto")
 
 print()
 if fails:
