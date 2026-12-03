@@ -53,6 +53,7 @@ Hoặc tải `CBCCOS-Setup.exe` ở trang Releases.
 - Bản cho macOS vẫn tên `JavisOS-macOS.dmg`.
 - Giữ nguyên chữ "Javis" có chủ đích: tên tool (`javis_*`), biến môi trường `JAVIS_*`, thư mục `<brain>/Javis/`, mã nguồn, tài liệu `docs/` và ghi công tác giả gốc. Đổi những thứ này sẽ làm hỏng brain cũ và khó kéo bản mới từ Javis.
 - Sửa tên khi nhận giọng nói (nghe nhầm thành "Giá vít"...) vẫn sửa về "Javis", chưa có bộ sửa riêng cho "Civi".
+- **Rào `cbcc-an-toan` còn đường lách đã biết** (review độc lập 03/12/2026): mức ghi viết hoa (`MAT`, `mode: FULL`), dấu mật có ký hiệu markdown, tệp PDF/DOCX chưa phân loại, sửa dòng `muc_do`, plugin trong brain đè slug, Grep không có đường dẫn trong Claude Code. Chưa phát hành cho cán bộ trước khi vá.
 - Rào `muc_do` chỉ đọc frontmatter và dấu độ mật ở tệp `.md`/`.txt`; không phủ lệnh shell ở mức Toàn quyền và tool riêng của Codex, Grok, Antigravity. Tài liệu mật vẫn phải để ngoài brain; dùng `cbcc_an_toan op=quet` để rà.
 - Duyệt model tính theo model chính của máy; trợ lý gán model riêng chưa được kiểm riêng.
 - Rào Zalo không phân biệt "người dùng bấm đồng ý" với "model tự gửi trong lượt chat của chủ". Chốt chặn chính vẫn là mức quyền kết nối.
