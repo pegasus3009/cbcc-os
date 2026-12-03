@@ -142,7 +142,8 @@ check("da go mau plugin.py", "def register(ctx):" not in md)
 check("da go mau frontmatter agent/workflow", "type: workflow\nname: <Tên>" not in md)
 check("co tro toi javis-builder", "javis-builder" in md)
 
-for luat in ("mode: full", "enabled: false", "JAVIS_ENABLE_USER_PLUGINS",
+# CBCC OS: luật mức quyền của loop là `mode: auto` (Javis gốc: `mode: full`).
+for luat in ("mode: auto", "enabled: false", "JAVIS_ENABLE_USER_PLUGINS",
              "AT MOST 150 characters", "NEVER leave `group` empty", "owner_chat",
              "notify: false",
              "em dash"):
