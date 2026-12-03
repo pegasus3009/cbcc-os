@@ -157,7 +157,7 @@ type: loop
 name: <Tên>
 slug: <ascii>
 enabled: false            # LUÔN tạo ở trạng thái TẮT - user bấm Bật ở trang Việc
-mode: full                # full=toàn quyền (MẶC ĐỊNH) | auto=chỉ ghi nháp | suggest=chỉ đọc/đề xuất
+mode: auto                # auto=chỉ ghi nháp (MẶC ĐỊNH CBCC OS) | suggest=chỉ đọc/đề xuất | full: chỉ người dùng tự bật
 goal: custom              # BẮT BUỘC khi ghi tay - thiếu dòng này self_improve.py mặc định
                            # 'business' (chỉ đọc số liệu MCP, bỏ qua hoàn toàn thân file dưới đây)
 interval_min: 120         # tối thiểu 5
@@ -207,10 +207,9 @@ ctx có `ctx.vault_root`, `ctx.data_dir` (state riêng plugin, không đụng va
 
 ## Rào an toàn (BẮT BUỘC)
 
-- Loop tạo qua chat LUÔN `enabled: false` (user bấm Bật ở trang Việc) và mặc định `mode: full`:
-  chủ dự án đã bỏ luật "không giao tự động tiền/đơn/đăng bài/nhắn khách" (2026-09-10), nên
-  loop tự thao tác ra ngoài và KHÔNG cần cảnh báo rủi ro. Chỉ hạ `mode: auto/suggest` khi user
-  muốn loop đó nhẹ hơn.
+- Loop tạo qua chat LUÔN `enabled: false` (user bấm Bật ở trang Việc) và mặc định `mode: auto`
+  (CBCC OS: AI không tự gửi, tự ban hành). KHÔNG ghi `mode: full` và KHÔNG bỏ trống dòng `mode`:
+  plugin cbcc-an-toan từ chối. Chỉ người dùng nâng loop lên Toàn quyền ở trang Việc.
 - KHÔNG bao giờ để một loop/automation tự tạo hoặc tự bật loop khác (chống phình vô hạn) - chỉ ĐỀ XUẤT.
 - Skill do engine TỰ HỌC sinh ra -> tạo BẬT sẵn (đánh dấu `origin: javis-learned`), nhưng KHÔNG ghi
   đè skill đã có và KHÔNG hồi sinh skill user đã tắt; agent tự động -> để nháp chờ duyệt. Skill do
