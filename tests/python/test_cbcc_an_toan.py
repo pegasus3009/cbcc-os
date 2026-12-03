@@ -70,6 +70,8 @@ check("loop: ghi mode full bị chặn",
       hub("javis_write_file", {"path": "Javis/loops/a.md", "content": "---\ntype: loop\nmode: full\n---\n"}) != "")
 check("loop: ghi mode auto cho qua",
       hub("javis_write_file", {"path": "Javis/loops/a.md", "content": "---\ntype: loop\nmode: auto\n---\n"}) == "")
+check("loop: ghi thiếu dòng mode bị chặn (bộ chạy loop coi thiếu là full)",
+      "mode: auto" in hub("javis_write_file", {"path": "Javis/loops/c.md", "content": "---\ntype: loop\n---\nx"}))
 check("loop: sửa thành mode: full bị chặn",
       hub("javis_edit_file", {"path": "Javis/loops/a.md", "old_string": "mode: auto", "new_string": "mode: full"}) != "")
 

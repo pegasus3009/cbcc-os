@@ -50,6 +50,7 @@ _MUC_DO = re.compile(r"^\s*muc_do\s*:\s*[\"']?([a-z_-]+)", re.M)
 _DAU_MAT = re.compile(r"^\s*(TUYỆT\s+MẬT|TỐI\s+MẬT|MẬT)\s*$", re.M)
 _CHUAN = {"cong-khai": "cong-khai", "congkhai": "cong-khai", "noi-bo": "noi-bo", "noibo": "noi-bo", "mat": "mat",
           "toi-mat": "mat", "tuyet-mat": "mat"}
+_MODE_DONG = re.compile(r"^\s*mode\s*:\s*\S", re.M)
 _MODE_FULL = re.compile(r"^\s*mode\s*:\s*[\"']?full\b", re.M)
 
 TEP_BAO_VE = (("Javis", "cbcc", "zalo-guard.json"),)
@@ -292,8 +293,13 @@ def kiem_ghi(vault_root, raw_path, noi_dung_moi: str, ghi_ca_tep: bool) -> str:
         return _cau_mat(p.name if p is not None else str(raw_path))
     if not ghi_ca_tep and (re.search(r"^\s*muc_do\s*:\s*[\"']?mat\b", text, re.M) or _DAU_MAT.search(text)):
         return _cau_mat(p.name if p is not None else str(raw_path))
-    if rel and rel.startswith("Javis/loops/") and _MODE_FULL.search(text):
-        return _cau_full()
+    if rel and rel.startswith("Javis/loops/") and rel.endswith(".md"):
+        if _MODE_FULL.search(text):
+            return _cau_full()
+        # Loop thiếu dòng mode chạy ở mặc định của bộ chạy loop Javis (full): bắt ghi rõ mức.
+        if ghi_ca_tep and not _MODE_DONG.search(text):
+            return ("CBCC OS: tệp loop phải ghi rõ mức quyền trong frontmatter: thêm dòng `mode: auto` (hoặc "
+                    "`mode: suggest`). Tốt hơn: tạo loop bằng javis_schedule op=create.")
     if p is not None and not ghi_ca_tep and phan_loai_tep(p) == "mat":
         return _cau_mat(p.name)
     return ""
