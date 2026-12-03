@@ -84,7 +84,7 @@ check("no timer runs the Store check any more", "pack_updates.tick" not in src a
 check("the check rides on the dashboard opening (/version)",
       "asyncio.create_task(pack_updates.on_open())" in src[src.index('@app.get("/version")'):][:800])
 nj = (ROOT / "dashboard" / "notifications.js").read_text(encoding="utf-8")
-check("pressing the notice opens the Kho CBCC OS on the packs with an update",
+check("pressing the notice opens the Civi Store on the packs with an update",
       'item.channel === "store:updates"' in nj and 'window.JavisPacks.moKho("all", "", "", "", true)' in nj)
 pj = (ROOT / "dashboard" / "packs.js").read_text(encoding="utf-8")
 check("moKho can open on the 'has an update' group", "function moKho(loai, tuTrang, nhanTrang, tim, onlyUpdates)" in pj

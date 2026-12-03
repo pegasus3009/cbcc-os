@@ -242,7 +242,7 @@ check("kho hỏng KHÔNG làm hỏng phần gói đã cài",
 # ============================================================
 # Tách repo là điểm mấu chốt: thêm một gói không còn dính tới việc ra bản mới của app, và người
 # lạ gửi Pull Request vào kho được mà không cần quyền ghi vào mã nguồn Javis.
-check("kho mặc định trỏ sang Kho CBCC OS (repo riêng), không phải repo mã nguồn",
+check("kho mặc định trỏ sang Civi Store (repo riêng), không phải repo mã nguồn",
       "cbcc-store" in packs_store.STORE_MAC_DINH
       and "cbcc-os" not in packs_store.STORE_MAC_DINH)
 check("và đọc qua raw.githubusercontent (không phải trang HTML của GitHub)",
@@ -356,7 +356,7 @@ check("nút cài từ tệp .zip nằm trên thanh công cụ của lưới",
       src_js.index('data-kho-zip="1"') < src_js.index('id="pkGrid"'))
 # 0.384.0: the page header (VIEW_META) already reads "Javis Store", so the page body must not
 # repeat it as a second heading (owner, 2026-10-28).
-check("không lặp tiêu đề Kho CBCC OS trong thân trang", "◆ Kho CBCC OS" not in src_js)
+check("không lặp tiêu đề Civi Store trong thân trang", "◆ Civi Store" not in src_js)
 check("thanh tab của kho cố định khi cuộn",
       ".kho-thanh { position: sticky;" in (DASHBOARD / "console.css").read_text(encoding="utf-8"))
 check("phân trang 18 mục một trang", "const MOI_TRANG = 18;" in src_js)

@@ -225,9 +225,9 @@ src_js = (DASHBOARD / "console.js").read_text(encoding="utf-8")
 # nhánh `pack` của bảng nguồn gọi đúng khoá, VÀ khoá đó trong vi.json mang đúng nhãn "Từ gói".
 _VI = json.loads((DASHBOARD / "i18n" / "vi.json").read_text(encoding="utf-8"))
 # 2026-11-20: the Plugins page is one list; a store plugin carries a "Javis Store" tag instead of a group heading.
-check("thẻ plugin của gói mang tag 'Kho CBCC OS'",
+check("thẻ plugin của gói mang tag 'Civi Store'",
       'return `<span class="pl-tag pack">${esc(tt("cs.pl_tag_pack"))}' in src_js
-      and _VI.get("cs.pl_tag_pack", "") == "Kho CBCC OS")
+      and _VI.get("cs.pl_tag_pack", "") == "Civi Store")
 check("plugin của gói chỉ quản lý ở Kho cài đặt, không bật tắt lẻ",
       'class="pl-bypack" data-open=' in src_js and "cs.pl_d_pack_note" in src_js)
 

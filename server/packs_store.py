@@ -52,7 +52,7 @@ FORMAT_VERSION = 1
 #
 # Tách repo còn mở được đường đóng góp: người lạ gửi Pull Request vào kho, chủ kho đọc mã rồi mới
 # trộn - mà không ai phải có quyền ghi vào mã nguồn Javis.
-# CBCC OS: kho mặc định là Kho CBCC OS (quy trình, skill, agent công vụ do Admin duyệt), không phải
+# CBCC OS: kho mặc định là Civi Store (quy trình, skill, agent công vụ do Admin duyệt), không phải
 # Javis Store. Người dùng vẫn đổi được qua `packs.store_url` trong thiết lập.
 STORE_MAC_DINH = ("https://raw.githubusercontent.com/pegasus3009/cbcc-store/"
                   "main/index.json")

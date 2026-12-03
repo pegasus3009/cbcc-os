@@ -4,7 +4,7 @@
 >
 > Mô hình: **NGUỒN → QUY TRÌNH → SẢN PHẨM**. Kho văn bản tập trung, đáng tin cậy; quy trình dùng AI thống nhất, mọi dự thảo kèm Phiếu tự kiểm tra và bước người duyệt; nhập liệu một lần, ra nhiều báo cáo.
 >
-> Khác Javis OS nguyên bản ở chỗ: khai báo **hồ sơ công vụ** (chức vụ, vị trí việc làm, lĩnh vực) để chọn đúng agent, skill, quy trình; kho cài đặt mặc định là **[Kho CBCC OS](https://github.com/pegasus3009/cbcc-store)** do Admin duyệt; kết nối Zalo mặc định **Chỉ đọc**, có plugin **Rào Zalo công vụ** chặn gửi tin ngoài lượt của chủ và chỉ đọc nhóm được phép; tài liệu mật không bao giờ nạp vào hệ thống.
+> Khác Javis OS nguyên bản ở chỗ: khai báo **hồ sơ công vụ** (chức vụ, vị trí việc làm, lĩnh vực) để chọn đúng agent, skill, quy trình; kho cài đặt mặc định là **[Civi Store](https://github.com/pegasus3009/cbcc-store)** do Admin duyệt; kết nối Zalo mặc định **Chỉ đọc**, có plugin **Rào Zalo công vụ** chặn gửi tin ngoài lượt của chủ và chỉ đọc nhóm được phép; tài liệu mật không bao giờ nạp vào hệ thống.
 >
 > Trạng thái: **0.1 thử nghiệm**. Xem [CBCC.md](CBCC.md) để biết đã đổi gì, cách cài, lộ trình; [UPSTREAM.md](UPSTREAM.md) để biết cách đồng bộ với Javis gốc. Phần dưới đây là README nguyên bản của Javis OS.
 

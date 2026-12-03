@@ -20,7 +20,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 ## File của Javis đã sửa
 | File | Thay đổi | Vì sao |
 |---|---|---|
-| `server/packs_store.py` | `STORE_MAC_DINH` trỏ sang `pegasus3009/cbcc-store` | Kho cài đặt mặc định là Kho CBCC OS |
+| `server/packs_store.py` | `STORE_MAC_DINH` trỏ sang `pegasus3009/cbcc-store` | Kho cài đặt mặc định là Civi Store |
 | `system/mcp-catalog.json` | Zalo: `default_perm` `full` → `readonly`, sửa câu cảnh báo | An toàn công vụ: không tự gửi tin |
 | `tests/python/test_kho_goi.py` | Kiểm tra kho mặc định là `cbcc-store` | Đi theo thay đổi trên |
 | `README.md` | Thêm khối giới thiệu CBCC OS ở đầu, giữ nguyên phần còn lại | |

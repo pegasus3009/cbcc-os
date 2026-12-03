@@ -2,7 +2,7 @@
 
     python tests/run.py cloudflare_mac_dinh
 
-Trước đây Cloudflare chỉ có trong Kho CBCC OS (gói `javis.cloudflare`, rồi `javis.cloudflare-oauth`
+Trước đây Cloudflare chỉ có trong Civi Store (gói `javis.cloudflare`, rồi `javis.cloudflare-oauth`
 cho đường đăng nhập web). Giờ cả hai cách nằm trong `system/mcp-catalog.json`, gom một thẻ nhóm.
 
 Test canh ba điều:

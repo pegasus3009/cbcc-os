@@ -106,7 +106,7 @@ SYSTEM_PROMPT = (
     "người dùng nhìn thấy và hay đọc lên: home (Civi), chat (trò chuyện), files (tệp tin), "
     "learn (tự học), terminal, workspace (cộng sự, trợ lý, quy trình), chatbots (chatbot), "
     "skills (kỹ năng), plugins (công cụ), tasks (nhiệm vụ: việc, việc định kỳ, nhắc hẹn), "
-    "mcp (kết nối), packs (Kho CBCC OS), channels (kênh), models, usage (mức dùng), "
+    "mcp (kết nối), packs (Civi Store), channels (kênh), models, usage (mức dùng), "
     "settings (cài đặt), pet (linh vật), logs (cập nhật), account (tài khoản))\n"
     "  " + UI_MARKER + " open_group <id nhóm>   (BUNG một mục đang gập trên thanh bên mà không đổi "
     "trang: bo_nao (Bộ não), code (Code), nang_luc (Năng lực), viec (Việc), "

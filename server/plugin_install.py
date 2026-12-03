@@ -97,8 +97,8 @@ def _collision(slug: str) -> dict:
                     code="bundled")
     if slug in _pack_slugs():
         return _err("validate",
-                    f"'{slug}' trùng tên một plugin đến từ gói trong Kho CBCC OS. Đổi slug trong plugin.yaml rồi thử lại.",
-                    f"'{slug}' is the name of a plugin from a Kho CBCC OS pack. Change the slug in plugin.yaml and try again.",
+                    f"'{slug}' trùng tên một plugin đến từ gói trong Civi Store. Đổi slug trong plugin.yaml rồi thử lại.",
+                    f"'{slug}' is the name of a plugin from a Civi Store pack. Change the slug in plugin.yaml and try again.",
                     code="pack")
     return {}
 

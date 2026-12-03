@@ -183,8 +183,8 @@ def _tu_choi():
     # say a sign-in password must be set first and send the user to Account instead of "Sign in".
     no_password = not cfgmod.auth_enabled()
     return JSONResponse({"ok": False, "need_password": no_password,
-                         "error": localefmt.chu("Kho CBCC OS cần mật khẩu đăng nhập. Đặt mật khẩu ở trang Tài khoản rồi đăng nhập.",
-                                                "Kho CBCC OS needs a sign-in password. Set one on the Account page, then sign in.")
+                         "error": localefmt.chu("Civi Store cần mật khẩu đăng nhập. Đặt mật khẩu ở trang Tài khoản rồi đăng nhập.",
+                                                "Civi Store needs a sign-in password. Set one on the Account page, then sign in.")
                          if no_password else
                          localefmt.chu("Cần đăng nhập vào Civi để quản lý gói.",
                                        "Sign in to Civi to manage packs.")},

@@ -102,8 +102,8 @@ def notify(updates: List[dict]) -> Optional[dict]:
     if n > MAX_LINES:
         lines.append(localefmt.chu(f"- và {n - MAX_LINES} gói khác", f"- and {n - MAX_LINES} more"))
     body = "\n".join(lines) + "\n\n" + localefmt.chu(
-        "Bấm để mở Kho CBCC OS và cập nhật. Civi không tự cập nhật: mỗi bản mới vẫn qua màn hình xác nhận.",
-        "Press to open the Kho CBCC OS and update. Civi never updates on its own: each new version still goes "
+        "Bấm để mở Civi Store và cập nhật. Civi không tự cập nhật: mỗi bản mới vẫn qua màn hình xác nhận.",
+        "Press to open the Civi Store and update. Civi never updates on its own: each new version still goes "
         "through the confirm screen.")
     # 0.403.0: an update is an "info" notice of the group "update"; Javis Core's rules decide if it rings.
     import notify_policy
@@ -112,7 +112,7 @@ def notify(updates: List[dict]) -> Optional[dict]:
         told.update({u["id"]: u["to"] for u in fresh})
         _save(told)
         return None
-    item = inbox.add(body, kind="system", title=title, label="Kho CBCC OS", source="store", channel=CHANNEL,
+    item = inbox.add(body, kind="system", title=title, label="Civi Store", source="store", channel=CHANNEL,
                      dedup="pack-updates:" + ",".join(sorted(f"{u['id']}@{u['to']}" for u in fresh)),
                      group=dec["group"], level=dec["level"], sig=dec["sig"], filtered=dec["verdict"] != "loud",
                      why=dec["why"])
