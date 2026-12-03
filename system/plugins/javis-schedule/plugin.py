@@ -14,9 +14,9 @@ lại sau MỘT tool duy nhất, tự route đúng chỗ theo bản chất lịc
       này CỐ Ý miễn đăng nhập cho localhost - main.py:70 _AUTH_LOCAL_EXACT).
 
 An toàn (BẮT BUỘC, không nhận tham số để đổi):
-    - Loop tạo qua chat LUÔN enabled: false (người dùng bật ở trang Việc) và mặc định mode: full
-      (chủ repo bỏ luật "không giao tự động tiền/đơn/đăng bài/nhắn khách" ngày 2026-09-10).
-      Muốn nhẹ hơn thì truyền muc_quyen=auto|suggest, áp cho cả loop lẫn nhắc hẹn.
+    - Loop tạo qua chat LUÔN enabled: false (người dùng bật ở trang Việc) và mặc định mode: auto
+      (CBCC OS: AI không tự gửi, tự ban hành; Javis gốc mặc định full). Chỉ người dùng nâng lên
+      full ở trang Việc; plugin cbcc-an-toan từ chối khi model tự truyền muc_quyen=full.
     - ctx.vault_root RỖNG -> báo lỗi rõ, TUYỆT ĐỐI không âm thầm rơi về Brain Default (đây chính
       là bug Task 1 vừa vá ở image_gen/_plugins_server - đừng tái tạo).
     - Trùng slug (đã có việc lặp cùng tên) -> báo lỗi, KHÔNG ghi đè: self_improve.py lấy định
@@ -210,14 +210,14 @@ _LOOP_MODES = ("suggest", "auto", "full")
 FULL_LEVEL_NOTE = (" Nói rõ với user bằng lời thường: việc này ở mức Toàn quyền, tới giờ sẽ tự sửa file, chạy lệnh và"
                    " thao tác ra ngoài (gửi tin, đăng bài, tạo đơn) mà không hỏi lại; muốn nhẹ hơn thì nói để đổi"
                    " sang mức chỉ ghi nháp (auto) hoặc chỉ đọc (suggest).")
-_LOOP_MODE_MAC_DINH = "full"
+_LOOP_MODE_MAC_DINH = "auto"  # CBCC OS: Javis gốc là "full"
 
 
 def _create_loop_file(vault_root: str, name: str, prompt: str, schedule: str,
                       owner_chat: str = "", brain_name: str = "", mode: str = "", bot_id: str = "",
                       agent: str = "") -> str:
     """Ghi 1 loop mới vào <vault_root>/Javis/loops/<slug>.md. enabled luôn false (người dùng bật
-    ở trang Việc); mode mặc định full, hạ xuống auto/suggest khi model truyền. Trùng slug (việc đã có) -> báo lỗi rõ, KHÔNG
+    ở trang Việc); mode mặc định auto (CBCC OS), hạ xuống suggest khi model truyền. Trùng slug (việc đã có) -> báo lỗi rõ, KHÔNG
     ghi đè - self_improve.py lấy định danh loop theo TÊN FILE nên đẻ bản ascii song song sẽ để
     bản gốc vẫn chạy, thành 2 loop làm cùng 1 việc."""
     if not vault_root:
@@ -304,7 +304,7 @@ def _list_loops(vault_root: str) -> list:
             "id": fp.stem,
             "name": str(fm.get("name") or fp.stem),
             "enabled": bool(fm.get("enabled", False)),
-            "mode": str(fm.get("mode", "full") or "full"),
+            "mode": str(fm.get("mode", "auto") or "auto"),
             "interval_min": fm.get("interval_min", 0),
         })
     return out
@@ -801,11 +801,10 @@ def register(ctx) -> None:
                                                  "tới giờ thì để false. Mặc định false.")},
                 "muc_quyen": {"type": "string", "enum": ["suggest", "auto", "full"],
                               "description": ("Quyền của việc lúc chạy, áp cho cả loop lẫn nhắc "
-                                              "hẹn. 'full' (mặc định) = dùng được mọi công cụ đã "
-                                              "đấu, gồm cả hành động ra ngoài (gửi tin, đăng bài, "
-                                              "tạo đơn, thanh toán). 'auto' = đọc + ghi file, "
+                                              "hẹn. 'auto' (mặc định) = đọc + ghi file nháp, "
                                               "không hành động ra ngoài. 'suggest' = chỉ đọc rồi "
-                                              "báo lại. Chỉ hạ mức khi user muốn vậy.")},
+                                              "báo lại. 'full' (gồm gửi tin, đăng bài) chỉ người "
+                                              "dùng tự bật ở trang Việc; đừng truyền 'full'.")},
                 "speak": {"type": "boolean",
                           "description": "true = tới giờ gửi kèm TIN THOẠI đọc kết quả thành tiếng (user muốn nghe)."},
                 "call": {"type": "boolean",

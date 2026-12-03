@@ -72,10 +72,11 @@ check("catalog trỏ nút hướng dẫn đến doc GitHub", zalo["auth"]["guide
 check("doc nêu đủ mười một tool và link repo javis-zalo",
       all(name in doc for name in expected_read | {"zalo_mark_read", "zalo_send_message", "zalo_review_join_requests"})
       and "https://github.com/blogminhquy/javis-zalo" in doc)
-check("prompt cho gửi trực tiếp, không phụ thuộc listener/tool cũ",
-      "do NOT demand a listener be" in prompt
-      and 'do NOT check any "currently listening"' in prompt
-      and "do NOT use the old `javis_zalo_send` tool" in prompt)
+# CBCC OS: Zalo chạy trên tài khoản phụ, mặc định chỉ đọc; gửi bị cbcc-zalo-guard chặn trừ khi người dùng bật.
+check("prompt Zalo theo luật CBCC OS, không dùng tool cũ",
+      "SECONDARY account" in prompt and "cbcc-zalo-guard" in prompt
+      and "do NOT demand a listener be" not in prompt
+      and "Do NOT use the old `javis_zalo_send` tool" in prompt)
 
 
 # Đăng nhập QR: CLI báo hỏng bằng {"event": "login_error", "message": ...} (src/commands/login.js). Trước 0.83.0 Javis

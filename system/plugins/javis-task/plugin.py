@@ -25,7 +25,8 @@ là thêm vào danh sách miễn auth đó - nghĩa là bất kỳ tiến trình
 
 Mức quyền
 =========
-- Mặc định `full`: việc tự thao tác THẬT ra ngoài (tạo đơn, thanh toán, chạy quảng cáo, gửi
+- CBCC OS: mặc định `auto` (ghi nháp, không hành động ra ngoài). Ghi chú gốc của Javis:
+  mặc định `full`: việc tự thao tác THẬT ra ngoài (tạo đơn, thanh toán, chạy quảng cáo, gửi
   tin) như lúc người dùng đang ngồi chat. Chủ repo bỏ luật "không giao tự động tiền/đơn/đăng
   bài/nhắn khách" ngày 2026-09-10; trước đó tool này từ chối thẳng `mode="full"` và mặc định
   `suggest`. Muốn việc nhẹ hơn thì truyền `mode="auto"` (ghi nháp) hoặc `"suggest"` (chỉ đọc).
@@ -100,7 +101,7 @@ _COT = [
 ]
 
 _MODE_CHO_PHEP = ("suggest", "auto", "full")
-_MODE_MAC_DINH = "full"
+_MODE_MAC_DINH = "auto"  # CBCC OS: Javis gốc là "full"
 
 # Chỉ mức điều phối "auto" mới có dispatcher lấy việc ra chạy (`tasks.TaskRunner._dispatch`).
 # "off" (mặc định của MỌI brain mới) và "manual" đều để việc nằm im vô thời hạn.
@@ -472,9 +473,9 @@ def register(ctx):
         "gật (vd 'áp dụng kế hoạch vừa trình bày', 'cập nhật timeline', 'theo dõi rồi nhắc lại'): "
         "mỗi việc đều bắn thông báo về chuông và về khung chat khi nó xong hoặc kẹt. "
         "op=add: cần title; nên kèm chat_id (lấy từ khối KÊNH HỘI THOẠI HIỆN TẠI) để kết quả về "
-        "đúng người, và intent nếu cần mô tả kỹ hơn tiêu đề. mode=full (mặc định: toàn quyền, "
-        "tự thao tác ra ngoài như lúc chat), auto (chỉ ghi file nháp trong brain) hoặc suggest "
-        "(chỉ đọc và đề xuất); chỉ hạ mức khi người dùng muốn vậy. deps='id1,id2' để việc này "
+        "đúng người, và intent nếu cần mô tả kỹ hơn tiêu đề. mode=auto (mặc định: chỉ ghi file nháp "
+        "trong brain) hoặc suggest (chỉ đọc và đề xuất). Đừng truyền mode=full: mức toàn quyền chỉ "
+        "người dùng tự bật. deps='id1,id2' để việc này "
         "chờ việc khác xong. "
         "route: 'auto' (mặc định, một worker chung làm) hoặc 'wf:<slug>' để chạy ĐÚNG một quy trình "
         "có thật, từng bước do agent của quy trình làm; muốn chạy quy trình thì PHẢI đặt route, "

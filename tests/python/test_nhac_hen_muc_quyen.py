@@ -44,13 +44,14 @@ def check(name, cond):
 
 
 # ---- 1. Mặc định và chuẩn hoá ----
-check("mặc định là toàn quyền", R.MUC_QUYEN_MAC_DINH == "full")
+# CBCC OS: mặc định auto (chỉ ghi nháp); Javis gốc là full.
+check("mặc định là auto (CBCC OS)", R.MUC_QUYEN_MAC_DINH == "auto")
 check("ba mức, cùng bộ từ với loop",
       R.VALID_MUC_QUYEN == {"suggest", "auto", "full"})
 check("bản ghi CŨ (chưa có trường này) chạy theo mặc định, không rơi vào chỉ-đọc",
-      R.muc_quyen_cua({"id": "r_cu"}) == "full")
+      R.muc_quyen_cua({"id": "r_cu"}) == "auto")
 check("mức lạ trong file cũng quy về mặc định chứ không nổ",
-      R.muc_quyen_cua({"muc_quyen": "linh tinh"}) == "full")
+      R.muc_quyen_cua({"muc_quyen": "linh tinh"}) == "auto")
 check("mức hợp lệ thì giữ nguyên",
       R.muc_quyen_cua({"muc_quyen": "suggest"}) == "suggest"
       and R.muc_quyen_cua({"muc_quyen": "auto"}) == "auto")
@@ -143,8 +144,8 @@ check("chỉ đọc: hub chạy ở mức suggest", g["hub_mode"] == "suggest")
 check("chỉ đọc: prompt nói rõ không ghi file", "do NOT write files" in g["prompt"])
 
 g = _chay("")     # mức rỗng -> mặc định
-check("không nói mức thì chạy theo mặc định (toàn quyền)",
-      g["allowed_tools"] is None and g["hub_mode"] == "full")
+check("không nói mức thì chạy theo mặc định (auto, CBCC OS)",
+      "Write" in (g["allowed_tools"] or []) and g["hub_mode"] == "auto")
 
 
 # ---- 3. Cảnh báo cũ đã gỡ hết, không sót nửa bản nào ----
@@ -162,21 +163,21 @@ check("tool nhận tham số muc_quyen", '"muc_quyen"' in PLUGIN)
 CLAUDEMD = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
 check("CLAUDE.md không còn bắt đọc lại nguyên văn cảnh báo", "read it back VERBATIM" not in CLAUDEMD)
 check("CLAUDE.md vẫn dạy tham số muc_quyen", "muc_quyen" in CLAUDEMD)
-check("CLAUDE.md: loop tạo từ chat mặc định full", "defaults to `mode: full`" in CLAUDEMD)
-check("CLAUDE.md không còn cấm tự đặt full", "NEVER set `mode: full`" not in CLAUDEMD)
+check("CLAUDE.md: loop tạo từ chat mặc định auto (CBCC OS)", "defaults to `mode: auto`" in CLAUDEMD)
+check("CLAUDE.md: chỉ người dùng nâng lên full (CBCC OS)", "you never pass `full`" in CLAUDEMD)
 
 
 # ---- 4. Giao diện: mức quyền phải hiện ra, hộp cảnh báo đỏ và confirm() đã gỡ ----
 # 0.426.0: reminders are added and edited on the Tasks page (dashboard/tasks.js); console.js keeps no old form.
 JS = (ROOT / "dashboard" / "tasks.js").read_text(encoding="utf-8")
-check("chi tiết nhắc hẹn và loop hiện mức quyền", 'kv(tw("nv.lp.mode"), \'<span class="nv-lvl\'' in JS and "((it.raw || {}).muc_quyen || \"full\")" in JS)
+check("chi tiết nhắc hẹn và loop hiện mức quyền", 'kv(tw("nv.lp.mode"), \'<span class="nv-lvl\'' in JS and "((it.raw || {}).muc_quyen || \"auto\")" in JS)
 check("form có ô chọn mức quyền", 'data-k="mq"' in JS)
 check("không còn confirm() khi lưu toàn quyền", "si_full_confirm" not in JS and "si_toggle_confirm" not in JS)
-check("lời nhắc mới mặc định toàn quyền trên form", 'var lv = f.mq || "full";' in JS)
-check("loop sửa trên form giữ mức của nó, thiếu thì toàn quyền", 'lmode: lp.mode || "full"' in JS)
+check("lời nhắc mới mặc định auto trên form (CBCC OS)", 'var lv = f.mq || "auto";' in JS)
+check("loop sửa trên form giữ mức của nó, thiếu thì auto (CBCC OS)", 'lmode: lp.mode || "auto"' in JS)
 check("ô mức quyền chỉ hiện với kiểu tự-làm", '(f.mode === "do" ? \'<div class="nv-fld"><span>\' + esc(tw("nv.lp.mode"))' in JS)
 check("form gửi muc_quyen lên server khi tạo và khi sửa",
-      'muc_quyen: f.mq || "full", call: !!f.call' in JS and 'muc_quyen: f.mq || "full",\n' in JS)
+      'muc_quyen: f.mq || "auto", call: !!f.call' in JS and 'muc_quyen: f.mq || "auto",\n' in JS)
 check("mức toàn quyền nổi bật bằng dòng ghi chú đậm hơn", 'lv === "full" ? " full" : ""' in JS)
 
 if _fails:

@@ -32,6 +32,11 @@ async def secret_guard_hook(input_data, tool_use_id, context):
                                    "permissionDecisionReason": secret_guard.refusal(hit)}}
 
 
+# CBCC OS: more PreToolUse hooks a bundled plugin adds (cbcc-an-toan), same signature as secret_guard_hook. They ride
+# on this wrapper so no plugin has to wrap ClaudeSDK._options itself.
+EXTRA_HOOKS: list = []
+
+
 def add_to_options(opts):
     """Add the hook to built ClaudeAgentOptions, next to any PreToolUse hook already there. Returns `opts`."""
     if opts is None or not hasattr(opts, "hooks"):
@@ -39,9 +44,11 @@ def add_to_options(opts):
     from claude_agent_sdk import HookMatcher
     hooks = dict(getattr(opts, "hooks", None) or {})
     pre = list(hooks.get("PreToolUse") or [])
-    if any(secret_guard_hook in (getattr(m, "hooks", None) or []) for m in pre):
+    have = [h for m in pre for h in (getattr(m, "hooks", None) or [])]
+    new = [h for h in [secret_guard_hook, *EXTRA_HOOKS] if h not in have]
+    if not new:
         return opts
-    hooks["PreToolUse"] = [HookMatcher(matcher=None, hooks=[secret_guard_hook])] + pre
+    hooks["PreToolUse"] = [HookMatcher(matcher=None, hooks=new)] + pre
     opts.hooks = hooks
     return opts
 

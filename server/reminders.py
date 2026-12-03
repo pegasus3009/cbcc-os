@@ -97,6 +97,10 @@ _RECIPE_JOB: contextvars.ContextVar = contextvars.ContextVar("javis_reminder_rec
 # Mức quyền của nhắc hẹn kiểu "task". Cùng bộ từ với loop để người dùng chỉ phải học một lần.
 VALID_MUC_QUYEN = {"suggest", "auto", "full"}
 
+# CBCC OS: mặc định là "auto" (chỉ ghi nháp, hub chặn hành động ra ngoài). Nguyên tắc an toàn công vụ:
+# AI không tự gửi, tự ban hành; chỉ người dùng nâng một việc lên Toàn quyền ở trang Việc.
+# Ghi chú gốc của Javis (mặc định toàn quyền) giữ lại dưới đây để đối chiếu khi kéo bản mới:
+#
 # Mặc định TOÀN QUYỀN, và đây là một quyết định có chủ ý chứ không phải bỏ sót.
 #
 # Nhắc hẹn khác loop ở chỗ căn bản: loop tự nghĩ ra việc để làm mỗi vòng, còn nhắc hẹn làm ĐÚNG
@@ -108,7 +112,7 @@ VALID_MUC_QUYEN = {"suggest", "auto", "full"}
 # ngoài (gửi tin, đăng bài, đặt lịch, tạo đơn) đều thức dậy đúng giờ, chạy, rồi báo về là không
 # làm được - trong khi việc thì vẫn chưa ai làm. Ai muốn mức nhẹ hơn thì đặt muc_quyen="suggest"
 # hoặc "auto" cho nhắc hẹn đó.
-MUC_QUYEN_MAC_DINH = "full"
+MUC_QUYEN_MAC_DINH = "auto"  # CBCC OS: Javis gốc là "full"
 
 NHAN_MUC_QUYEN = {"suggest": "chỉ đọc", "auto": "được ghi file", "full": "toàn quyền"}
 

@@ -34,6 +34,9 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}td{padd
 td:first-child{color:var(--mo);width:38%}
 .goi-y{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.goi-y button{font-weight:400;font-size:13px;padding:6px 10px;min-height:36px;background:#fff;color:var(--chinh)}
 .an{display:none}
+.at{border-radius:12px;padding:16px 18px;margin:0 0 16px;border:1px solid var(--vien);background:var(--the)}
+.at.canh{background:var(--vang-nen);border-color:#F0D9A8}.at.dat{background:var(--xanh-nen);border-color:#BFDCC8}
+.at h2{font-size:16px;margin:0 0 4px}.at p{margin:6px 0}.at label{font-weight:400;display:flex;gap:8px;align-items:flex-start;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -41,6 +44,16 @@ td:first-child{color:var(--mo);width:38%}
 <main>
   <h1>Khai báo hồ sơ công vụ</h1>
   <p class="mo">Trợ lý dựa vào hồ sơ này để chọn quy trình, skill và quyền phù hợp với bạn. Sửa lại được bất cứ lúc nào. Không khai số CCCD, điện thoại cá nhân hay thông tin sức khỏe.</p>
+  <section class="at an" id="anToan" aria-live="polite">
+    <h2>An toàn dữ liệu</h2>
+    <p id="atMoTa"></p>
+    <div id="atDuyet" class="an">
+      <label><input type="checkbox" id="atXacNhan"> Tôi xác nhận đơn vị (người có thẩm quyền) đã phê duyệt dùng model này cho tài liệu nội bộ.</label>
+      <div class="nut" style="justify-content:flex-start;margin-top:10px"><button type="button" class="phu" id="atNut" disabled>Ghi nhận phê duyệt</button></div>
+    </div>
+    <div class="nut an" id="atBoKhung" style="justify-content:flex-start;margin-top:8px"><button type="button" class="phu" id="atBo">Bỏ phê duyệt</button></div>
+    <p class="mo">Tài liệu mật không bao giờ được đưa vào trợ lý, với bất kỳ model nào.</p>
+  </section>
   <ol class="buoc" id="thanhBuoc"></ol>
   <form class="the" id="form" novalidate>
     <section data-buoc="1">
@@ -192,6 +205,33 @@ td:first-child{color:var(--mo);width:38%}
     if (kiemBuoc()) { buoc++; hien(); }
   });
   $("quayLai").addEventListener("click", function () { if (buoc > 1) { buoc--; hien(); } });
+  var TEN_MODEL = {"anthropic-cli": "Claude Code", "anthropic-api": "Anthropic API", "openai-oauth": "ChatGPT (Codex)",
+    "openai": "OpenAI API", "grok-cli": "Grok Build", "antigravity-cli": "Antigravity CLI", "openrouter": "OpenRouter",
+    "gemini": "Google Gemini API", "groq": "Groq", "deepseek": "DeepSeek", "ollama": "Ollama Cloud",
+    "ollama-local": "Ollama trên máy này", "openai-compat": "Máy chủ tương thích OpenAI", "anthropic-compat": "Máy chủ tương thích Anthropic"};
+  var AT = "/ext/cbcc-an-toan/api/";
+  function veAnToan(t) {
+    var the = $("anToan"); if (!t || !the) return;
+    var ten = TEN_MODEL[t.provider] || t.provider || "chưa chọn";
+    the.classList.remove("an"); the.classList.toggle("dat", !!t.duoc_duyet); the.classList.toggle("canh", !t.duoc_duyet);
+    $("atMoTa").textContent = t.duoc_duyet
+      ? "Model chính: " + ten + (t.cuc_bo ? " (chạy trên máy này)" : "") + ". Đã được ghi nhận phê duyệt cho tài liệu nội bộ."
+      : "Model chính: " + ten + ". Model này xử lý dữ liệu trên máy chủ của nhà cung cấp, có thể ở nước ngoài. Trợ lý sẽ KHÔNG đọc tài liệu có mức nội bộ cho tới khi đơn vị phê duyệt model này. Tài liệu công khai và ghi chú cá nhân vẫn dùng bình thường.";
+    $("atDuyet").classList.toggle("an", !!t.duoc_duyet || !t.provider);
+    $("atBoKhung").classList.toggle("an", !t.duoc_duyet || !!t.cuc_bo);
+    function dat(duyet, nut) {
+      nut.disabled = true;
+      fetch(AT + "duyet", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ provider: t.provider, duyet: duyet }) }).then(function (r) { return r.json(); })
+        .then(function () { return fetch(AT + "trang-thai", { credentials: "same-origin" }).then(function (r) { return r.json(); }); })
+        .then(function (m) { nut.disabled = false; $("atXacNhan").checked = false; $("atNut").disabled = true; veAnToan(m); })
+        .catch(function () { nut.disabled = false; });
+    }
+    $("atNut").onclick = function () { dat(true, $("atNut")); };
+    $("atBo").onclick = function () { dat(false, $("atBo")); };
+  }
+  $("atXacNhan").addEventListener("change", function () { $("atNut").disabled = !this.checked; });
+  fetch(AT + "trang-thai", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(veAnToan).catch(function () {});
   $("goiYCoQuan").addEventListener("click", function (e) { var t = e.target.getAttribute("data-t"); if (t) $("co_quan").value = t; });
   Promise.all([gui("danh-muc"), gui("ho-so")]).then(function (kq) {
     dm = kq[0];

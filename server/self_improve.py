@@ -277,7 +277,7 @@ class LoopFeature:
                           "workspace": "vault", "tools_profile": "vault-safe",
                           "quiet_hours": "", "max_runs_per_day": 0, "body": ""}
             old.update({
-                "enabled": bool(cfg.get("enabled")), "mode": cfg.get("mode", "full"),
+                "enabled": bool(cfg.get("enabled")), "mode": cfg.get("mode", "auto"),
                 "goal": cfg.get("goal", "business"),
                 "interval_min": max(5, int(cfg.get("interval_min", 60) or 60)),
                 "body": cfg.get("custom_goal", old.get("body", "")),
@@ -325,7 +325,7 @@ class LoopFeature:
         goal = str(fm.get("goal", "custom") or "custom").strip().lower()
         if goal not in GOALS:
             goal = "custom"
-        mode = str(fm.get("mode", "full") or "").strip().lower()
+        mode = str(fm.get("mode", "auto") or "").strip().lower()
         if mode not in ("suggest", "auto", "full"):
             mode = "full"
         try:
@@ -565,7 +565,7 @@ class LoopFeature:
             self.save_loop(brain, {
                 "slug": LEGACY_SLUG, "name": "Vòng lặp tự cải thiện",
                 "enabled": bool(cfg.get("enabled")), "goal": cfg.get("goal", "business"),
-                "mode": cfg.get("mode", "full"),
+                "mode": cfg.get("mode", "auto"),
                 "interval_min": cfg.get("interval_min", 60),
                 "workspace": "vault", "tools_profile": "vault-safe",
                 "quiet_hours": "", "max_runs_per_day": 0,

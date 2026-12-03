@@ -1,0 +1,14 @@
+name: An toàn công vụ (CBCC OS)
+name_en: "Public-service safety rails (CBCC OS)"
+slug: cbcc-an-toan
+version: 0.1.0
+description: Chặn AI tự nâng việc lên Toàn quyền; không cho đọc, nạp tài liệu mật; tài liệu nội bộ chỉ đi qua model được đơn vị phê duyệt; bảo vệ tệp cấu hình an toàn khỏi bị AI sửa.
+description_en: "Stops the AI raising work to Full access; never reads or ingests secret documents; internal documents only go through models the unit approved; keeps safety config files out of the AI's reach."
+author: CBCC OS
+enabled: true
+min_mode: readonly
+page: ""
+tools:
+  - cbcc_an_toan
+hooks:
+  - pre_tool_call

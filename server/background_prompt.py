@@ -35,7 +35,7 @@ CLAUDE_MD_PATH = Path(__file__).resolve().parent.parent / "CLAUDE.md"
 # sha256 of the CLAUDE.md this contract was checked against. Changing CLAUDE.md fails
 # tests/python/test_background_prompt.py until someone reads the new rule, carries it into CONTRACT when a background
 # job needs it, and updates this hash.
-REVIEWED_CLAUDE_MD_SHA256 = "f5e47e757453dad429673d5e65e0ac593ba360e949c8184914f3a847f5791f6b"
+REVIEWED_CLAUDE_MD_SHA256 = "48cfee4faf1081d4e3480f5455e418eba5f8fc8b5123dba9893f65559069fab0"
 DEFAULT_BASIS_POINTS = 1000   # 10% of background jobs
 SALT = "background-prompt-v1"
 
@@ -106,7 +106,7 @@ sees them there). Loops: `Javis/loops/<slug>.md`. `description` at most 150 char
 `tags` empty; slug lowercase ASCII with hyphens. A workflow needing a missing agent: create the agent first.
 - Loops and reminders: prefer `javis_schedule` op=create. Schedule only when its preconditions hold (the data \
 sources it needs are connected, there is a channel to report to); if not, say what is missing. A new loop gets \
-`mode: full` and `enabled: false` (the owner switches it on); a reminder defaults to `muc_quyen: full`. Results go \
+`mode: auto` and `enabled: false` (the owner switches it on); a reminder defaults to `muc_quyen: auto`. Only the owner raises a job to `full`, on the Tasks page. Results go \
 back to whoever asked: `owner_chat` on a loop, `chat_id` in `javis_task`, copied from this job's own recipient; \
 `notify: false` stops a loop reporting every iteration.
 - Plugins: only through `javis_plugin` (never files by hand, never a zip). ALWAYS `enabled: false`, and you never \

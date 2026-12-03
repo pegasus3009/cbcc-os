@@ -20,9 +20,8 @@ tự rủi ro:
 1. **Tool phải tới được tay engine API.** Đây là toàn bộ lý do tính năng tồn tại. Đường đi thật
    là qua MCP Hub, và hiện lazy đang bật nên nó nằm sau `javis_search_tools`/`javis_run_tool` -
    test phải đi đúng đường đó chứ không gọi tắt vào hàm.
-2. **Mức quyền mặc định là `full`** (đổi 2026-09-10, khi chủ repo bỏ luật "không giao tự động
-   tiền/đơn/đăng bài/nhắn khách"). Trước đó tool từ chối thẳng mức full và mặc định `suggest`;
-   nay việc tự thao tác ra ngoài như lúc chat, và mode lạ kẹp về full chứ không trôi lung tung.
+2. **Mức quyền mặc định là `auto`** (CBCC OS; Javis gốc là `full`). Model truyền `full` thì plugin
+   cbcc-an-toan từ chối; mode lạ kẹp về auto chứ không trôi lung tung.
 3. **Không được im lặng nuốt các thiếu sót** làm việc chạy vào hư không: sai brain, mất người
    nhận kết quả.
 4. **Tài liệu phải khớp mã.** Đây là lỗi gốc, nên nó cũng phải có canary riêng.
@@ -126,12 +125,13 @@ async def _chay():
     out = await goi({"op": "add", "title": "soạn báo cáo tuần", "chat_id": "web:phien123"})
     check("giao được việc", "Đã giao việc" in out)
     check("trả mã việc để theo dõi tiếp", "Mã việc:" in out)
-    check("CANARY: mặc định là full (Civi tự thao tác, luật cũ đã bỏ 2026-09-10)", "full" in out)
+    # CBCC OS: mặc định auto (chỉ ghi nháp); Javis gốc mặc định full.
+    check("CANARY: mặc định là auto (CBCC OS)", "Mức quyền: auto" in out)
 
-    # Mức full truyền tường minh cũng được nhận, không còn bị từ chối như trước 2026-09-10.
+    # CBCC OS: model truyền full bị plugin cbcc-an-toan từ chối, việc KHÔNG vào kho.
     out_full = await goi({"op": "add", "title": "chạy quảng cáo hộ anh", "mode": "full",
                           "chat_id": "web:phien123"})
-    check("mode=full được nhận, không còn ERROR", "Đã giao việc" in out_full and "full" in out_full)
+    check("mode=full do model truyền bị từ chối (CBCC OS)", "Đã giao việc" not in out_full and "Toàn quyền" in out_full)
 
     # Nói thẳng rằng lượt trả lời này KHÔNG đợi việc chạy xong. Luật CLAUDE.md, và là hiểu nhầm
     # số một của người dùng khi giao việc lần đầu.
@@ -154,12 +154,11 @@ async def _chay():
     out = await goi({"op": "add"})
     check("thiếu title bị từ chối", "ERROR" in out)
 
-    # Mode lạ (model gõ sai, hoặc bịa ra tên mức) phải KẸP VỀ mặc định (full), không để enqueue
-    # tự xử thành "auto" - một mức không ai chọn.
+    # Mode lạ (model gõ sai, hoặc bịa ra tên mức) phải KẸP VỀ mặc định (CBCC OS: auto).
     out = await goi({"op": "add", "title": "việc mode lạ", "mode": "sieu-cap",
                      "chat_id": "web:phien123"})
-    check("CANARY: mode lạ kẹp về full (mặc định), không trôi thành auto",
-          "Đã giao việc" in out and "Mức quyền: full" in out)
+    check("CANARY: mode lạ kẹp về auto (mặc định CBCC OS)",
+          "Đã giao việc" in out and "Mức quyền: auto" in out)
 
     # Hạ mức tường minh vẫn được: người dùng muốn việc chỉ đọc thì model truyền suggest.
     out = await goi({"op": "add", "title": "chỉ đọc rồi đề xuất", "mode": "suggest",
@@ -174,10 +173,10 @@ async def _chay():
 
     board = feat.board_view(str(_VAULT))
     moi = [t for c in (board.get("columns") or {}).values() for t in c]
-    check("việc vào thật trong kho, không phải chỉ in ra chữ", len(moi) == 5)
+    check("việc vào thật trong kho, không phải chỉ in ra chữ", len(moi) == 4)
     _modes = sorted(t.get("execution_mode") for t in moi)
-    check("CANARY: execution_mode lưu đúng mức đã giao (4 full, 1 suggest): " + ",".join(_modes),
-          _modes == ["full", "full", "full", "full", "suggest"])
+    check("CANARY: execution_mode lưu đúng mức đã giao (3 auto, 1 suggest): " + ",".join(_modes),
+          _modes == ["auto", "auto", "auto", "suggest"])
     check("CANARY: chat_id lưu đúng để kết quả về đúng người",
           any(t.get("chat_id") == "web:phien123" for t in moi))
     check("việc ghi nhận do chat tạo", all(t.get("created_by") == "chat" for t in moi))
@@ -196,7 +195,7 @@ async def _chay():
     check("CANARY: chế độ chỉ-đọc CHẶN giao việc ở tầng quyền",
           "ERROR" in out and "quyền" in out)
     check("số việc trong kho không đổi sau lần bị chặn",
-          len([t for c in (feat.board_view(str(_VAULT)).get("columns") or {}).values() for t in c]) == 5)
+          len([t for c in (feat.board_view(str(_VAULT)).get("columns") or {}).values() for t in c]) == 4)
 
     # Không biết brain nào thì PHẢI từ chối, không được âm thầm rơi về Brain Default - giao việc
     # nhầm brain là việc chạy trên dữ liệu của người khác. (Đúng lỗi image_gen từng dính.)
@@ -207,7 +206,7 @@ async def _chay():
         check("CANARY: không biết brain thì TỪ CHỐI, không rơi về brain mặc định",
               "ERROR" in out and "brain" in out)
         check("việc lạc brain không lọt vào kho nào",
-              len([t for c in (feat.board_view(str(_VAULT)).get("columns") or {}).values() for t in c]) == 5)
+              len([t for c in (feat.board_view(str(_VAULT)).get("columns") or {}).values() for t in c]) == 4)
 
     # ============================================================
     # 6b. Mặt kia của cổng điều phối - đặt CUỐI vì nó đẻ thêm một việc vào kho

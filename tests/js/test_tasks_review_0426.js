@@ -20,19 +20,19 @@ function check(name, ok) { console.log((ok ? "ok   " : "FAIL ") + name); if (!ok
 // ---- loops: Edit opens a form with the loop's own fields and saves through POST /loops
 check("loops get Edit in the menu", /\|\| src === "loop"\) out\.push\(\["edit", "pencil", "nv\.a\.edit"\]\)/.test(js));
 check("the form starts from the loop's name, body, level and interval",
-  /S\.form = \{ loop: it\.ref, name: lp\.name \|\| it\.ref, text: lp\.body \|\| "", lmode: lp\.mode \|\| "full", iv: String\(lp\.interval_min \|\| 60\) \}/.test(js));
+  /S\.form = \{ loop: it\.ref, name: lp\.name \|\| it\.ref, text: lp\.body \|\| "", lmode: lp\.mode \|\| "auto", iv: String\(lp\.interval_min \|\| 60\) \}/.test(js));
 check("the form has name, body, level and interval fields",
   js.includes('id="nvLn"') && js.includes('seg("lmode"') && js.includes('id="nvIv" type="number" min="5"'));
 check("save posts the loop by its slug with mode and an interval of at least 5",
-  /postForm\("\/loops", \{ brain: b, slug: f\.loop,[\s\S]{0,120}mode: f\.lmode \|\| "full",\s*interval_min: String\(Math\.max\(5, Number\(f\.iv\) \|\| 60\)\)/.test(js));
+  /postForm\("\/loops", \{ brain: b, slug: f\.loop,[\s\S]{0,120}mode: f\.lmode \|\| "auto",\s*interval_min: String\(Math\.max\(5, Number\(f\.iv\) \|\| 60\)\)/.test(js));
 check("typed name and interval survive a re-render", /S\.form\.name = g\("#nvLn"\)\.value/.test(js) && /S\.form\.iv = g\("#nvIv"\)\.value/.test(js));
 
 // ---- reminder options
 check("options only when it will be a reminder", /if \(f\.script \|\| \(!f\.edit && !f\.date && !f\.rule && f\.mode !== "remind"\)\) return "";/.test(js));
 check("create sends level, call, read aloud and remember last",
-  /createReminder\(txt, f\.mode, f\.date, f\.time, f\.rule, \{ muc_quyen: f\.mq \|\| "full", call: !!f\.call, speak: !!f\.speak, remember_last: f\.mode === "do" && !!f\.last \}\)/.test(js));
+  /createReminder\(txt, f\.mode, f\.date, f\.time, f\.rule, \{ muc_quyen: f\.mq \|\| "auto", call: !!f\.call, speak: !!f\.speak, remember_last: f\.mode === "do" && !!f\.last \}\)/.test(js));
 check("createReminder merges the options before the schedule", /opts \|\| \{\}, javisSchedule\(rule/.test(js));
-check("edit loads the stored options", /mq: raw\.muc_quyen \|\| "full", call: raw\.call \? "1" : "", speak: raw\.speak \? "1" : "", last: raw\.remember_last \? "1" : ""/.test(js));
+check("edit loads the stored options", /mq: raw\.muc_quyen \|\| "auto", call: raw\.call \? "1" : "", speak: raw\.speak \? "1" : "", last: raw\.remember_last \? "1" : ""/.test(js));
 
 // ---- Javis shows a job on screen
 check("tasks.js exports show() and ready()", /window\.JavisTasks = \{ mount: mount, unmount: unmount, show: show, ready:/.test(js));
