@@ -48,6 +48,21 @@ def _chuc_vu(ma: str) -> dict | None:
     return next((c for c in DANH_MUC["chuc_vu"] if c["ma"] == ma), None)
 
 
+def _vai_tro(ma: str) -> dict | None:
+    return next((v for v in DANH_MUC.get("vai_tro") or [] if v["ma"] == ma), None)
+
+
+def goi_y_vai_tro(hs: dict) -> str:
+    """Mã vai trò gợi ý theo chức vụ cao nhất có trong bảng gợi ý; "" nếu không có (công chức tự chọn)."""
+    bang = DANH_MUC.get("vai_tro_theo_chuc_vu") or {}
+    cac = [c for c in (_chuc_vu(m) for m in hs.get("chuc_vu") or []) if c and c["ma"] in bang]
+    if not cac:
+        return ""
+    vung = "hn_hcm" if la_hn_hcm(hs.get("tinh", "")) else "khac"
+    cao = min(cac, key=lambda c: (c["bac"].get(vung) or 99, -THU_TU_QUYEN[c["quyen"]]))
+    return bang[cao["ma"]]
+
+
 def chuan_hoa(dau_vao: dict) -> tuple[dict, list]:
     """Kiểm và làm sạch dữ liệu khai báo. Trả (hồ sơ, danh sách lỗi)."""
     d = dau_vao if isinstance(dau_vao, dict) else {}
@@ -66,6 +81,10 @@ def chuan_hoa(dau_vao: dict) -> tuple[dict, list]:
     lv = [lv] if isinstance(lv, str) else list(lv)
     hs["linh_vuc"] = [re.sub(r"\s+", " ", str(x)).strip()[:80] for x in lv if str(x).strip()][:12]
     hs["vtvl_xac_nhan"] = d.get("vtvl_xac_nhan") is True
+    vt = str(d.get("vai_tro") or "").strip()
+    hs["vai_tro"] = vt if _vai_tro(vt) else ""
+    if vt and not hs["vai_tro"]:
+        loi.append("Vai trò không có trong danh mục")
     for k, ten in (("don_vi", "đơn vị"), ("tinh", "tỉnh/thành phố"), ("khoi", "khối")):
         if not hs[k]:
             loi.append(f"Chưa khai {ten}")
@@ -92,8 +111,24 @@ def phan_tich(hs: dict) -> dict:
             continue
         for s in luat["skills"]:
             bo.setdefault(s, luat["ly_do"])
+    ma_vt = hs.get("vai_tro") or goi_y_vai_tro(hs)
+    vt = _vai_tro(ma_vt)
+    tro_ly = ({"ma": vt["ma"], "ten": vt["ten"], "agent": vt["agent"],
+               "nguon": "chon" if hs.get("vai_tro") else "goi_y"} if vt else None)
     return {"vung": vung, "bac": bac, "quyen": quyen, "mo_ta_quyen": DANH_MUC["quyen"][quyen],
-            "bo_cong_cu": [{"skill": s, "ly_do": l} for s, l in bo.items()]}
+            "bo_cong_cu": [{"skill": s, "ly_do": l} for s, l in bo.items()], "tro_ly": tro_ly}
+
+
+def trang_thai_agent(root, tro_ly: dict | None) -> dict | None:
+    if not tro_ly:
+        return None
+    da = False
+    if root:
+        for sub in ("agents", "Javis/agents"):
+            if (Path(str(root)) / sub / f"{tro_ly['agent']}.md").is_file():
+                da = True
+                break
+    return {**tro_ly, "da_cai": da}
 
 
 def trang_thai_skill(root, bo: list) -> list:
@@ -125,6 +160,13 @@ def viet_md(hs: dict, pt: dict, ngay: str, lich_su: list) -> str:
         f"- Khối, cơ quan: {khoi}" + (f" - {hs['co_quan']}" if hs["co_quan"] else ""),
         f"- Chức vụ: {_ten_cv(hs)} ({bac})",
         f"- Vị trí việc làm: {vtvl}",
+    ]
+    tl = pt.get("tro_ly")
+    if tl:
+        dong.append(f"- Trợ lý theo vị trí: {tl['ten']} ({tl['ma']}, {'người dùng chọn' if tl['nguon'] == 'chon' else 'gợi ý theo chức vụ'}), "
+                    f"agent `{tl['agent']}` trong gói Trợ lý theo vị trí công tác (cbcc.vai-tro). Việc thuộc vị trí "
+                    "này thì gợi ý người dùng mở trò chuyện với trợ lý đó.")
+    dong += [
         f"- Lĩnh vực phụ trách: {', '.join(hs['linh_vuc']) or 'chưa khai'}",
         f"- Quyền trong quy trình: {pt['mo_ta_quyen']}",
     ]
@@ -185,10 +227,17 @@ def luu(root, dau_vao: dict, ngay: str | None = None) -> dict:
     noi = mem.read_text(encoding="utf-8") if mem.is_file() else "# MEMORY\n"
     if "facts/ho-so-cong-vu.md" not in noi:
         _ghi(mem, noi.rstrip("\n") + "\n" + DONG_MEMORY + "\n")
-    return {"ok": True, "ho_so": hs, "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(root, pt["bo_cong_cu"])}}
+    return {"ok": True, "ho_so": hs, "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(root, pt["bo_cong_cu"]),
+                                                   "tro_ly": trang_thai_agent(root, pt["tro_ly"])}}
 
 
 # ---------------- tool ----------------
+def _cau_tro_ly(tl: dict | None) -> str:
+    if not tl:
+        return "Trợ lý theo vị trí: chưa chọn (công chức không giữ chức vụ chọn vai trò ở bước Vị trí việc làm)."
+    trang = ("đã cài" if tl.get("da_cai") else "chưa cài: cài gói 'Trợ lý theo vị trí công tác' ở Kho cài đặt")
+    return f"Trợ lý theo vị trí: {tl['ten']} ({tl['ma']}), agent `{tl['agent']}`, {trang}."
+
 def _tool(args, ctx) -> str:
     root = str(getattr(ctx, "vault_root", "") or "")
     a = args or {}
@@ -196,7 +245,9 @@ def _tool(args, ctx) -> str:
     if op == "danh_muc":
         cv = "; ".join(f"{c['ma']} = {c['ten']}" for c in DANH_MUC["chuc_vu"])
         return (f"Khối: {', '.join(k['ma'] + ' = ' + k['ten'] for k in DANH_MUC['khoi'])}.\nChức vụ: {cv}.\n"
-                f"Lĩnh vực gợi ý: {', '.join(DANH_MUC['linh_vuc'])}.")
+                f"Lĩnh vực gợi ý: {', '.join(DANH_MUC['linh_vuc'])}.\n"
+                f"Vai trò (vị trí công tác mẫu, mỗi vai trò một agent): "
+                + "; ".join(f"{v['ma']} = {v['ten']} [{', '.join(v['khoi'])}]" for v in DANH_MUC.get("vai_tro") or []) + ".")
     if not root:
         return "ERROR: lượt này không gắn với brain nào."
     if op == "xem":
@@ -208,14 +259,16 @@ def _tool(args, ctx) -> str:
         bo = trang_thai_skill(root, pt["bo_cong_cu"])
         return (f"Hồ sơ: {json.dumps(d['ho_so'], ensure_ascii=False)}\nBậc: {pt['bac'] or 'không thuộc QĐ 368'}; "
                 f"quyền: {pt['mo_ta_quyen']}\nBộ công cụ: "
-                + "; ".join(f"{m['skill']} ({'đã cài' if m['da_cai'] else 'chưa cài'})" for m in bo))
+                + "; ".join(f"{m['skill']} ({'đã cài' if m['da_cai'] else 'chưa cài'})" for m in bo)
+                + "\n" + _cau_tro_ly(trang_thai_agent(root, pt["tro_ly"])))
     if op == "luu":
         kq = luu(root, a.get("ho_so") or {})
         if not kq["ok"]:
             return "ERROR: " + "; ".join(kq["loi"])
         pt = kq["phan_tich"]
         return (f"Đã lưu hồ sơ công vụ. Bậc: {pt['bac'] or 'không thuộc QĐ 368'}; quyền: {pt['mo_ta_quyen']}. "
-                "Bộ công cụ: " + "; ".join(f"{m['skill']} ({'đã cài' if m['da_cai'] else 'chưa cài'})" for m in pt["bo_cong_cu"]))
+                "Bộ công cụ: " + "; ".join(f"{m['skill']} ({'đã cài' if m['da_cai'] else 'chưa cài'})" for m in pt["bo_cong_cu"])
+                + ". " + _cau_tro_ly(pt["tro_ly"]))
     return "ERROR: op phải là xem, luu hoặc danh_muc."
 
 
@@ -241,7 +294,7 @@ def _trang(request, ctx):
 
 
 def _api_danh_muc(request, ctx):
-    return {k: DANH_MUC[k] for k in ("khoi", "chuc_vu", "quyen", "linh_vuc")}
+    return {k: DANH_MUC.get(k) for k in ("khoi", "chuc_vu", "quyen", "linh_vuc", "vai_tro", "vai_tro_theo_chuc_vu")}
 
 
 def _api_ho_so(request, ctx):
@@ -252,7 +305,9 @@ def _api_ho_so(request, ctx):
 async def _api_xem_truoc(request, ctx):
     hs, loi = chuan_hoa(await _json(request))
     pt = phan_tich(hs)
-    return {"loi": loi, "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(_root_trang(), pt["bo_cong_cu"])}}
+    root = _root_trang()
+    return {"loi": loi, "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(root, pt["bo_cong_cu"]),
+                                      "tro_ly": trang_thai_agent(root, pt["tro_ly"])}}
 
 
 async def _api_luu(request, ctx):
@@ -264,7 +319,7 @@ def register(ctx):
         "cbcc_ho_so",
         "Hồ sơ công vụ CBCC OS của người dùng (đơn vị, chức vụ theo QĐ 368, vị trí việc làm, lĩnh vực, quyền). "
         "op=xem: hồ sơ, bậc, quyền, bộ công cụ. op=danh_muc: mã khối, chức vụ, lĩnh vực. op=luu ho_so={don_vi, tinh, "
-        "khoi, co_quan, chuc_vu:[mã], chuc_vu_khac, vi_tri_viec_lam, vtvl_xac_nhan, linh_vuc:[...], zalo_chinh, ho_ten}: "
+        "khoi, co_quan, chuc_vu:[mã], chuc_vu_khac, vi_tri_viec_lam, vtvl_xac_nhan, vai_tro (mã, vd CQ-04), linh_vuc:[...], zalo_chinh, ho_ten}: "
         "CHỈ sau khi người dùng xác nhận bản tóm tắt. Trang khai báo: /ext/cbcc-ho-so/.",
         _tool,
         schema={

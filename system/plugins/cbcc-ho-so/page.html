@@ -29,7 +29,7 @@ button,a.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 18px;mi
 .chinh{background:var(--chinh);color:#fff}.chinh:hover{background:var(--chinh-dam)}.phu{background:#fff;color:var(--chinh)}
 .loi{color:#9B1C1C;background:#FDECEC;border-radius:8px;padding:10px 12px;margin-top:14px;display:none}
 .ok{color:var(--xanh);background:var(--xanh-nen);border-radius:8px;padding:12px;margin-top:14px;display:none;font-weight:600}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:#EEF2F8;color:var(--chinh)}
+.tag{display:inline-block;white-space:nowrap;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:#EEF2F8;color:var(--chinh)}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}td{padding:8px 6px;border-top:1px solid #EEF1F5;vertical-align:top}
 td:first-child{color:var(--mo);width:38%}
 .goi-y{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.goi-y button{font-weight:400;font-size:13px;padding:6px 10px;min-height:36px;background:#fff;color:var(--chinh)}
@@ -80,7 +80,10 @@ td:first-child{color:var(--mo);width:38%}
     </section>
     <section data-buoc="4" class="an">
       <h2>4. Vị trí việc làm</h2>
-      <label for="vi_tri_viec_lam">Vị trí việc làm</label>
+      <fieldset style="border:0;padding:0;margin:0"><legend class="mo">Chọn vai trò gần nhất với công việc của bạn. Mỗi vai trò có một trợ lý riêng, cài từ gói "Trợ lý theo vị trí công tác".</legend>
+        <p class="mo" id="goiYVaiTro" style="margin:6px 0 0"></p>
+        <div class="lua" id="dsVaiTro"></div></fieldset>
+      <label for="vi_tri_viec_lam">Tên vị trí việc làm theo danh mục của đơn vị</label>
       <input type="text" id="vi_tri_viec_lam" placeholder="Ví dụ: Công chức Địa chính - Xây dựng">
       <label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="vtvl_xac_nhan"> Đúng tên trong danh mục vị trí việc làm của đơn vị</label>
       <p class="mo">Chưa có danh mục thì cứ tự khai; hồ sơ ghi "chưa xác nhận" cho tới khi quản trị đơn vị duyệt.</p>
@@ -99,7 +102,7 @@ td:first-child{color:var(--mo);width:38%}
       <table id="tomTat"></table>
       <h2 style="margin-top:18px">Bộ công cụ đề xuất</h2>
       <table id="boCongCu"></table>
-      <p class="mo">Skill "chưa cài" cài từ Kho CBCC OS (trang Kho cài đặt).</p>
+      <p class="mo">Mục "chưa cài" cài từ Kho CBCC OS (trang Kho cài đặt): gói "CBCC OS cơ bản" cho skill, gói "Trợ lý theo vị trí công tác" cho trợ lý.</p>
     </section>
     <div class="loi" id="loi" role="alert"></div>
     <div class="ok" id="ok" role="status"></div>
@@ -126,7 +129,7 @@ td:first-child{color:var(--mo);width:38%}
     var khoi = chon("khoi");
     return { don_vi: $("don_vi").value, tinh: $("tinh").value, khoi: khoi[0] || "", co_quan: $("co_quan").value,
       chuc_vu: chon("chuc_vu"), chuc_vu_khac: $("chuc_vu_khac").value, vi_tri_viec_lam: $("vi_tri_viec_lam").value,
-      vtvl_xac_nhan: $("vtvl_xac_nhan").checked, linh_vuc: chon("linh_vuc"), zalo_chinh: $("zalo_chinh").value, ho_ten: $("ho_ten").value };
+      vtvl_xac_nhan: $("vtvl_xac_nhan").checked, vai_tro: chon("vai_tro")[0] || "", linh_vuc: chon("linh_vuc"), zalo_chinh: $("zalo_chinh").value, ho_ten: $("ho_ten").value };
   }
   function veThanh() {
     $("thanhBuoc").innerHTML = TEN_BUOC.map(function (t, i) {
@@ -139,7 +142,25 @@ td:first-child{color:var(--mo);width:38%}
     $("quayLai").style.visibility = buoc > 1 ? "visible" : "hidden";
     $("tiep").textContent = buoc < 6 ? "Tiếp" : (daLuu ? "Vào trang chính" : "Lưu hồ sơ");
     veThanh(); baoLoi([]);
+    if (buoc === 4) veVaiTro();
     if (buoc === 6) xemTruoc();
+  }
+  var vaiTroDaChon = null;
+  function goiYVaiTro() {
+    var bang = dm.vai_tro_theo_chuc_vu || {}, cv = chon("chuc_vu");
+    var c = dm.chuc_vu.filter(function (x) { return cv.indexOf(x.ma) >= 0 && bang[x.ma]; })[0];
+    return c ? bang[c.ma] : "";
+  }
+  function veVaiTro() {
+    var ds = dm.vai_tro || [], khoi = chon("khoi")[0], da = chon("vai_tro")[0] || vaiTroDaChon || "", goiY = goiYVaiTro();
+    if (!da && goiY) da = goiY;
+    var loc = ds.filter(function (v) { return !khoi || v.khoi.indexOf(khoi) >= 0 || v.ma === da; });
+    $("dsVaiTro").innerHTML = loc.map(function (v) {
+      return '<label><input type="radio" name="vai_tro" value="' + esc(v.ma) + '"' + (v.ma === da ? " checked" : "") + "> " + esc(v.ten)
+        + ' <span class="tag">' + esc(v.ma) + "</span></label>";
+    }).join("") + '<label><input type="radio" name="vai_tro" value=""' + (da ? "" : " checked") + "> Chưa chọn</label>";
+    var t = ds.filter(function (v) { return v.ma === goiY; })[0];
+    $("goiYVaiTro").textContent = t ? "Gợi ý theo chức vụ của bạn: " + t.ten + " (" + t.ma + ")." : "Công chức, viên chức không giữ chức vụ: chọn vai trò theo công việc chính.";
   }
   function veGoiYCoQuan() {
     var k = (dm.khoi.filter(function (x) { return x.ma === chon("khoi")[0]; })[0]) || null;
@@ -173,9 +194,11 @@ td:first-child{color:var(--mo);width:38%}
       var dong = [["Đơn vị", d.don_vi + ", " + d.tinh], ["Khối, cơ quan", khoi + (d.co_quan ? " - " + d.co_quan : "")],
         ["Chức vụ", cv.join("; ")], ["Bậc (QĐ 368)", pt.bac ? "Nhóm IV, Bậc " + pt.bac : "Không thuộc danh mục, xác định theo vị trí việc làm"],
         ["Quyền trong quy trình", pt.mo_ta_quyen || ""], ["Vị trí việc làm", (d.vi_tri_viec_lam || "chưa khai") + (d.vi_tri_viec_lam ? (d.vtvl_xac_nhan ? " (theo danh mục)" : " (chưa xác nhận)") : "")],
-        ["Lĩnh vực", d.linh_vuc.join(", ") || "chưa khai"]];
+        ["Lĩnh vực", d.linh_vuc.join(", ") || "chưa khai"],
+        ["Trợ lý theo vị trí", pt.tro_ly ? pt.tro_ly.ten + " (" + pt.tro_ly.ma + ")" + (pt.tro_ly.nguon === "goi_y" ? ", gợi ý theo chức vụ" : "") : "chưa chọn"]];
       $("tomTat").innerHTML = dong.map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("");
-      $("boCongCu").innerHTML = (pt.bo_cong_cu || []).map(function (m) {
+      $("boCongCu").innerHTML = (pt.tro_ly ? "<tr><td><b>" + esc(pt.tro_ly.agent) + "</b></td><td>Trợ lý " + esc(pt.tro_ly.ten)
+        + ' <span class="tag">' + (pt.tro_ly.da_cai ? "đã cài" : "chưa cài") + "</span></td></tr>" : "") + (pt.bo_cong_cu || []).map(function (m) {
         return "<tr><td><b>" + esc(m.skill) + "</b></td><td>" + esc(m.ly_do) + ' <span class="tag">' + (m.da_cai ? "đã cài" : "chưa cài") + "</span></td></tr>";
       }).join("");
       baoLoi(k.loi || []);
@@ -195,6 +218,7 @@ td:first-child{color:var(--mo);width:38%}
     if (!hs) return;
     ["don_vi", "tinh", "co_quan", "chuc_vu_khac", "vi_tri_viec_lam", "zalo_chinh", "ho_ten"].forEach(function (k) { if (hs[k]) $(k).value = hs[k]; });
     $("vtvl_xac_nhan").checked = !!hs.vtvl_xac_nhan;
+    vaiTroDaChon = hs.vai_tro || null;
     Array.prototype.forEach.call(document.querySelectorAll("input[name=khoi]"), function (x) { x.checked = x.value === hs.khoi; });
     veGoiYCoQuan();
     Array.prototype.forEach.call(document.querySelectorAll("input[name=chuc_vu]"), function (x) { x.checked = (hs.chuc_vu || []).indexOf(x.value) >= 0; });

@@ -20,6 +20,7 @@ Trợ lý AI công vụ cho cán bộ, công chức, viên chức UBND xã, phư
 | Lời mời gắn sao | Tắt mặc định (lời mời gắn sao repo Javis gốc) | 0.1 |
 | Mức quyền mặc định | Nhắc hẹn, loop, việc Kanban mặc định **auto** (chỉ ghi nháp; Javis: Toàn quyền). Chỉ người dùng nâng lên Toàn quyền ở trang Việc | 0.2 |
 | Plugin `cbcc-an-toan` | Model tự đặt Toàn quyền thì bị từ chối; tài liệu `muc_do: mat` (hoặc có dấu MẬT đầu văn bản) không đọc, không ghi, không tìm được; tài liệu `noi-bo` chỉ đọc khi model chính được đơn vị duyệt (mặc định chỉ Ollama trên máy); AI không sửa được tệp cấu hình Zalo và tệp duyệt model. Tool `cbcc_an_toan` (xem, quét) | 0.2 |
+| Trợ lý theo vị trí công tác | Hồ sơ công vụ, bước 4: chọn 1 trong 25 vai trò khu vực công (khối Đảng, Chính quyền, MTTQ), tự gợi ý theo chức vụ cao nhất. Mỗi vai trò là một agent `vt-<mã>` trong gói `cbcc.vai-tro` của Kho CBCC OS | 0.2 |
 | Trang hồ sơ: An toàn dữ liệu | Hiện model đang dùng, cảnh báo dữ liệu đi ra máy chủ nhà cung cấp, nút ghi nhận phê duyệt / bỏ phê duyệt | 0.2 |
 | Kernel `CLAUDE.md` | Trợ lý công vụ Civi: NGUỒN → QUY TRÌNH → SẢN PHẨM, Phiếu tự kiểm tra, không tự gửi, tự ban hành, không bịa số hiệu; bỏ phần trợ lý kinh doanh | 0.2 |
 

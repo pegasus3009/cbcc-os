@@ -112,6 +112,53 @@ class Rong:
 check("tool không có brain: báo lỗi", h._tool({"op": "xem"}, Rong()).startswith("ERROR"))
 
 # ---- đăng ký ----
+# ---- vai trò theo vị trí công tác (gói cbcc.vai-tro) ----
+DM = h.DANH_MUC
+check("danh mục có đúng 25 vai trò, mã không trùng",
+      len(DM["vai_tro"]) == 25 and len({v["ma"] for v in DM["vai_tro"]}) == 25)
+check("mỗi vai trò có agent vt-<mã> và khối hợp lệ",
+      all(v["agent"] == "vt-" + v["ma"].replace("Đ", "d").lower() and v["khoi"]
+          and set(v["khoi"]) <= {k["ma"] for k in DM["khoi"]} for v in DM["vai_tro"]))
+check("bảng gợi ý chỉ dùng mã chức vụ và vai trò có thật",
+      set(DM["vai_tro_theo_chuc_vu"]) <= {c["ma"] for c in DM["chuc_vu"]}
+      and set(DM["vai_tro_theo_chuc_vu"].values()) <= {v["ma"] for v in DM["vai_tro"]})
+check("mọi chức vụ trừ công chức đều có gợi ý",
+      {c["ma"] for c in DM["chuc_vu"]} - set(DM["vai_tro_theo_chuc_vu"]) == {"cong-chuc"})
+hs = {"tinh": "TP Hồ Chí Minh", "chuc_vu": ["chu-tich-ubnd"]}
+check("Chủ tịch UBND: gợi ý CQ-02", (h.phan_tich(hs)["tro_ly"] or {}).get("ma") == "CQ-02")
+check("Chủ tịch UBND: trợ lý là gợi ý", (h.phan_tich(hs)["tro_ly"] or {}).get("nguon") == "goi_y")
+hs = {"tinh": "TP Hồ Chí Minh", "chuc_vu": ["pho-phong-ubnd", "uv-bch"]}
+check("kiêm nhiệm phó phòng + ủy viên BCH: theo chức vụ cao nhất (Đ-01)",
+      (h.phan_tich(hs)["tro_ly"] or {}).get("ma") == "Đ-01", str(h.phan_tich(hs)["tro_ly"]))
+check("công chức chưa chọn: không có trợ lý", h.phan_tich({"tinh": "x", "chuc_vu": ["cong-chuc"]})["tro_ly"] is None)
+hs2, loi2 = h.chuan_hoa({"don_vi": "P", "tinh": "TP HCM", "khoi": "ubnd", "chuc_vu": ["cong-chuc"], "vai_tro": "CQ-04"})
+check("công chức chọn CQ-04: hợp lệ", not loi2 and hs2["vai_tro"] == "CQ-04")
+check("vai trò đã chọn thắng gợi ý", h.phan_tich({**hs2, "chuc_vu": ["chu-tich-ubnd"]})["tro_ly"]["ma"] == "CQ-04")
+_, loi3 = h.chuan_hoa({"don_vi": "P", "tinh": "TP HCM", "khoi": "ubnd", "chuc_vu": ["cong-chuc"], "vai_tro": "TN-01"})
+check("vai trò khu vực tư (TN-01) bị từ chối", any("Vai trò" in x for x in loi3))
+V2 = Path(tempfile.mkdtemp(prefix="cbcc-hoso-vt-"))
+(V2 / "memory").mkdir()
+kq = h.luu(str(V2), {"don_vi": "Phường A", "tinh": "TP Hồ Chí Minh", "khoi": "ubnd", "chuc_vu": ["cong-chuc"],
+                     "vai_tro": "CQ-04"}, ngay="2026-12-03")
+check("lưu kèm vai trò", kq["ok"] and kq["phan_tich"]["tro_ly"]["agent"] == "vt-cq-04", str(kq)[:200])
+check("agent chưa cài được báo chưa cài", kq["phan_tich"]["tro_ly"]["da_cai"] is False)
+md = (V2 / "memory/facts/ho-so-cong-vu.md").read_text(encoding="utf-8")
+check("tệp memory ghi trợ lý theo vị trí và agent", "Trợ lý theo vị trí: Công chức chuyên môn (CQ-04" in md and "`vt-cq-04`" in md, md)
+(V2 / "agents").mkdir()
+(V2 / "agents/vt-cq-04.md").write_text("---\ntype: agent\n---\n", encoding="utf-8")
+
+
+class Ctx2:
+    vault_root = str(V2)
+
+
+out = h._tool({"op": "xem"}, Ctx2())
+check("tool xem: trợ lý đã cài", "vt-cq-04" in out and "đã cài" in out.split("Trợ lý theo vị trí")[-1], out[-200:])
+check("tool danh_muc liệt kê vai trò", "CQ-04 = Công chức chuyên môn" in h._tool({"op": "danh_muc"}, Ctx2()))
+check("API danh mục trả vai trò cho trang", len(h._api_danh_muc(None, None)["vai_tro"]) == 25)
+trang = (DIR / "page.html").read_text(encoding="utf-8")
+check("trang có danh sách vai trò và gửi vai_tro", 'id="dsVaiTro"' in trang and 'vai_tro: chon("vai_tro")' in trang)
+
 ctx = plugins_host.PluginContext("cbcc-ho-so", "bundled", DIR, str(VAULT))
 h.register(ctx)
 check("đăng ký tool cbcc_ho_so", any((t.get("name") or t.get("fn")) == "cbcc_ho_so" for t in ctx._tools))
