@@ -382,9 +382,9 @@
     ]
    },
    "skills": [
-    "dv-tham-dinh-ho-so-nnmt"
+    "dv-tham-dinh-gcn-lan-dau"
    ],
-   "ly_do": "Thẩm định hồ sơ lĩnh vực Nông nghiệp và Môi trường"
+   "ly_do": "Thẩm định hồ sơ lĩnh vực Nông nghiệp và Môi trường (gói Thẩm định hồ sơ NN&MT; loại hồ sơ khác tạo ở Xưởng skill thẩm định /ext/cbcc-skill/)"
   },
   {
    "khi": {

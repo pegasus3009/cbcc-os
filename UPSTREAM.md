@@ -9,7 +9,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | Commit nhập | commit đầu tiên của repo này, "Nhập mã nguồn Javis OS 0.646.0" |
 
 ## Phần CBCC nằm trong file mới (không đụng file Javis)
-- `system/plugins/cbcc-zalo-guard/`, `cbcc-ho-so/`, `cbcc-mac-dinh/` (ẩn connector bán hàng một lần qua `core_off`)
+- `system/plugins/cbcc-zalo-guard/`, `cbcc-ho-so/`, `cbcc-skill/` (Xưởng skill thẩm định), `cbcc-mac-dinh/` (ẩn connector bán hàng một lần qua `core_off`)
 - `tests/python/test_cbcc_*.py`, `CBCC.md`, `UPSTREAM.md`
 
 ## Nguyên tắc để còn cập nhật được
