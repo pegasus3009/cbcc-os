@@ -6,6 +6,15 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.647.0] - 2026-12-05
+### Thêm mới
+- **Xưởng skill thẩm định (`/ext/cbcc-skill/`).** Tạo skill thẩm định hồ sơ từ 4 khung (cấp GCN lần đầu, chuyển mục đích sử dụng đất, chuyển vị trí đất ở, đất đa mục đích) hoặc thủ tục tự đặt tên, hoàn thiện theo 9 bước có nút "Nhờ Civi gợi ý", thanh mức hoàn thiện, lưu bản cũ mỗi lần sửa và khôi phục được.
+- **Tool `cbcc_skill` cho mọi engine.** Trước khi thẩm định, Civi gợi ý skill khớp hồ sơ và hỏi người dùng chọn bằng nút bấm. Người dùng sửa kết luận thì Civi đề xuất bản vá cho skill, chỉ ghi khi người dùng đồng ý.
+- **Đề xuất skill lên Civi Store.** Kiểm theo Hiến chương, tự ẩn tên, số định danh, điện thoại, số thửa, tờ bản đồ; đóng zip trong `exports/de-xuat-skill/` và mở mẫu đề xuất. Người dùng tự gửi, Admin duyệt.
+- **Cảnh báo căn cứ.** Báo khi văn bản trong mục Căn cứ pháp lý đã hết hiệu lực hoặc skill quá 180 ngày chưa cập nhật.
+### Cải thiện
+- Hồ sơ công vụ lĩnh vực Đất đai, Nông nghiệp và môi trường gợi ý skill `dv-tham-dinh-gcn-lan-dau` của gói "Thẩm định hồ sơ NN&MT" trên Civi Store.
+
 ## [0.646.0] - 2026-11-27
 ### Thêm mới
 - **Muse của Meta có thẻ riêng trên trang Models.** Mở "Kết nối thêm nhà cung cấp", chọn Muse, đặt tên, dán cookie tài khoản, bấm Kết nối Muse. Muse vào Thứ tự dùng như ChatGPT hay Claude, kéo làm dự phòng hoặc chọn làm Model việc nền.
