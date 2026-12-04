@@ -63,7 +63,7 @@ _O_BANG = re.compile(r"^[A-Z]{1,3}\d+\s*=\s*")
 _KY_HIEU_MD = re.compile(r"[*_#>`~|\[\]()]+")
 
 _JOB_FIELD = {"javis_schedule": "muc_quyen", "javis_task": "mode"}
-_HUB_DOC = {"javis_read_file"}
+_HUB_DOC = {"javis_read_file", "cbcc_kiem_the_thuc"}   # tool đọc tệp của plugin CBCC khác cũng qua rào
 _HUB_GHI = {"javis_write_file", "javis_edit_file"}
 _HUB_TIM = {"javis_search_files"}
 _CLAUDE_DOC = {"Read", "NotebookRead"}

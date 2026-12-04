@@ -1,0 +1,13 @@
+name: Đo thể thức văn bản (CBCC OS)
+name_en: "Document format check (CBCC OS)"
+slug: cbcc-the-thuc
+version: 0.1.0
+description: Đo thể thức tệp Word theo Phụ lục I Nghị định 30/2020/NĐ-CP (khổ giấy, lề, phông, cỡ chữ, giãn dòng, số trang, quốc hiệu, tiêu ngữ, số ký hiệu, ngày tháng). Chỉ đọc.
+description_en: "Measures a Word file's layout against the Vietnamese administrative format rules (paper, margins, font, size, spacing, page numbers, header lines). Read-only."
+author: CBCC OS
+enabled: true
+min_mode: readonly
+page: ""
+tools:
+  - cbcc_kiem_the_thuc
+hooks: []

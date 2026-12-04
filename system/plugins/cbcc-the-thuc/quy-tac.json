@@ -1,0 +1,69 @@
+{
+ "_ghi_chu": "Thông số đo được bằng máy. Nguồn: Phụ lục I Nghị định 30/2020/NĐ-CP (văn bản hành chính); Phụ lục I Nghị định 78/2025/NĐ-CP được sửa đổi bởi Nghị định 187/2025/NĐ-CP (văn bản quy phạm pháp luật). Kiểm tra hiệu lực ngày 2026-12-04: NĐ 30/2020 còn hiệu lực (QĐ 2279/QĐ-TTg ngày 18/11/2026 có kế hoạch sửa đổi). Khi văn bản nguồn đổi, sửa tệp này và tăng version của plugin.",
+ "kiem_tra_hieu_luc": "2026-12-04",
+ "hanh-chinh": {
+  "can_cu": "Phụ lục I Nghị định 30/2020/NĐ-CP",
+  "kho_giay_mm": [
+   210,
+   297
+  ],
+  "le_mm": {
+   "tren": [
+    20,
+    25
+   ],
+   "duoi": [
+    20,
+    25
+   ],
+   "trai": [
+    30,
+    35
+   ],
+   "phai": [
+    15,
+    20
+   ]
+  },
+  "phong": "Times New Roman",
+  "co_noi_dung": [
+   13,
+   14
+  ],
+  "gian_dong": [
+   1.0,
+   1.5
+  ],
+  "gian_doan_toi_thieu_pt": 6
+ },
+ "qppl": {
+  "can_cu": "Phụ lục I Nghị định 78/2025/NĐ-CP, sửa đổi bởi Nghị định 187/2025/NĐ-CP",
+  "kho_giay_mm": [
+   210,
+   297
+  ],
+  "le_mm": {
+   "tren": [
+    15,
+    20
+   ],
+   "duoi": [
+    15,
+    20
+   ],
+   "trai": [
+    30,
+    35
+   ],
+   "phai": [
+    15,
+    20
+   ]
+  },
+  "phong": "Times New Roman",
+  "co_noi_dung": null,
+  "gian_dong": null,
+  "gian_doan_toi_thieu_pt": null,
+  "_chua_xac_minh": "Cỡ chữ nội dung và giãn dòng của VBQPPL chưa được đối chiếu bản gốc Phụ lục I: công cụ chỉ báo số đo, người dùng đối chiếu."
+ }
+}
