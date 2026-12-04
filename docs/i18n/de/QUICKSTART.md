@@ -11,22 +11,14 @@ Bring Javis OS in wenigen Minuten zum Laufen. Vollständige Anleitungen: [docs/e
 
 Installiere Javis wie jede andere App: eine Datei herunterladen, öffnen, und du hast ein JAVIS OS-Symbol für jeden Tag. Der Installer prüft, was dem Computer fehlt (Git, Python, Node, die KI-Gehirne), und installiert nur das.
 
-<<<<<<< ours
 - **Windows 10/11:** Lade [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe) herunter, doppelklicke und drücke bis zum Ende auf Next. Der Fortschritt erscheint Schritt für Schritt direkt im Setup-Fenster (einige Minuten), ohne separates schwarzes Fenster. Danach liegt ein JAVIS OS-Symbol auf dem Desktop und im Startmenü.
-=======
-- **Windows 10/11:** Lade [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe) herunter, doppelklicke und drücke bis zum Ende auf Next. Der Fortschritt erscheint Schritt für Schritt direkt im Setup-Fenster (einige Minuten), ohne separates schwarzes Fenster. Danach liegt ein JAVIS OS-Symbol auf dem Desktop und im Startmenü.
->>>>>>> theirs
 - **macOS 11 oder neuer:** Öffne das **Terminal** (Launchpad, Terminal eintippen), füge diese Zeile ein und drücke Enter. So installiert zeigt macOS keine Warnung:
   ```
   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
   ```
   Der Befehl lädt Javis herunter, kopiert **JAVIS OS** nach **Applications** und installiert es direkt in diesem Terminal-Fenster (er fragt eventuell einmal nach einem Javis-Admin-Konto und nach deinem Mac-Passwort). Danach öffnest du JAVIS OS über das Launchpad.
 
-<<<<<<< ours
   Lieber eine Datei? Lade [JavisOS-macOS.dmg](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg) herunter, öffne es, ziehe **JAVIS OS** in **Applications** und öffne es über das Launchpad. Die Datei ist noch nicht mit einer Apple Developer ID signiert, daher blockiert macOS das erste Öffnen: Wie du es erlaubst, steht unten im Abschnitt zu blockierten Downloads.
-=======
-  Lieber eine Datei? Lade [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip) herunter, öffne es, ziehe **JAVIS OS** in **Applications** und öffne es über das Launchpad. Die Datei ist noch nicht mit einer Apple Developer ID signiert, daher blockiert macOS das erste Öffnen: Wie du es erlaubst, steht unten im Abschnitt zu blockierten Downloads.
->>>>>>> theirs
 
 Ein Klick auf das Symbol öffnet Javis in einem eigenen Fenster (ohne Adressleiste), Javis startet mit dem Computer, und der **Update**-Knopf in der App funktioniert wie gewohnt. Deine Daten liegen im Ordner `JavisOS` in deinem Benutzerordner; beim Deinstallieren bleibt dieser Ordner erhalten.
 

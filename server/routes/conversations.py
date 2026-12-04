@@ -283,14 +283,9 @@ async def owner_reply(conv_id: int, text: str, sender_name: str = "Bạn", via: 
     """Send `text` into conversation `conv_id` as the owner, on whatever channel it lives (Messenger, Instagram,
     Telegram, Zalo...), the same path as typing in the inbox. Records it as a `human` message and takes the chat over
     from its bot. `via` marks who sent it (`"tool"` when an engine called `inbox_reply`). `take_over=False` (the
-<<<<<<< ours
     `inbox_reply` tool) leaves the bot running: the owner asked Civi to pass on one message, not to mute the bot for
-    that customer. Returns a dict with `ok`."""
-=======
-    `inbox_reply` tool) leaves the bot running: the owner asked Javis to pass on one message, not to mute the bot for
     that customer. `reply_to` (a message id of this chat, 2026-11-30): in a comment thread, answer under that comment.
     Returns a dict with `ok`."""
->>>>>>> theirs
     c = conversations.chi_tiet(int(conv_id or 0))
     if not c:
         return {"ok": False, "code": "not_found",

@@ -280,17 +280,10 @@ js = (ROOT / "dashboard/notifications.js").read_text(encoding="utf-8") + (ROOT /
 html = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")
 vi = json.loads((ROOT / "dashboard/i18n/vi.json").read_text(encoding="utf-8"))
 en = json.loads((ROOT / "dashboard/i18n/en.json").read_text(encoding="utf-8"))
-<<<<<<< ours
-check("bell: filtered notices leave the main list for a 'Filtered (N)' view",
-      "!!x.filtered === loc" in js and '"noti.filtered_n"' in js and "data-noti-filtered" in js)
-check("bell: only Needed / Not needed on a notice, sent to /inbox/react; no emoji there (they go on it in Civi)",
-      'data-react-a="needed"' in js and 'data-react-a="not_needed"' in js and '"/inbox/react"' in js and
-=======
 check("bell: filtered notices leave the main list for the filter menu's 'Filtered notices' view",
       "!!x.filtered !== filtered" in js and '"noti.m_filtered"' in js and "data-noti-filtered" in js)
-check("bell: only Useful / Not needed on a notice (its ... menu), sent to /inbox/react; no emoji there (they go on it in Javis Core)",
+check("bell: only Useful / Not needed on a notice (its ... menu), sent to /inbox/react; no emoji there (they go on it in Civi)",
       'b("needed", "bell"' in js and 'b("not_needed", "bell-off"' in js and '"/inbox/react"' in js and
->>>>>>> theirs
       "JavisReactions" not in js and "data-react-v" not in js and "noti-emo" not in js)
 check("bell: the filter menu's settings view has each group's mode, rules and undo", 'id="notiFilterBtn"' in html and
       "data-noti-settings" in js and '"/notify/policy/group"' in js and '"/notify/policy/undo"' in js and '"/notify/policy/rule"' in js)

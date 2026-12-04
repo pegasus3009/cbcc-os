@@ -5,11 +5,7 @@ Vì sao có file này. Tool gửi tin của MCP chỉ nhận CHỮ, trong khi ch
 đúng CLI đó bằng lệnh con nó đã có, với `HOME` trỏ vào thư mục phiên của kết nối Zalo đang đăng nhập (xem `zalo_login.py`): không
 viết lại giao thức, không bắt quét QR lần hai.
 
-<<<<<<< ours
-Từ 0.83.0 CLI là bản riêng của Civi (github.com/blogminhquy/javis-zalo, thay cho zalo-agent-cli 1.6.2 của tác giả ngoài), cài
-=======
-Từ 0.83.0 CLI là bản riêng của Javis (git.javisos.com/javis-zalo, thay cho zalo-agent-cli 1.6.2 của tác giả ngoài), cài
->>>>>>> theirs
+Từ 0.83.0 CLI là bản riêng của Civi (git.javisos.com/javis-zalo, thay cho zalo-agent-cli 1.6.2 của tác giả ngoài), cài
 bằng tarball của tag phát hành. Chỉ zca-js bên dưới đi theo bản chính thức trên npm. Muốn lên bản CLI mới: ra tag mới ở repo đó rồi
 đổi CẢ BA chỗ ghim (catalog, `CLI_PACKAGE` ở đây, `_CLI_PACKAGE` ở zalo_login.py).
 

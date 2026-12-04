@@ -9,13 +9,8 @@ scope: everything in the brain and Civi's own code. Checked here, no model, no n
   folders, the learning switch or anything outside the brain;
 - every save keeps a backup with an id; undo restores it (a created file is removed), an undo can be undone, a file
   edited again after the change keeps its current text in the undo;
-<<<<<<< ours
-- a definition file that would no longer load is refused (frontmatter, skill description over 150 characters);
-- Civi's own code: attached next to the chat's other repos only on an install that can push to the official repo;
-=======
 - a definition file that would no longer load is refused (frontmatter, skill description over 1,024 characters);
-- Javis's own code: attached next to the chat's other repos only on an install that can push to the official repo;
->>>>>>> theirs
+- Civi's own code: attached next to the chat's other repos only on an install that can push to the official repo;
   anywhere else (no write access, GitHub not connected) nothing is cloned and op=report gives a prefilled issue link;
 - update: only reads the versions and sends the owner to the Update page, it NEVER starts an update (owner,
   23/11/2026: "anh không muốn tự update mà người dùng phải vào trang update để cập nhật lên");

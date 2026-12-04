@@ -18,11 +18,7 @@ def check(name, condition):
 
 message = updater.chan_doan_pull("Already up to date.")
 check("đã mới nhất: nêu đúng nguồn phát hành chính thức",
-<<<<<<< ours
       "github.com/pegasus3009/cbcc-os.git/main" in message)
-=======
-      "git.javisos.com/javis-os.git/main" in message)
->>>>>>> theirs
 check("đã mới nhất: hướng dẫn Docker nếu cần", "Docker" in message)
 check("không khuyên bỏ nhánh riêng", "checkout main" not in message and "reset --hard" not in message)
 
@@ -56,11 +52,7 @@ check("lỗi lạ không bịa nguyên nhân",
 os.environ["JAVIS_UPDATE_REMOTE"] = "some-fork"
 os.environ["JAVIS_UPDATE_BRANCH"] = "stable"
 check("nút cập nhật luôn dùng cùng nguồn với /version",
-<<<<<<< ours
       updater.release_source() == ("https://github.com/pegasus3009/cbcc-os.git", "main"))
-=======
-      updater.release_source() == ("https://git.javisos.com/javis-os.git", "main"))
->>>>>>> theirs
 os.environ.pop("JAVIS_UPDATE_REMOTE", None)
 os.environ.pop("JAVIS_UPDATE_BRANCH", None)
 

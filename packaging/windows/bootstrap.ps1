@@ -27,13 +27,8 @@
 # ASCII only: Windows PowerShell 5.1 reads a file without BOM in the ANSI codepage.
 # ============================================================
 param(
-<<<<<<< ours
   [string]$Dir = (Join-Path $env:USERPROFILE "CBCCOS"),
   [string]$Repo = "https://github.com/pegasus3009/cbcc-os.git",
-=======
-  [string]$Dir = (Join-Path $env:USERPROFILE "JavisOS"),
-  [string]$Repo = "https://git.javisos.com/javis-os.git",
->>>>>>> theirs
   [string]$Branch = "main",
   [string]$LogFile = "",
   [switch]$SkipCli,   # passed on to install.ps1: no third-party CLI installers (wizard task unticked)

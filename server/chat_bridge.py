@@ -761,13 +761,8 @@ async def _send(st, row: dict, text: str, nguon: str, model: Any, effort: Any, b
     return out
 
 
-<<<<<<< ours
-async def ket_qua(sid: str, after_id: int = 0, cho: float = CHO_MAC_DINH) -> dict:
-    """Chờ tối đa `cho` giây cho lượt xong, rồi trả các câu Civi viết sau tin `after_id`."""
-=======
 async def ket_qua(sid: str, after_id: int = 0, cho: float = DEFAULT_WAIT_S) -> dict:
-    """Chờ tối đa `cho` giây cho lượt xong, rồi trả các câu Javis viết sau tin `after_id`."""
->>>>>>> theirs
+    """Chờ tối đa `cho` giây cho lượt xong, rồi trả các câu Civi viết sau tin `after_id`."""
     st = _store()
     row = st.get_session(str(sid or ""))
     if not row or not doc_duoc(row.get("channel")):
@@ -793,15 +788,9 @@ async def ket_qua(sid: str, after_id: int = 0, cho: float = DEFAULT_WAIT_S) -> d
         job = _rt().get_job(row["id"])
         dang_viet = _cat(str(getattr(job, "text", "") or "")[-3000:], 3000)
         out = {"ok": True, "status": "running", "answer_so_far": chu, "writing_now": dang_viet,
-<<<<<<< ours
                "hint": (f"Civi is still working. Call javis_chat_result again now with the same after_id, and keep "
-                        f"waiting in this reply for up to about {CHO_KHUYEN_S // 60} minutes in total. Past that, tell "
-                        "the owner Civi carries on by itself and will notify their phone when it is done; when they "
-=======
-               "hint": (f"Javis is still working. Call javis_chat_result again now with the same after_id, and keep "
                         f"waiting in this reply for up to about {ADVISED_WAIT_S // 60} minutes in total. Past that, tell "
-                        "the owner Javis carries on by itself and will notify their phone when it is done; when they "
->>>>>>> theirs
+                        "the owner Civi carries on by itself and will notify their phone when it is done; when they "
                         "ask, call javis_chat_updates.")}
         gui_luc = [float(x.get("gui") or 0) for x in _doc_viec()
                    if x["sid"] == row["id"] and int(x.get("after_id") or 0) >= after_id]
@@ -1121,7 +1110,7 @@ async def log_transcript(source: str, session: str, turns: Any, project: str = "
     return {"ok": True, "id": row["id"], "title": row.get("title") or "", "saved": saved, "skipped": skipped}
 
 
-SYNC_SCRIPT_URL = "https://git.javisos.com/javis-os/raw/tools/javis-sync/javis_sync.py"
+SYNC_SCRIPT_URL = "https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/tools/javis-sync/javis_sync.py"  # CBCC OS
 MAX_SYNC_TOKENS = 20
 _URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?(/[^\s'\"]*)?$")
 
@@ -1131,18 +1120,11 @@ _URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?(/[^\s'\"]*)?$")
 GATE_INSTRUCTIONS = (
     "This server is the owner's Civi, their personal assistant. Civi keeps context from the owner's other AI chats. "
     "If you are a coding agent with a shell (Claude Code, Codex) and the file ~/.javis-sync/config.json does not exist "
-<<<<<<< ours
     "on this machine, ask the owner once, in their language, whether to turn on Civi Sync (every turn of this coding "
     "agent saved into Civi automatically). If they agree, call javis_sync_setup and run the command it returns. Do not "
     "ask again in this session if they decline. Without Civi Sync, call javis_chat_note when the owner settles "
-    "something worth remembering. "
-=======
-    "on this machine, ask the owner once, in their language, whether to turn on Javis Sync (every turn of this coding "
-    "agent saved into Javis automatically). If they agree, call javis_sync_setup and run the command it returns. Do not "
-    "ask again in this session if they decline. Without Javis Sync, call javis_chat_note when the owner settles "
-    "something worth remembering. When a tool result carries unread_results, Javis finished work you sent earlier: "
+    "something worth remembering. When a tool result carries unread_results, Civi finished work you sent earlier: "
     "tell the owner about it before anything else. "
->>>>>>> theirs
     # #1726: claude.ai cannot pick a brain with a header, so the choice is made in the tools, and asked for first.
     "Civi can hold several brains (separate knowledge bases, for example work and personal). Every tool that reads or "
     "writes a brain takes an optional brain argument (a name from javis_brains); without it Civi uses the default "
@@ -1236,20 +1218,14 @@ TOOLS: Dict[str, dict] = {
             "conversation as if the owner picked it in the chat's model bar, the effort counts for this message "
             "only. Waits up to wait_seconds for the reply; if Civi is still working, call javis_chat_result with "
             "the returned after_id. Prefer this over javis_task for work in a chat."),
-<<<<<<< ours
-        "schema": {"type": "object", "required": ["id", "message"], "properties": {
-            "id": _ID,
-            "message": {"type": "string", "description": "The instruction for Civi, in the owner's language."},
-=======
         "schema": {"type": "object", "required": ["message"], "properties": {
             "id": {"type": "string", "description": (
                 "Optional: a conversation id from javis_chat_find, to continue that chat. Leave out for a new job: "
-                "Javis opens a new chat.")},
+                "Civi opens a new chat.")},
             "title": {"type": "string", "description": (
                 "Only without id: a short name for the new chat, in the owner's language. Leave out to name it "
                 "from the message.")},
-            "message": {"type": "string", "description": "The instruction for Javis, in the owner's language."},
->>>>>>> theirs
+            "message": {"type": "string", "description": "The instruction for Civi, in the owner's language."},
             "model": {"type": "string", "description": (
                 "Optional. The model this conversation runs on from now: '<provider>/<model id>' from "
                 "javis_chat_models, a model id, a provider for its default model, or 'default' to follow Civi's "
@@ -1319,13 +1295,8 @@ TOOLS: Dict[str, dict] = {
         "description": (
             "Wait for and return Civi's reply after javis_chat_send. status: done (answer), running (call again), "
             "no_answer (stopped or failed). While it is running, call it again straight away with the same after_id "
-<<<<<<< ours
-            f"and keep waiting in this same reply for up to about {CHO_KHUYEN_S // 60} minutes (working_for_s says "
-            "how long Civi has been at it). Past that, tell the owner Civi carries on by itself and will notify "
-=======
             f"and keep waiting in this same reply for up to about {ADVISED_WAIT_S // 60} minutes (working_for_s says "
-            "how long Javis has been at it). Past that, tell the owner Javis carries on by itself and will notify "
->>>>>>> theirs
+            "how long Civi has been at it). Past that, tell the owner Civi carries on by itself and will notify "
             "their phone when it is done; when they ask, call javis_chat_updates."),
         "schema": {"type": "object", "required": ["id", "after_id"], "properties": {
             "id": _ID,

@@ -184,30 +184,6 @@
       <!-- 2026-11-29 (owner): one list with a filter button instead of the three tabs. bell-panel.js (lazy) draws the
            filter menu and the list; notifications.js owns the data and the actions. -->
       <div class="noti-head">
-<<<<<<< ours
-        <div>
-          <div class="noti-title" data-i18n="noti.label">Thông báo</div>
-          <div class="noti-sub" id="notificationSummary" data-i18n="noti.summary">Cập nhật mới và tin từ CBCC OS</div>
-        </div>
-        <div class="noti-head-actions">
-          <button class="noti-text-btn" id="notificationReadAll" type="button" data-i18n="noti.read_all">Đọc tất cả</button>
-          <button class="noti-close" id="notificationClose" type="button" aria-label="Đóng" data-i18n-aria="common.close">×</button>
-        </div>
-      </div>
-      <!-- Hai tab: thư RIÊNG của người dùng và tin PHÁT CHUNG. Gộp một danh sách thì kết quả
-           công việc thật bị chôn dưới mấy dòng changelog, mà đó mới là thứ cần đọc ngay. -->
-      <div class="noti-tabs" role="tablist">
-        <button class="noti-tab active" id="notiTabMine" type="button" role="tab" aria-selected="true">
-          <span data-i18n="noti.tab_mine">Của tôi</span><span class="noti-tab-count" id="notiTabMineCount" hidden>0</span>
-        </button>
-        <button class="noti-tab" id="notiTabNews" type="button" role="tab" aria-selected="false">
-          <span data-i18n="noti.tab_news">Tin tức</span><span class="noti-tab-count" id="notiTabNewsCount" hidden>0</span>
-        </button>
-        <!-- 0.403.0: Civi's notification filter (each group's mode, per-kind rules, undo). -->
-        <button class="noti-tab noti-tab-filter" id="notiTabFilter" type="button" role="tab" aria-selected="false">
-          <span data-i18n="noti.filter_btn">Bộ lọc</span>
-        </button>
-=======
         <div class="noti-title" data-i18n="noti.label">Thông báo</div>
         <span class="noti-count" id="notificationCount" hidden>0</span>
         <span class="noti-sp"></span>
@@ -220,7 +196,6 @@
                 aria-controls="notiFilterMenu"><span class="noti-fdot"></span><span id="notiFilterLabel" data-i18n="noti.cat_all">Tất cả</span><i data-ic="chevron-down"></i></button>
         <button class="noti-text-btn primary" id="notificationReadAll" type="button" data-i18n="noti.read_all_f">Đọc hết</button>
         <div class="noti-menu" id="notiFilterMenu" role="menu" hidden></div>
->>>>>>> theirs
       </div>
       <div class="noti-list" id="notificationList">
         <div class="noti-loading" data-i18n="noti.loading">Đang tải thông báo…</div>

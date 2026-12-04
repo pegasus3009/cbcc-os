@@ -11,22 +11,14 @@
 
 Javis를 일반 앱처럼 설치하세요. 파일 하나를 내려받아 열면 매일 클릭할 JAVIS OS 아이콘이 생깁니다. 설치 프로그램은 컴퓨터에 없는 것(Git, Python, Node, AI 브레인)을 확인하고 그것만 설치합니다.
 
-<<<<<<< ours
 - **Windows 10/11:** [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe)를 내려받아 더블클릭하고 끝까지 Next를 누르세요. 설치 진행 상황은 Setup 창 안에 단계별로 표시되며(몇 분), 별도의 검은 창은 뜨지 않습니다. 끝나면 바탕 화면과 시작 메뉴에 JAVIS OS 아이콘이 생깁니다.
-=======
-- **Windows 10/11:** [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe)를 내려받아 더블클릭하고 끝까지 Next를 누르세요. 설치 진행 상황은 Setup 창 안에 단계별로 표시되며(몇 분), 별도의 검은 창은 뜨지 않습니다. 끝나면 바탕 화면과 시작 메뉴에 JAVIS OS 아이콘이 생깁니다.
->>>>>>> theirs
 - **macOS 11 이상:** **터미널**을 열고(Launchpad에서 Terminal 입력) 아래 한 줄을 붙여 넣은 뒤 Enter를 누르세요. 이렇게 설치하면 macOS 경고가 뜨지 않습니다:
   ```
   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
   ```
   이 명령은 Javis를 내려받아 **JAVIS OS**를 **Applications**에 복사하고 그 터미널 창에서 바로 설치합니다(Javis 관리자 계정 설정과 Mac 암호를 한 번 물어볼 수 있습니다). 설치가 끝나면 Launchpad에서 JAVIS OS를 여세요.
 
-<<<<<<< ours
   파일로 설치하고 싶다면 [JavisOS-macOS.dmg](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg)를 내려받아 열고 **JAVIS OS**를 **Applications**로 끌어 놓은 뒤 Launchpad에서 여세요. 아직 Apple Developer ID로 서명되지 않아 처음 열 때 macOS가 차단합니다. 허용하는 방법은 아래 "차단된 경우"에 있습니다.
-=======
-  파일로 설치하고 싶다면 [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip)를 내려받아 열고 **JAVIS OS**를 **Applications**로 끌어 놓은 뒤 Launchpad에서 여세요. 아직 Apple Developer ID로 서명되지 않아 처음 열 때 macOS가 차단합니다. 허용하는 방법은 아래 "차단된 경우"에 있습니다.
->>>>>>> theirs
 
 아이콘을 클릭하면 Javis가 별도 창(주소 표시줄 없음)으로 열리고, 컴퓨터와 함께 자동으로 시작되며, 앱의 **Update** 버튼도 평소처럼 동작합니다. 데이터는 사용자 폴더의 `JavisOS` 폴더에 있으며, 앱을 제거해도 이 폴더는 남습니다.
 

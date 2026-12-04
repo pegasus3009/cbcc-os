@@ -1,54 +1,15 @@
-<<<<<<< ours
-# ============================================================================
-# CBCC OS - HOSTINGER VPS (Docker Manager). Domain + HTTPS through Hostinger's Traefik, or through
-# the bundled Caddy (service gateway) on a VPS without Traefik (plain Ubuntu 26 template).
-#
-# This file ALWAYS deploys:
-#   - DOMAIN_NAME empty -> runs, the Open button opens http://<ip>:7777 (no HTTPS yet).
-#   - DOMAIN_NAME set   -> HTTPS for that name.
-#
-# HOW TO USE
-#   1) Docker Manager > Compose > URL > paste:
-#      https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
-#   2) Environment box, four useful fields: DOMAIN_NAME, JAVIS_ADMIN_USER, JAVIS_ADMIN_PASSWORD,
-#      JAVIS_AUTO_UPDATE (true = Civi updates itself daily; empty = "Update now" in the app).
-#      DOMAIN_NAME, to get HTTPS:
-#        - free link, no domain to buy:  DOMAIN_NAME=javis.<vps-hostname>.hstgr.cloud
-#          (the hostname is under hPanel > VPS, e.g. DOMAIN_NAME=javis.srv1782015.hstgr.cloud)
-#        - your own domain:  DOMAIN_NAME=example.com  (point its DNS A record at the VPS IP first)
-#   3) Deploy, wait 1-3 minutes for the certificate, open  https://<DOMAIN_NAME>.
-#
-# No Environment box? Press Manage, edit the .yaml, change the labels traefik.enable and ...rule to:
-#      - traefik.enable=true
-#      - traefik.http.routers.javis.rule=Host(`javis.srv1782015.hstgr.cloud`)   (your VPS hostname)
-# VPS hostname unknown? Open http://<ip>:7777 > Settings > Domain: Civi shows the DOMAIN_NAME=... line.
-#
-# NOTES
-#   - Declare NO networks: Hostinger's Traefik finds the container through its labels.
-#   - Update: "Update now" in the app (needs the watchtower service below), or Redeploy.
-#   - VPS without Traefik: same link. The gateway service sees ports 80/443 free and serves HTTPS
-#     with Caddy. Needs Docker and ports 80, 443 open in the firewall.
-#   - Not a Hostinger VPS: use docker-compose.yml + docker-compose.https.yml instead.
-#   - The GHCR image must be PUBLIC.
-#   - A second Civi on the same VPS: see the end of this file.
-#   - hPanel refuses a compose over 32,768 characters, so this file stays small: short ASCII
-#     comments here, the reasons in docs/dev/hostinger-compose.md
-#     (tests/python/test_hostinger_compose_size.py guards the size).
-# ============================================================================
-=======
-# Javis OS for a Hostinger VPS (Docker Manager), with HTTPS through Hostinger's Traefik or the bundled gateway.
+# CBCC OS for a Hostinger VPS (Docker Manager), with HTTPS through Hostinger's Traefik or the bundled gateway.
 # 1) Docker Manager > Compose > URL: https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
 # 2) Environment: DOMAIN_NAME, JAVIS_ADMIN_USER, JAVIS_ADMIN_PASSWORD, JAVIS_AUTO_UPDATE (true = daily update).
 #    Free link: DOMAIN_NAME=javis.<vps-hostname>.hstgr.cloud (hostname under hPanel > VPS). Own domain:
 #    DOMAIN_NAME=example.com, its DNS A record on the VPS IP. Empty: open http://<ip>:7777 (no HTTPS).
-# 3) Deploy, wait 1-3 minutes, open https://<DOMAIN_NAME>. Javis > Settings > Domain shows the right line.
+# 3) Deploy, wait 1-3 minutes, open https://<DOMAIN_NAME>. CBCC > Settings > Domain shows the right line.
 # No Environment box: put the domain in the traefik.enable and ...rule labels below.
-# hPanel refuses a compose over 32,768 characters: keep comments short. Reasons, a second Javis on the
+# hPanel refuses a compose over 32,768 characters: keep comments short. Reasons, a second CBCC on the
 # same VPS and a VPS without Traefik: docs/dev/hostinger-compose.md
->>>>>>> theirs
 services:
   javis:
-    image: git.javisos.com/javis-os:latest
+    image: ghcr.io/pegasus3009/cbcc-os:latest  # CBCC OS: image của CBCC, không phải Javis gốc
     container_name: ${JAVIS_NAME:-javis}
     restart: unless-stopped
     pull_policy: always
@@ -85,14 +46,7 @@ services:
       retries: 3
       start_period: 25s
 
-<<<<<<< ours
-  # ------------------------------------------------------------------------
-  # One-click update from the app ("Update now"). Uses the maintained fork nicholas-fedor/watchtower,
-  # pinned to major 1: the old containrrr image speaks Docker API 1.25, which current Docker refuses.
-  # Civi keeps running if this container fails: then update with Redeploy. Logs: `javis-watchtower`.
-=======
   # "Update now" in the app.
->>>>>>> theirs
   watchtower:
     image: ghcr.io/nicholas-fedor/watchtower:1
     container_name: ${JAVIS_NAME:-javis}-watchtower
@@ -100,15 +54,8 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
-<<<<<<< ours
-      WATCHTOWER_HTTP_API_ENDPOINTS: update                 # takes the update call from the button
-      WATCHTOWER_HTTP_API_TOKEN: javis-update               # matches WATCHTOWER_TOKEN above
-      # Updates on its own, without the button. The installer's choice (fourth Environment field):
-      # Civi then restarts whenever a new version exists, cutting running work. Empty = off.
-=======
       WATCHTOWER_HTTP_API_ENDPOINTS: update
       WATCHTOWER_HTTP_API_TOKEN: javis-update
->>>>>>> theirs
       WATCHTOWER_HTTP_API_PERIODIC_POLLS: ${JAVIS_AUTO_UPDATE:-false}
       WATCHTOWER_POLL_INTERVAL: 86400
       WATCHTOWER_CLEANUP: "true"
@@ -117,26 +64,15 @@ services:
       - traefik.enable=false
     command: ${JAVIS_NAME:-javis}
 
-<<<<<<< ours
-  # ------------------------------------------------------------------------
-  # Brings Civi back when an update leaves it gone (404) or stopped, after 2 minutes; a Civi you stop
-  # by hand is left alone. Docker socket only, no network. Logs: container `javis-guard`. Below is a
-  # compact copy of docker/guard.py (explained there), written by tools/sync_guard.py: edit that file.
-=======
-  # Brings Javis back when an update leaves it gone or stopped. Compact copy of docker/guard.py,
+  # Brings Civi back when an update leaves it gone or stopped. Compact copy of docker/guard.py,
   # written by tools/sync_guard.py: edit that file.
->>>>>>> theirs
   guard:
     image: python:3.12-alpine
     container_name: ${JAVIS_NAME:-javis}-guard
     restart: unless-stopped
     network_mode: none
     depends_on:
-<<<<<<< ours
-      - javis          # deleting the stack stops the guard first, so it never sees Civi "vanish"
-=======
       - javis
->>>>>>> theirs
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - guard-data:/guard
@@ -359,20 +295,7 @@ services:
         if __name__ == "__main__":
           main()
 
-<<<<<<< ours
-  # ------------------------------------------------------------------------
-  # HTTPS on a VPS WITHOUT Hostinger's Traefik. One link works on both templates:
-  #   - another proxy holds 80/443 (Hostinger's Traefik) -> the gateway stays idle, Traefik serves SSL.
-  #   - 80/443 free (plain Ubuntu 26) -> the gateway runs Caddy: Let's Encrypt for DOMAIN_NAME, then
-  #     forwards to Civi on the instance's host port.
-  #   - DOMAIN_NAME empty -> it uses the VPS's own name when it has one, else it stays idle.
-  # Host networking on purpose: publishing 80/443 next to Traefik fails the whole deploy with "port is
-  # already allocated". The script checks the ports itself and looks again every 10 minutes.
-  # Caddy asks a certificate for exactly DOMAIN_NAME (never on demand). Several instances on a VPS
-  # without Traefik: the first gateway holds 80/443, later ones use docker-compose.proxy.yml (DEPLOY.md).
-=======
   # HTTPS with Caddy on a VPS without Hostinger's Traefik; idle when Traefik holds 80/443.
->>>>>>> theirs
   gateway:
     image: caddy:2-alpine
     container_name: ${JAVIS_NAME:-javis}-gateway
@@ -392,14 +315,6 @@ services:
         nghi() { while :; do sleep 3600; done; }
         S="/status/gateway.txt"
         ghi() { mkdir -p /status 2>/dev/null; printf 'state=%s\nnames=%s\n' "$$1" "$$2" > "$$S" 2>/dev/null || true; }
-<<<<<<< ours
-        # Chua dat DOMAIN_NAME: lay ten VPS Hostinger (srv<so>.hstgr.cloud) lam link. 0.304.0: KHONG doan qua DNS nua.
-        # Ban 0.302.0 so dia chi bang getent, ma getent doc /etc/hosts cua VPS truoc (Ubuntu ghi ten may -> 127.0.1.1),
-        # nen Caddy xin cert cho srv<so>.hstgr.cloud con Civi lai cho javis.srv<so>.hstgr.cloud: lech nhau, khong ai
-        # duoc chuyen sang https (chu repo bao 24/10/2026). Gio Caddy phuc vu CA HAI ten (<ten-ban>.<may> va, voi ban
-        # mac dinh, chinh ten may); ten nao DNS tro ve may thi co cert. Danh sach ghi vao $$S de Civi thu dung cac ten nay.
-=======
->>>>>>> theirs
         if [ "$$D" = "localhost" ] || [ -z "$$D" ]; then
           M="$$( (hostname -f 2>/dev/null || hostname) | tr 'A-Z' 'a-z')"
           case "$$M" in
@@ -439,10 +354,6 @@ services:
     volumes:
       - gateway-data:/data
       - gateway-config:/config
-<<<<<<< ours
-      # The gateway writes its state here (idle / busy / serving + names); Civi reads it (read only).
-=======
->>>>>>> theirs
       - gateway-status:/status
     labels:
       - traefik.enable=false

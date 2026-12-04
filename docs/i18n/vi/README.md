@@ -167,20 +167,12 @@ Nhờ vậy:
 
 > 💻 **Cài trên máy tính Windows hoặc Mac của bạn?** Javis cài như mọi ứng dụng: tự kiểm tra máy thiếu gì (Git, Python, Node, các bộ não AI), tự cài, rồi để lại biểu tượng JAVIS OS để bấm.
 >
-<<<<<<< ours
 > - **Windows 10/11:** tải [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe) về rồi mở.
-=======
-> - **Windows 10/11:** tải [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe) về rồi mở.
->>>>>>> theirs
 > - **macOS 11+:** mở **Terminal** (Launchpad, gõ Terminal), dán dòng này rồi Enter. Cài cách này macOS không hiện cảnh báo:
 >   ```
 >   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
 >   ```
-<<<<<<< ours
 >   Thích tải file hơn? [JavisOS-macOS.dmg](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg) cài ra đúng app đó. File chưa ký bằng Apple Developer ID, nên lần mở đầu macOS sẽ chặn cho tới khi bạn vào **System Settings → Privacy & Security** bấm **Open Anyway**.
-=======
->   Thích tải file hơn? [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip) cài ra đúng app đó. File chưa ký bằng Apple Developer ID, nên lần mở đầu macOS sẽ chặn cho tới khi bạn vào **System Settings → Privacy & Security** bấm **Open Anyway**.
->>>>>>> theirs
 >
 > Các bước: [QUICKSTART.md](../../../QUICKSTART.md).
 

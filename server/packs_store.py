@@ -52,19 +52,13 @@ FORMAT_VERSION = 1
 #
 # Tách repo còn mở được đường đóng góp: người lạ gửi Pull Request vào kho, chủ kho đọc mã rồi mới
 # trộn - mà không ai phải có quyền ghi vào mã nguồn Javis.
-<<<<<<< ours
 # CBCC OS: kho mặc định là Civi Store (quy trình, skill, agent công vụ do Admin duyệt), không phải
 # Javis Store. Người dùng vẫn đổi được qua `packs.store_url` trong thiết lập.
 STORE_MAC_DINH = ("https://raw.githubusercontent.com/pegasus3009/cbcc-store/"
                   "main/index.json")
-=======
-#
-# Read through git.javisos.com (0.685.0): Javis's own address, backed by GitHub, then GitLab, then a Cloudflare R2
-# copy, so the store still opens when one provider is down or locks the account.
-STORE_MAC_DINH = "https://git.javisos.com/javis-store/raw/index.json"
-# Earlier defaults. A machine that saved one of these in Settings still gets the default store, not a dead GitHub URL.
-LEGACY_STORE_URLS = ("https://raw.githubusercontent.com/blogminhquy/javis-store/main/index.json",)
->>>>>>> theirs
+# Địa chỉ kho mặc định của Javis (cũ và mới). Máy nào lưu một trong các địa chỉ này thì vẫn về Civi Store.
+LEGACY_STORE_URLS = ("https://raw.githubusercontent.com/blogminhquy/javis-store/main/index.json",
+                     "https://git.javisos.com/javis-store/raw/index.json")
 
 # Loại năng lực một mục trong kho mang lại. Đây là thứ chia lưới thành các tab "Trợ lý /
 # Kỹ năng / Quy trình / Công cụ", nên nó là trường quan trọng nhất về mặt trưng bày.

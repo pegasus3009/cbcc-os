@@ -108,13 +108,9 @@
   "page.files.label": "Files",
   "page.files.sub": "Browse · edit · upload files in the brain",
   "page.terminal.label": "Terminal",
-<<<<<<< ours
   "page.terminal.sub": "A real shell on the machine running Civi",
-=======
-  "page.terminal.sub": "A real shell on the machine running Javis",
   "page.browser.label": "Browser",
-  "page.browser.sub": "Browse the web on the machine that runs Javis",
->>>>>>> theirs
+  "page.browser.sub": "Browse the web on the machine that runs Civi",
   "page.selfimprove.label": "Scheduled",
   "page.selfimprove.sub": "Recurring jobs and pending reminders",
   "page.chatbots.label": "Chatbots",
@@ -778,14 +774,9 @@
   "models.muse_base_ph": "Gateway address, for example http://127.0.0.1:8080",
   "models.muse_key_keep": "Key saved, leave empty to keep it",
   "models.muse_key_ph": "Admin key (muse info command)",
-<<<<<<< ours
+  "models.muse_models_ph": "Other models, for example muse-wonder-1.0 (comma separated)",
   "models.muse_gw_note": "Same machine as Civi: leave empty. Docker next to Civi: http://muse:8080.",
   "models.muse_note": "Muse is Meta's AI at muse.ai. Civi connects through Muse Gateway, a program running on your machine that signs in with each account's cookie. The cookies stay in the gateway, Civi does not keep them. Muse cannot call tools by itself, so Civi teaches it to call them in text: it can do background work, but may be slower and less reliable than Claude or ChatGPT. This is an unofficial route, and accounts used this way may be locked by Muse.",
-=======
-  "models.muse_models_ph": "Other models, for example muse-wonder-1.0 (comma separated)",
-  "models.muse_gw_note": "Same machine as Javis: leave empty. Docker next to Javis: http://muse:8080.",
-  "models.muse_note": "Muse is Meta's AI at muse.ai. Javis connects through Muse Gateway, a program running on your machine that signs in with each account's cookie. The cookies stay in the gateway, Javis does not keep them. Muse cannot call tools by itself, so Javis teaches it to call them in text: it can do background work, but may be slower and less reliable than Claude or ChatGPT. This is an unofficial route, and accounts used this way may be locked by Muse.",
->>>>>>> theirs
   "models.muse_gw_down": "Cannot reach Muse Gateway",
   "models.muse_need_cookie": "Paste the cookie of a Muse account.",
   "models.muse_testing": "Testing the account, this can take up to a minute...",
@@ -1185,13 +1176,8 @@
   "studio.sk_export_one": "Export .zip",
   "studio.sk_group_hint": "Pick an existing group so you do not create a duplicate.",
   "studio.sk_desc_lbl": "Description",
-<<<<<<< ours
-  "studio.sk_desc_hint": "Civi only reads the first {max} characters to decide when to use this skill. Say plainly what it does and put detailed examples under \"When to use\" in the content.",
+  "studio.sk_desc_hint": "Civi finds this skill by its whole description (up to {max} characters) and the \"When to use\" part of its content. Say plainly what it does first, then when to use it, in the words you would use.",
   "studio.sk_desc_over": "The description is {n} characters, over {max}. Shorten it and save again; Civi will not read the extra part.",
-=======
-  "studio.sk_desc_hint": "Javis finds this skill by its whole description (up to {max} characters) and the \"When to use\" part of its content. Say plainly what it does first, then when to use it, in the words you would use.",
-  "studio.sk_desc_over": "The description is {n} characters, over {max}. Shorten it and save again; Javis will not read the extra part.",
->>>>>>> theirs
   "studio.sk_body_lbl": "Instructions",
   "studio.sk_tab_edit": "Write",
   "studio.sk_tab_preview": "Preview",
@@ -3187,15 +3173,11 @@
   "cs.ch_zl_verify": "Ask them to read out the code from the bot's reply so you know it is the right person.",
   "cs.ch_zl_allow": "Allow",
   "cs.ch_zl_skip": "Skip",
-<<<<<<< ours
   "ach.intro": "Where YOU talk to Civi from the chat apps you already use, with the same power as the dashboard. Bots that answer customers live on another page:",
-=======
-  "ach.intro": "Where YOU talk to Javis from the chat apps you already use, with the same power as the dashboard. Bots that answer customers live on another page:",
   "ach.tool_trace": "Show the tools used under each answer",
-  "ach.tool_trace_h": "A small line like \"⚙ Run command · 12s\" says which tools Javis used and how long it took. Applies to all your chat channels (Telegram, Zalo, Discord, Slack...). Turn it off for tidier answers on a phone. Bots that answer customers never show this line.",
+  "ach.tool_trace_h": "A small line like \"⚙ Run command · 12s\" says which tools Civi used and how long it took. Applies to all your chat channels (Telegram, Zalo, Discord, Slack...). Turn it off for tidier answers on a phone. Bots that answer customers never show this line.",
   "ach.tool_trace_saved": "Saved",
   "ach.tool_trace_fail": "Could not save, try again",
->>>>>>> theirs
   "ach.intro_link": "Chatbots",
   "ach.pill_setup": "Not set up",
   "ach.pill_off": "Off",
@@ -3384,11 +3366,6 @@
   "cs.tk_revoke": "Revoke",
   "cs.tk_revoke_confirm": "Revoke this token? Any machine using it loses access immediately.",
   "cs.cp_side_open": "Open the Conversations / Files column",
-<<<<<<< ours
-  "cs.cp_min_title": "Shrink back to the Civi screen",
-  "cs.cp_min": "Shrink",
-=======
->>>>>>> theirs
   "cs.cp_title_rename": "Click to rename: {ten}",
   "cs.cp_side_collapse": "Collapse this column (like the sidebar)",
   "cs.cp_side_expand": "Reopen the Conversations / Files column",
@@ -5459,11 +5436,7 @@
   "ajobs.foot_off": "AI autopilot is off: directly assigned jobs only wait. Team jobs still run in their team queue.",
   "ws.docs_hint": "The assistant's documents: the Documents button above the chat.",
   "resonance.verify_note": "There is no fixed reviewer any more. To get a result checked, assign a separate job to a suitable assistant on the Jobs tab.",
-<<<<<<< ours
-  "ajobs.reason.review_removed": "Paused because Civi removed fixed reviewers. Check the result and press Resume, or assign a check job to a suitable assistant.",
-=======
-  "ajobs.reason.review_removed": "Paused because Javis removed fixed reviewers. Check the result and press Resume, or press Ask for a re-check so another assistant reviews it.",
->>>>>>> theirs
+  "ajobs.reason.review_removed": "Paused because Civi removed fixed reviewers. Check the result and press Resume, or press Ask for a re-check so another assistant reviews it.",
   "ajobs.reason.paused": "Paused. Open it to resume.",
   "resonance.a5_removed_line": "Civi removed fixed reviewers. This goal is paused for you to check the result: press Resume, edit, cancel, or assign a check job on the Jobs tab. Earlier review feedback is kept.",
   "resonance.auto_desc": "Keeps working on goals, looks around and messages suggestions and reminders when they help.",
@@ -5709,13 +5682,8 @@
   "ib.allow_here": "Let the AI answer here",
   "ib.make_bot": "Create an AI for this channel",
   "ib.back_ai": "Hand back to the AI",
-<<<<<<< ours
   "ib.dr_ready": "Civi drafted a reply. Edit it if needed, then press Send.",
-  "ib.dr_cmd": "Civi drafted from your instruction: “{lenh}”. Edit it if needed, then press Send.",
-=======
-  "ib.dr_ready": "Javis drafted a reply. Edit it if needed, then press Send.",
-  "ib.dr_cmd": "Javis drafted from your instruction. Edit it if needed, then press Send.",
->>>>>>> theirs
+  "ib.dr_cmd": "Civi drafted from your instruction. Edit it if needed, then press Send.",
   "ib.dr_drop": "Discard",
   "ib.dr_redo": "Rewrite",
   "ib.dr_send": "Send",
@@ -7310,13 +7278,6 @@
   "msc.pages_n": "{n} Pages",
   "msc.view": "View details",
   "msc.pages_head": "Connected Pages ({n})",
-<<<<<<< ours
-  "msc.ig_tick": "Also connect the Page's Instagram",
-  "msc.ig_tick_how": "Messages and comments of the Instagram professional account linked to the Page land in the same inbox, served by the Page's bot. Needed: a business or creator Instagram account linked to the Page (Page settings, Linked accounts), the Meta app with the Instagram messaging and comments use case, and in the Instagram app Allow access to messages turned on (Settings, Messages and story replies, Connected tools). If Facebook reports invalid permissions, untick this and log in again.",
-  "msc.insights_tick": "Read post insights (reach, saves)",
-  "msc.insights_tick_how": "Asks for the read_insights permission so Civi can read the reach, saves and clicks of posts and of the Page. Optional: the Meta app must add read_insights first, otherwise Facebook refuses the whole login. If Facebook reports invalid permissions, untick this and log in again. For a Page already connected: click New token, tick this and log in with Facebook again; the checklist has a Reads post insights row.",
-=======
->>>>>>> theirs
   "msc.ig_none": "Instagram: not connected",
   "msc.ig_none_how": "Link an Instagram professional account to the Page, then click New token and log in with Facebook again.",
   "msc.ig_on": "Receive Instagram messages and comments",

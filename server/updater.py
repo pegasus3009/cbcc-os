@@ -357,16 +357,9 @@ def drop_update_stash(stash_oid, restored):
 
 
 def release_source():
-<<<<<<< ours
     """The same official release branch that /version checks in main.py."""
     # CBCC OS: cập nhật từ repo CBCC. Kéo từ Javis gốc sẽ ghi đè mọi thay đổi công vụ.
     return "https://github.com/pegasus3009/cbcc-os.git", "main"
-=======
-    """The same official release branch that /version checks in main.py.
-
-    git.javisos.com (0.685.0) serves the branch from GitHub, GitLab or the Cloudflare R2 copy, whichever answers, so
-    updates keep working when one provider is down or locks the account."""
-    return "https://git.javisos.com/javis-os.git", "main"
 
 
 def _switch_to_rebuilt_history(branch):
@@ -386,7 +379,6 @@ def _switch_to_rebuilt_history(branch):
         return None
     # checkout (not reset --hard): it refuses to overwrite an untracked file the release adds.
     return run(["git", "checkout", "-B", branch, "FETCH_HEAD"])
->>>>>>> theirs
 
 
 def _clean_tracked_tree():
@@ -971,16 +963,11 @@ def main():
                             "finished_at": _now()})
             return 1
         us.write_state({"phase": "done", "result": "rolled_back",
-<<<<<<< ours
-                        "error": _chu("Bản mới lỗi, đã tự quay về bản cũ.",
-                                      "The new version failed, so Civi rolled back to the old one."),
-=======
                         "error": (_chu(f"Bản mới không khởi động được ({cause}), đã tự quay về bản cũ.",
-                                       f"The new version did not start ({cause}), so Javis rolled back to the old one.")
+                                       f"The new version did not start ({cause}), so Civi rolled back to the old one.")
                                   if cause else
                                   _chu("Bản mới lỗi, đã tự quay về bản cũ.",
-                                       "The new version failed, so Javis rolled back to the old one.")),
->>>>>>> theirs
+                                       "The new version failed, so Civi rolled back to the old one.")),
                         "finished_at": _now()})
         return 0
 

@@ -4020,12 +4020,8 @@ def _session_reasoning(mcfg, row, prov) -> str:
        that really answers, its Models page setting, whatever the chat or its assistant picked.
     2. The chat's own effort (`pinned_reasoning`, set by the effort chip of that chat window). One window never
        changes another, and an assistant's chat never rewrites the assistant's own setting.
-<<<<<<< ours
-    3. An assistant's chat: the assistant's own level (default medium). A Civi chat: Civi's level.
-=======
     3. An assistant's chat: the level pinned for chatting with that assistant (27/11/2026, the last level picked in
-       any chat with it), else the assistant's own level (default high). A Javis Core chat: Javis Core's level.
->>>>>>> theirs
+       any chat with it), else the assistant's own level (default high). A Civi chat: Civi's level.
     4. Otherwise the effort of the card the turn runs on."""
     row = row or {}
     prov = str(prov or "")
@@ -15553,22 +15549,14 @@ def _agent_chat_prompt(brain, slug, channel="dashboard", conv_sid="", skill_serv
     if _resonance_turn_enabled(brain):
         sysprompt = (sysprompt.replace(_AGENT_HAI_LOI, _AGENT_BA_LOI)
                      + "\n# Resonance (on for you)\n- " + _RESONANCE_GOAL_HINT + "\n")
-<<<<<<< ours
-    where = ("qua Civi CLI (terminal hoặc HTTP /chat)" if channel == "cli"
-             else "qua Telegram" if channel == "telegram"
-             else "trong một cuộc gọi thoại trên dashboard Civi (khung chat của bạn ở trang Cộng sự); câu bạn "
-                  "viết ra được đọc lại thành tiếng, nên viết gọn, không bảng" if channel == "voice"
-             else "trên dashboard Civi (trang Cộng sự)")
-=======
     # 2026-11-30: written in English (docs/quy-uoc-dev.md, prompt text), when the inbox panel joined the channels.
-    where = ("through the Javis CLI (a terminal or HTTP /chat)" if channel == "cli"
+    where = ("through the Civi CLI (a terminal or HTTP /chat)" if channel == "cli"
              else "on Telegram" if channel == "telegram"
-             else "in the \"Bàn với Agent\" panel of the Conversations page (Hội thoại) on the Javis dashboard, right "
+             else "in the \"Bàn với Agent\" panel of the Conversations page (Hội thoại) on the Civi dashboard, right "
                   "next to the chat with one customer you answer through the chatbot" if channel == "inbox"
-             else "in a voice call on the Javis dashboard (your chat on the Partners page, Cộng sự); what you write is "
+             else "in a voice call on the Civi dashboard (your chat on the Partners page, Cộng sự); what you write is "
                   "read aloud, so keep it short and use no tables" if channel == "voice"
-             else "on the Javis dashboard (the Partners page, Cộng sự)")
->>>>>>> theirs
+             else "on the Civi dashboard (the Partners page, Cộng sự)")
     # the dashboard chat id, so a chat_id/owner_chat the model passes names this chat. An agent DM never had
     # the channel block or the `[Phiên chat: ...]` header, so its jobs used to report to Javis Core.
     # A voice call runs in that same dashboard chat, so its jobs report there too.
@@ -17212,13 +17200,8 @@ def _report_route(owner_chat, brain, kind, quiet=False, filtered=False) -> dict:
 
 async def _notify_owner(owner_chat, text, *, kind="answer", label="", source="",
                         quiet=False, ngan="", viec=None, web="", card="", brain="", dedup="",
-<<<<<<< ours
-                        level="", group="", title="", summary="") -> tuple:
-    """Báo cáo cho NGƯỜI YÊU CẦU loop/task (mặc định của Civi). Quy tắc:
-=======
                         level="", group="", title="", summary="", in_chat=True) -> tuple:
-    """Báo cáo cho NGƯỜI YÊU CẦU loop/task (mặc định của Javis). Quy tắc:
->>>>>>> theirs
+    """Báo cáo cho NGƯỜI YÊU CẦU loop/task (mặc định của Civi). Quy tắc:
       - owner_chat dạng "web:<sid>" → đẩy thẳng vào ĐÚNG khung chat web đã giao việc.
       - owner_chat dạng "zalo:<id>" → gửi qua bot Zalo cho ĐÚNG người đó.
       - owner_chat là chat_id Telegram trong whitelist → gửi ĐÚNG người đó.
@@ -19762,13 +19745,9 @@ async def config():
 # ============================================
 # Phiên bản + cập nhật trong UI
 # ============================================
-<<<<<<< ours
 GITHUB_REPO = "pegasus3009/cbcc-os"   # CBCC OS: kiểm tra và tải bản mới từ repo CBCC, không từ Javis gốc
-=======
-# Release files (VERSION, CHANGELOG, ANNOUNCEMENTS) come from git.javisos.com, which serves the main branch from
-# GitHub, GitLab or the Cloudflare R2 copy, whichever answers first (0.685.0).
-RELEASE_RAW = "https://git.javisos.com/javis-os/raw"
->>>>>>> theirs
+# CBCC OS: tệp phát hành (VERSION, CHANGELOG, ANNOUNCEMENTS) đọc từ repo CBCC. Javis gốc đọc từ git.javisos.com.
+RELEASE_RAW = "https://raw.githubusercontent.com/pegasus3009/cbcc-os/main"
 _UPDATE_TASKS = set()   # giữ ref mạnh cho asyncio.create_task (tránh GC nuốt mất task)
 
 
@@ -26724,14 +26703,10 @@ async def _pin_chat_model(session_id: str, provider: str, model: str, brain=None
     POST /sessions/{id}/model and Civi Gate (chat_bridge: the outside AI picks the model for the chat it writes in).
     A failure comes back as {"ok": False, "status", "error"}.
 
-<<<<<<< ours
-    0.402.0: a Civi chat pins Civi as a whole (`model.core_provider/core_model`), see `_core_pin`."""
-=======
-    0.402.0: a Javis Core chat pins Javis Core as a whole (`model.core_provider/core_model`), see `_core_pin`.
+    0.402.0: a Civi chat pins Civi as a whole (`model.core_provider/core_model`), see `_core_pin`.
     26/11/2026: `agent_pin` (the owner's own pick on the chip) in a partner's chat also sets that partner's chat pin, so
     its next chats open on it; an empty provider clears both, back to the model in the partner's settings. Background
     work keeps the partner's own model either way."""
->>>>>>> theirs
     prov = (provider or "").strip()
     if prov and not _provider_def(prov):
         return {"ok": False, "status": 400, "error": localefmt.chu(f"provider không tồn tại: {prov}",

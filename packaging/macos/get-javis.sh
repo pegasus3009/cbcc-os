@@ -14,11 +14,7 @@
 # ============================================================
 set -euo pipefail
 
-<<<<<<< ours
 URL="https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg"
-=======
-URL="https://git.javisos.com/dl/desktop/JavisOS-macOS.zip"
->>>>>>> theirs
 [ "$(uname -s)" = "Darwin" ] || { echo "This installer is for macOS. On Linux run ./install.sh from the repo."; exit 1; }
 
 TMP="$(mktemp -d)"
@@ -26,18 +22,11 @@ cleanup() { rm -rf "${TMP}"; }
 trap cleanup EXIT
 
 echo ""
-<<<<<<< ours
 echo "  CBCC OS: dang tai bo cai... (downloading)"
-curl -fL --progress-bar -o "${TMP}/JavisOS-macOS.dmg" "${URL}"
-MNT="$(hdiutil attach -nobrowse -readonly "${TMP}/JavisOS-macOS.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}')"
-[ -d "${MNT}/JAVIS OS.app" ] || { echo "The disk image has no JAVIS OS.app"; exit 1; }
-=======
-echo "  JAVIS OS: dang tai bo cai... (downloading)"
 curl -fL --progress-bar -o "${TMP}/JavisOS-macOS.zip" "${URL}"
 # ditto keeps each file's permissions, so the app's launcher stays executable.
 ditto -x -k "${TMP}/JavisOS-macOS.zip" "${TMP}/app"
-[ -d "${TMP}/app/JAVIS OS.app" ] || { echo "The download has no JAVIS OS.app"; exit 1; }
->>>>>>> theirs
+[ -d "${TMP}/app/CBCC OS.app" ] || { echo "The download has no CBCC OS.app"; exit 1; }
 
 # /Applications when it is writable (an admin account), else ~/Applications.
 DEST="/Applications"
