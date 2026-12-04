@@ -49,7 +49,7 @@ pt = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["cong-chuc"], "linh_vuc": ["�
 check("công chức: không bậc, quyền soạn thảo", pt["bac"] is None and pt["quyen"] == "soan-thao")
 bo = [m["skill"] for m in pt["bo_cong_cu"]]
 check("công chức địa chính: có skill chung, soạn thảo và thẩm định NN&MT",
-      {"dv-ho-so-cong-vu", "dv-tiep-nhan-van-ban-den", "dv-soan-ke-hoach-trien-khai", "dv-tham-dinh-ho-so-nnmt"} <= set(bo), str(bo))
+      {"dv-ho-so-cong-vu", "dv-tiep-nhan-van-ban-den", "dv-soan-ke-hoach-trien-khai", "dv-tham-dinh-gcn-lan-dau"} <= set(bo), str(bo))
 check("công chức: không có skill tổng hợp giao ban của lãnh đạo", "dv-tong-hop-giao-ban" not in bo)
 pt = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["chu-tich-ubnd"], "linh_vuc": []})
 check("lãnh đạo: có tổng hợp giao ban, kiểm căn cứ thẩm quyền",

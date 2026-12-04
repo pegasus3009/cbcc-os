@@ -23,6 +23,7 @@ Trợ lý AI công vụ cho cán bộ, công chức, viên chức UBND xã, phư
 | Plugin `cbcc-an-toan` | Model tự đặt Toàn quyền thì bị từ chối; tài liệu `muc_do: mat` (hoặc có dấu MẬT đầu văn bản) không đọc, không ghi, không tìm được; tài liệu `noi-bo` chỉ đọc khi model chính được đơn vị duyệt (mặc định chỉ Ollama trên máy); AI không sửa được tệp cấu hình Zalo và tệp duyệt model, plugin `cbcc-*` và mã nguồn Civi; plugin trùng tên trong brain không đè được rào. Tool `cbcc_an_toan` (xem, quét) | 0.2 |
 | Trợ lý theo vị trí công tác | Hồ sơ công vụ, bước 4: chọn 1 trong 25 vai trò khu vực công (khối Đảng, Chính quyền, MTTQ), tự gợi ý theo chức vụ cao nhất. Mỗi vai trò là một agent `vt-<mã>` trong gói `cbcc.vai-tro` của Civi Store | 0.2 |
 | Trang hồ sơ: An toàn dữ liệu | Hiện model đang dùng, cảnh báo dữ liệu đi ra máy chủ nhà cung cấp, nút ghi nhận phê duyệt / bỏ phê duyệt | 0.2 |
+| Plugin `cbcc-skill` | **Xưởng skill thẩm định** `/ext/cbcc-skill/`: tạo skill thẩm định hồ sơ từ 4 khung (cấp GCN lần đầu, chuyển mục đích, chuyển vị trí đất ở, đất đa mục đích) hoặc thủ tục tự đặt tên, hoàn thiện 9 bước có "Nhờ Civi gợi ý", lưu và khôi phục phiên bản, cảnh báo căn cứ hết hiệu lực. Tool `cbcc_skill`: gợi ý skill rồi hỏi người dùng chọn trước khi thẩm định, vá skill khi người dùng sửa kết luận (chỉ ghi khi họ đồng ý), đề xuất lên Civi Store (ẩn dữ liệu cá nhân, đóng zip, người dùng tự gửi, Admin duyệt) | 0.2 |
 | Kernel `CLAUDE.md` | Trợ lý công vụ Civi: NGUỒN → QUY TRÌNH → SẢN PHẨM, Phiếu tự kiểm tra, không tự gửi, tự ban hành, không bịa số hiệu; bỏ phần trợ lý kinh doanh | 0.2 |
 
 Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
@@ -40,7 +41,8 @@ Hoặc tải `CBCCOS-Setup.exe` ở trang Releases.
 1. Trình cài đặt lần đầu: đặt tài khoản, chọn mô hình AI, bấm "Tiếp: khai báo hồ sơ công vụ".
 2. Khai báo hồ sơ 6 bước. Sửa lại bất cứ lúc nào tại `/ext/cbcc-ho-so/` hoặc trang Plugin, nút "Mở trang".
 3. Kho cài đặt: cài gói **CBCC OS cơ bản**.
-4. Kết nối Zalo bằng **tài khoản phụ**, giữ mức Chỉ đọc. Khai báo nhóm công việc trong `<brain>/Javis/cbcc/zalo-guard.json`:
+4. Thẩm định hồ sơ: cài gói **Thẩm định hồ sơ NN&MT** ở Kho cài đặt, hoặc dựng skill cho loại hồ sơ của mình ở **Xưởng skill thẩm định** (`/ext/cbcc-skill/`).
+5. Kết nối Zalo bằng **tài khoản phụ**, giữ mức Chỉ đọc. Khai báo nhóm công việc trong `<brain>/Javis/cbcc/zalo-guard.json`:
    ```json
    {"cho_phep_gui": false, "gui_toi_da_moi_gio": 10,
     "nhom_duoc_phep": [{"id": "<threadId>", "ten": "Nhóm điều hành UBND"}]}
@@ -48,6 +50,7 @@ Hoặc tải `CBCCOS-Setup.exe` ở trang Releases.
    Hoặc nhờ trợ lý: "thêm nhóm X vào danh sách được phép" (tool `cbcc_zalo_guard`). Quyền gửi (`cho_phep_gui`) chỉ người dùng sửa tay.
 
 ## Giới hạn đã biết
+- Xưởng skill thẩm định: nút "Nhờ Civi gợi ý" chép sẵn câu hỏi để dán vào chat Civi (trang plugin chưa gọi thẳng model). Lọc dữ liệu cá nhân khi đề xuất dựa trên mẫu chữ (họ tên sau Ông/Bà, số định danh, điện thoại, email, số thửa, tờ bản đồ): vẫn đọc lại gói trước khi gửi, vì Civi Store công khai.
 - **Không cài chung một máy với Javis OS**: hai bản dùng chung cổng 7777 và tên mục tự khởi động `JavisOS`.
 - Trang hồ sơ công vụ lưu vào **brain mặc định**; tool `cbcc_ho_so` lưu vào brain của lượt chat.
 - Bản cho macOS vẫn tên `JavisOS-macOS.dmg`.

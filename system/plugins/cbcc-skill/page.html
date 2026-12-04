@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xưởng skill thẩm định - CBCC OS</title>
+<link rel="icon" href="/brand-logo">
+<style>
+:root{--nen:#F4F6F9;--the:#FFFFFF;--vien:#DDE3EB;--chu:#1B2433;--mo:#5A6676;--chinh:#1F4E8C;--chinh-dam:#163A6A;--do:#C8102E;--xanh:#1D6B3A;--xanh-nen:#E6F2EA;--vang-nen:#FFF6E5}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Be Vietnam Pro","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--nen);color:var(--chu);font-size:15px;line-height:1.5}
+header{background:#16263D;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+.logo{width:34px;height:34px;border-radius:8px;background:var(--do);display:flex;align-items:center;justify-content:center;font-weight:700}
+main{max-width:820px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 6px}h3{font-size:16px;margin:0 0 4px}
+.mo{color:var(--mo);font-size:14px}
+.the{background:var(--the);border:1px solid var(--vien);border-radius:12px;padding:18px;margin-top:14px}
+.ds .muc{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #EEF1F5;padding:12px 0}
+.ds .muc:first-child{border-top:0}
+.thanh{height:8px;border-radius:4px;background:#E9EDF3;overflow:hidden;width:140px}.thanh i{display:block;height:100%;background:var(--chinh)}
+.tag{display:inline-block;white-space:nowrap;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:#EEF2F8;color:var(--chinh);margin-left:6px}
+.tag.khung{background:var(--vang-nen);color:#8A5A00}.tag.san-sang{background:var(--xanh-nen);color:var(--xanh)}
+button,a.btn{font:inherit;font-weight:600;border-radius:8px;padding:9px 16px;min-height:44px;cursor:pointer;border:1px solid var(--chinh);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.chinh{background:var(--chinh);color:#fff}.chinh:hover{background:var(--chinh-dam)}.phu{background:#fff;color:var(--chinh)}
+.nho{font-size:13px;padding:6px 10px;min-height:36px}
+.hang{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.buoc{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0;padding:0;list-style:none}
+.buoc li{font-size:13px;padding:5px 10px;border-radius:16px;background:#E9EDF3;color:var(--mo);cursor:pointer}
+.buoc li.dang{background:var(--chinh);color:#fff;font-weight:600}.buoc li.xong{background:var(--xanh-nen);color:var(--xanh)}
+textarea{width:100%;min-height:260px;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;padding:10px;border:1px solid var(--vien);border-radius:8px}
+input[type=text],select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--vien);border-radius:8px;background:#fff;min-height:44px}
+label{display:block;font-weight:600;margin:12px 0 6px}
+.thongbao{border-radius:8px;padding:10px 12px;margin-top:12px;display:none}
+.thongbao.ok{display:block;color:var(--xanh);background:var(--xanh-nen)}.thongbao.loi{display:block;color:#9B1C1C;background:#FDECEC}
+.thongbao.canh{display:block;background:var(--vang-nen);color:#6B4A00}
+.an{display:none}
+pre.cau{white-space:pre-wrap;background:#F7F9FC;border:1px dashed var(--vien);border-radius:8px;padding:10px;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="logo" aria-hidden="true">CB</div><div><div style="font-weight:700">CBCC OS</div><div style="font-size:12px;color:#B8C4D6">Xưởng skill thẩm định</div></div></header>
+<main>
+  <h1>Xưởng skill thẩm định hồ sơ</h1>
+  <p class="mo">Dựng skill thẩm định từ khung, điền từng phần theo văn bản gốc, chạy thử, rồi dùng riêng hoặc đề xuất lên Civi Store cho Admin duyệt. Mỗi lần lưu đều giữ bản cũ để khôi phục.</p>
+
+  <section id="manDs">
+    <div class="the">
+      <h2>Skill của bạn</h2>
+      <div class="ds" id="ds"><p class="mo">Đang tải...</p></div>
+    </div>
+    <div class="the">
+      <h2>Tạo skill mới từ khung</h2>
+      <label for="loai">Loại hồ sơ</label>
+      <select id="loai">
+        <option value="gcn-lan-dau">Đăng ký, cấp Giấy chứng nhận lần đầu</option>
+        <option value="chuyen-muc-dich">Chuyển mục đích sử dụng đất</option>
+        <option value="chuyen-vi-tri-dat-o">Chuyển vị trí đất ở</option>
+        <option value="dat-da-muc-dich">Đất sử dụng đa mục đích</option>
+        <option value="khac">Thủ tục khác (tự đặt tên)</option>
+      </select>
+      <div id="khungTen" class="an"><label for="tenKhac">Tên thủ tục</label><input type="text" id="tenKhac" placeholder="Ví dụ: Tách thửa, hợp thửa đất"></div>
+      <div class="hang" style="margin-top:14px"><button class="chinh" id="nutTao">Tạo từ khung</button></div>
+      <div class="thongbao" id="tbTao"></div>
+    </div>
+  </section>
+
+  <section id="manSua" class="an">
+    <div class="hang"><button class="phu nho" id="quayLai">&larr; Danh sách</button><h2 id="tenSkill" style="margin:0"></h2></div>
+    <p class="mo" id="moTaSkill"></p>
+    <ol class="buoc" id="thanhBuoc"></ol>
+    <div class="the" id="khungBuoc"></div>
+    <div class="thongbao" id="tbSua"></div>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var API = "/ext/cbcc-skill/api/";
+  var BUOC = [], TEN_MUC = {}, hien = null, buoc = 1;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function gui(duong, body) {
+    return fetch(API + duong, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" } : { credentials: "same-origin" })
+      .then(function (r) { return r.json(); });
+  }
+  function bao(id, loai, chu) { var e = $(id); e.className = "thongbao " + loai; e.innerHTML = chu; }
+  function nhanTrangThai(t) { return { "khung": "Bản khung", "dang-hoan-thien": "Đang hoàn thiện", "san-sang": "Sẵn sàng" }[t] || t; }
+
+  function taiDs() {
+    gui("danh-sach").then(function (d) {
+      BUOC = d.buoc || []; TEN_MUC = d.ten_muc || {};
+      var ds = d.skills || [];
+      if (!ds.length) { $("ds").innerHTML = '<p class="mo">Chưa có skill thẩm định nào trong brain ' + esc(d.brain) + '. Tạo từ khung bên dưới, hoặc cài gói "Thẩm định hồ sơ NN&amp;MT" ở Kho cài đặt.</p>'; return; }
+      $("ds").innerHTML = ds.map(function (s) {
+        var cb = (s.canh_bao || []).length ? '<div class="mo" style="color:#8A5A00">' + esc(s.canh_bao.join("; ")) + "</div>" : "";
+        return '<div class="muc"><div style="flex:1;min-width:220px"><strong>' + esc(s.ten) + '</strong><span class="tag ' + esc(s.trang_thai) + '">' + esc(nhanTrangThai(s.trang_thai)) + '</span>' +
+          '<div class="mo">' + esc(s.slug) + " · v" + esc(s.phien_ban) + (s.cap_nhat ? " · cập nhật " + esc(s.cap_nhat) : "") + "</div>" + cb + "</div>" +
+          '<div class="hang"><div class="thanh" title="Hoàn thiện ' + s.phan_tram + '%"><i style="width:' + s.phan_tram + '%"></i></div><span class="mo">' + s.phan_tram + '%</span>' +
+          '<button class="phu nho" data-mo="' + esc(s.slug) + '">Hoàn thiện</button></div></div>';
+      }).join("");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-mo]"), function (b) { b.onclick = function () { moSkill(b.getAttribute("data-mo"), 1); }; });
+    }).catch(function () { $("ds").innerHTML = '<p class="mo">Không tải được danh sách.</p>'; });
+  }
+
+  $("loai").onchange = function () { $("khungTen").className = $("loai").value === "khac" ? "" : "an"; };
+  $("nutTao").onclick = function () {
+    gui("tao", { loai: $("loai").value, ten: $("tenKhac").value }).then(function (k) {
+      if (!k.ok) { bao("tbTao", "loi", esc(k.loi) + (k.slug ? ' <button class="phu nho" id="moCo">Mở skill đã có</button>' : "")); if (k.slug) $("moCo").onclick = function () { moSkill(k.slug, 1); }; return; }
+      bao("tbTao", "ok", "Đã tạo " + esc(k.slug) + ". Bắt đầu hoàn thiện từng bước."); taiDs(); moSkill(k.slug, 2);
+    });
+  };
+
+  function moSkill(slug, b) {
+    gui("xem", { slug: slug }).then(function (k) {
+      if (!k.ok) { bao("tbTao", "loi", esc(k.loi)); return; }
+      hien = k; buoc = b || 1;
+      $("manDs").className = "an"; $("manSua").className = "";
+      $("tenSkill").textContent = k.tom_tat.ten;
+      $("moTaSkill").textContent = k.tom_tat.slug + " · v" + k.tom_tat.phien_ban + " · hoàn thiện " + k.tom_tat.phan_tram + "%";
+      veBuoc();
+    });
+  }
+  $("quayLai").onclick = function () { $("manSua").className = "an"; $("manDs").className = ""; $("tbSua").className = "thongbao"; taiDs(); };
+
+  function nutNhoCivi() {
+    var cau = (hien.nho_civi || {})[buoc] || "";
+    return '<h3 style="margin-top:16px">Nhờ Civi gợi ý</h3><p class="mo">Chép câu dưới, dán vào ô chat của Civi. Civi đọc văn bản trong kho rồi đề xuất; bạn đồng ý thì Civi mới ghi vào skill.</p>' +
+      '<pre class="cau" id="cauCivi">' + esc(cau) + '</pre><div class="hang"><button class="phu nho" id="chepCau">Chép câu</button><a class="btn phu nho" href="/" target="_blank" rel="noopener">Mở chat Civi</a></div>';
+  }
+  function ganChep() {
+    var b = $("chepCau"); if (!b) return;
+    b.onclick = function () {
+      var t = $("cauCivi").textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = "Đã chép"; }, function () { b.textContent = "Bôi đen và chép tay"; });
+    };
+  }
+
+  function veBuoc() {
+    var tt = hien.tom_tat, conTrong = tt.con_trong || [];
+    $("thanhBuoc").innerHTML = BUOC.map(function (x) {
+      var xong = x.muc ? conTrong.indexOf(x.muc) < 0 : x.so < buoc;
+      return '<li data-b="' + x.so + '" class="' + (x.so === buoc ? "dang" : (xong ? "xong" : "")) + '">' + x.so + ". " + esc(x.ten) + "</li>";
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll("#thanhBuoc li"), function (li) { li.onclick = function () { buoc = +li.getAttribute("data-b"); veBuoc(); }; });
+    var x = BUOC[buoc - 1], h = "";
+    if (buoc === 1) {
+      var fm = hien.fm || {};
+      h = "<h2>1. Loại hồ sơ</h2><p>Loại: <strong>" + esc(fm.loai_ho_so || "") + "</strong>. Từ khóa nhận dạng: " + esc((fm.tu_khoa || []).join(", ")) + "</p>" +
+        '<p class="mo">Từ khóa giúp Civi gợi ý đúng skill khi bạn đưa một bộ hồ sơ. Sửa trong mục "Khi nào dùng" ở dưới.</p>' +
+        '<label for="noiMuc">Khi nào dùng</label><textarea id="noiMuc" data-muc="khi_nao_dung">' + esc(hien.muc.khi_nao_dung) + "</textarea>" +
+        '<div class="hang" style="margin-top:10px"><button class="chinh" id="luu">Lưu bước này</button><button class="phu" id="tiep">Bước tiếp &rarr;</button></div>' + nutNhoCivi();
+    } else if (x.muc) {
+      var goiY = { vai_tro: "Ai có thẩm quyền giải quyết ở cấp xã, cán bộ thẩm định chỉ rà soát và đề xuất.",
+        can_cu: "Mỗi dòng một văn bản: số hiệu, trích yếu, hiệu lực từ, hết hiệu lực, đường dẫn tệp trong kho. Chỉ ghi văn bản có bản gốc; chưa có giữ nhãn [CẦN BỔ SUNG].",
+        thanh_phan: "Điền đúng danh mục trong quyết định công bố thủ tục hành chính đang áp dụng.",
+        dieu_kien: "Mỗi điều kiện ghi căn cứ (điều, khoản) và chứng cứ phải có trong hồ sơ.",
+        rui_ro: "Những điểm hay sai, hay bị khiếu nại, cần xác minh thực địa.",
+        dau_ra: "Giữ 8 mục của phiếu thẩm định. Có mẫu Word của đơn vị thì ghi đường dẫn mẫu." }[x.muc] || "";
+      h = "<h2>" + x.so + ". " + esc(x.ten) + '</h2><p class="mo">' + esc(goiY) + "</p>" +
+        '<textarea id="noiMuc" data-muc="' + x.muc + '">' + esc(hien.muc[x.muc]) + "</textarea>" +
+        '<label for="lyDo">Lý do sửa (ghi vào lịch sử phiên bản)</label><input type="text" id="lyDo" placeholder="Ví dụ: bổ sung theo Quyết định công bố TTHC mới">' +
+        '<div class="hang" style="margin-top:10px"><button class="chinh" id="luu">Lưu bước này</button><button class="phu" id="tiep">Bước tiếp &rarr;</button></div>' + nutNhoCivi();
+    } else if (buoc === 8) {
+      h = '<h2>8. Chạy thử</h2><p>Đính kèm một bộ hồ sơ mẫu (đã ẩn thông tin cá nhân) trong chat Civi và dán câu dưới. Civi thẩm định bằng skill này, rồi chỉ ra chỗ skill còn thiếu để bạn bổ sung ở các bước trước.</p>' + nutNhoCivi() +
+        '<div class="hang" style="margin-top:12px"><button class="phu" id="tiep">Bước tiếp &rarr;</button></div>';
+    } else {
+      h = '<h2>9. Lưu, đề xuất</h2><p>Skill đã nằm trong brain của bạn và dùng được ngay; Civi hỏi bạn chọn skill mỗi khi thẩm định. Muốn người khác dùng lại thì đề xuất lên Civi Store: máy lọc dữ liệu cá nhân, đóng gói zip, bạn tự đính kèm và gửi, Admin duyệt.</p>' +
+        '<label for="ghiChu">Ghi chú cho Admin</label><input type="text" id="ghiChu" placeholder="Đã chạy thử trên 5 hồ sơ thật của phường...">' +
+        '<div class="hang" style="margin-top:10px"><button class="phu" id="xemDeXuat">Kiểm tra trước khi đề xuất</button><button class="chinh" id="deXuat">Đóng gói đề xuất</button></div>' +
+        '<h3 style="margin-top:18px">Lịch sử phiên bản</h3><div id="lichSu" class="mo">Đang tải...</div>' + nutNhoCivi();
+    }
+    $("khungBuoc").innerHTML = h; ganChep();
+    if ($("luu")) $("luu").onclick = luuBuoc;
+    if ($("tiep")) $("tiep").onclick = function () { buoc = Math.min(9, buoc + 1); veBuoc(); };
+    if (buoc === 9) {
+      $("xemDeXuat").onclick = function () { deXuat(false); }; $("deXuat").onclick = function () { deXuat(true); };
+      taiLichSu();
+    }
+  }
+
+  function luuBuoc() {
+    var ta = $("noiMuc");
+    gui("luu-muc", { slug: hien.tom_tat.slug, muc: ta.getAttribute("data-muc"), noi_dung: ta.value, ly_do: ($("lyDo") || {}).value || "" }).then(function (k) {
+      if (!k.ok) { bao("tbSua", "loi", esc(k.loi)); return; }
+      bao("tbSua", "ok", "Đã lưu v" + esc(k.phien_ban) + " (bản cũ được giữ để khôi phục). Hoàn thiện " + k.tom_tat.phan_tram + "%.");
+      moSkill(hien.tom_tat.slug, buoc);
+    });
+  }
+
+  function deXuat(that) {
+    gui("de-xuat", { slug: hien.tom_tat.slug, ghi_chu: $("ghiChu").value, xac_nhan: that }).then(function (k) {
+      if (!k.ok) { bao("tbSua", "loi", esc(k.loi)); return; }
+      var cb = (k.canh_bao || []).length ? "<br>Cảnh báo: " + esc(k.canh_bao.join("; ")) : "";
+      if (k.xem_truoc) { bao("tbSua", (k.canh_bao || []).length ? "canh" : "ok", "Đạt Hiến chương. Sẽ ẩn " + k.so_cho_da_an + " chỗ dữ liệu cá nhân." + cb); return; }
+      bao("tbSua", "ok", "Đã đóng gói <code>" + esc(k.tep) + "</code> (ẩn " + k.so_cho_da_an + ' chỗ dữ liệu cá nhân).' + cb +
+        '<br><a class="btn chinh nho" style="margin-top:8px" target="_blank" rel="noopener" href="' + esc(k.url) + '">Mở mẫu đề xuất trên Civi Store</a> rồi kéo tệp zip vào và tự bấm gửi.');
+    });
+  }
+
+  function taiLichSu() {
+    gui("lich-su", { slug: hien.tom_tat.slug }).then(function (k) {
+      if (!k.ok) { $("lichSu").textContent = k.loi; return; }
+      var nut = (k.ban_luu || []).map(function (v) { return '<button class="phu nho" data-kp="' + esc(v) + '">Khôi phục ' + esc(v) + "</button>"; }).join(" ");
+      $("lichSu").innerHTML = '<pre class="cau">' + esc(k.nhat_ky) + "</pre>" + (nut ? '<div class="hang">' + nut + "</div>" : "Chưa có bản lưu.");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-kp]"), function (b) {
+        b.onclick = function () {
+          var v = b.getAttribute("data-kp");
+          if (!confirm("Khôi phục bản " + v + "? Bản hiện tại được lưu lại.")) return;
+          gui("khoi-phuc", { slug: hien.tom_tat.slug, phien_ban: v }).then(function (r) {
+            if (!r.ok) { bao("tbSua", "loi", esc(r.loi)); return; }
+            bao("tbSua", "ok", "Đã khôi phục bản " + esc(v) + "."); moSkill(hien.tom_tat.slug, 9);
+          });
+        };
+      });
+    });
+  }
+
+  taiDs();
+})();
+</script>
+</body>
+</html>

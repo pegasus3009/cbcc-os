@@ -177,7 +177,8 @@ def viet_md(hs: dict, pt: dict, ngay: str, lich_su: list) -> str:
     dong += [
         f"- Bộ công cụ: {', '.join(m['skill'] for m in pt['bo_cong_cu'])}",
         "**Áp dụng:** chọn skill dv- theo vị trí việc làm và lĩnh vực; mọi dự thảo kèm Phiếu tự kiểm tra; "
-        "không tự gửi, tự ban hành văn bản; tôn trọng quyền trong quy trình ở trên.",
+        "không tự gửi, tự ban hành văn bản; tôn trọng quyền trong quy trình ở trên. Thẩm định hồ sơ: gọi "
+        "`cbcc_skill` op=goi_y rồi hỏi người dùng chọn skill trước khi thẩm định.",
         "## Lịch sử thay đổi",
     ] + [f"- {x['ngay']}: {x['tom_tat']}" for x in lich_su[-10:]]
     return "\n".join(dong) + "\n"

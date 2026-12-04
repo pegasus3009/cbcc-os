@@ -1,0 +1,13 @@
+name: Xưởng skill thẩm định (CBCC OS)
+name_en: "Dossier review skill workshop (CBCC OS)"
+slug: cbcc-skill
+version: 0.1.0
+description: Tạo skill thẩm định hồ sơ từ khung (cấp GCN lần đầu, chuyển mục đích, chuyển vị trí đất ở, đất đa mục đích), hoàn thiện theo 9 bước có Civi gợi ý, lưu phiên bản, chọn skill khi thẩm định, vá khi dùng thật, đề xuất lên Civi Store.
+description_en: "Build dossier review skills from templates, finish them in 9 guided steps, keep versions, pick a skill before each review, patch them in real use and propose them to Civi Store."
+author: CBCC OS
+enabled: true
+min_mode: readonly
+page: ""
+tools:
+  - cbcc_skill
+hooks: []
