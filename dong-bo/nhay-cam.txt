@@ -24,3 +24,10 @@ server/main.py
 system/mcp-catalog.json
 system/plugins/*
 .claude/skills/javis-builder/*
+# Nguồn cập nhật, image, kho: Javis gốc đổi địa chỉ thì CBCC phải giữ địa chỉ của mình (test_cbcc_nguon_phat_hanh.py).
+server/deploy_info.py
+server/source_address.py
+server/packs_fetch.py
+server/chat_bridge.py
+Dockerfile
+docker-compose*.yml

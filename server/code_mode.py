@@ -7,18 +7,12 @@ still missing is CHAINING: read orders, then look up each customer, then join wi
 only the final numbers coming back. This tool does that.
 
 Hard rules, enforced here and not by the prompt:
-<<<<<<< ours
-  - Read only. A script can only reach connection tools through `call(tool, args)`, and every call must pass
-    `tool_result_tools.is_plain_read` (the same strict test javis_query uses for reads Civi repeats by itself). The
-    call then goes through the tool's normal guarded route: permission level, rate limit and audit still apply.
-=======
   - Reads, plus one kind of write. A script can only reach connection tools through `call(tool, args)`, and every
-    call must pass `tool_result_tools.is_plain_read` (the same strict test javis_query uses for reads Javis repeats by
+    call must pass `tool_result_tools.is_plain_read` (the same strict test javis_query uses for reads Civi repeats by
     itself), or be a write through a custom API connection's `api_request` (`is_gateway_write`). Such a write is
     refused in a gated Team step, counted against a cap per run (`max_writes`) and per connection over 10 minutes
     (`writes_per_window`), and reported back by name. Every call then goes through the tool's normal guarded route:
     the connection's permission level (a write needs Full access), the loop's mode, rate limit and audit still apply.
->>>>>>> theirs
   - Isolated. The script runs in a separate Python process with an empty environment (no keys), a temporary
     working directory, CPU, memory, file-size and process limits, and an audit hook that refuses files, sockets,
     subprocesses and any module outside a small allowlist. The parent never runs the script's code.

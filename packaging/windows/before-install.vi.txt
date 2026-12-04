@@ -1,12 +1,7 @@
 ﻿CBCC OS Setup: bộ cài này làm những gì
 
-<<<<<<< ours
 CBCC OS là phần mềm mã nguồn mở (giấy phép MIT):
-https://github.com/blogminhquy/javis-os
-=======
-JAVIS OS là phần mềm mã nguồn mở (giấy phép MIT):
 https://git.javisos.com/javis-os
->>>>>>> theirs
 
 NHỮNG THAY ĐỔI TRÊN MÁY NÀY
 

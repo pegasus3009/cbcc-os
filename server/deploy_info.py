@@ -26,7 +26,9 @@ def deploy_mode() -> str:
 
 
 # The official image lives on git.javisos.com (Cloudflare R2) since 0.686.0; ghcr.io went with the GitHub account.
-OFFICIAL_IMAGE = "git.javisos.com/javis-os"
+# CBCC OS: image chính thức của CBCC là ghcr.io/pegasus3009/cbcc-os (docker-publish.yml). Không bao giờ gợi ý chuyển
+# sang image của Javis gốc: image đó không có rào an toàn công vụ.
+OFFICIAL_IMAGE = "ghcr.io/pegasus3009/cbcc-os"
 
 
 def image_source() -> str:
@@ -40,7 +42,8 @@ def pulls_from_github() -> bool:
     is kept up to date, but it lives on GitHub: when GitHub locked the account in late 2026 those installs could not
     update for days. The copy is stamped with its own JAVIS_IMAGE_SOURCE (publish-image.yml), read here rather than
     named, so the version card can show the one-time move to OFFICIAL_IMAGE."""
-    return deploy_mode() == "docker" and image_source().startswith("ghcr.io/")
+    src = image_source()
+    return deploy_mode() == "docker" and src.startswith("ghcr.io/") and src != OFFICIAL_IMAGE  # CBCC OS
 
 
 def docker_gateway() -> str:

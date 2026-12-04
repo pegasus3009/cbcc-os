@@ -21,8 +21,8 @@ FROM python:3.12-slim
 # (Documentation / Quick start / Source). Trỏ về docs trên GitHub.
 LABEL org.opencontainers.image.title="Javis OS" \
       org.opencontainers.image.description="AI operating layer: chat + voice + second brain + tự động hoá, xây trên CLI của nhà cung cấp AI (Claude Code, ChatGPT/Codex)." \
-      org.opencontainers.image.url="https://git.javisos.com/javis-os" \
-      org.opencontainers.image.source="https://git.javisos.com/javis-os" \
+      org.opencontainers.image.url="https://github.com/pegasus3009/cbcc-os" \
+      org.opencontainers.image.source="https://github.com/pegasus3009/cbcc-os" \
       org.opencontainers.image.documentation="https://git.javisos.com/javis-os/blob/docs/README.md" \
       org.opencontainers.image.licenses="MIT" \
       com.hostinger.documentation="https://git.javisos.com/javis-os/blob/docs/README.md" \

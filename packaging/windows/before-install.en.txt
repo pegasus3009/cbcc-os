@@ -1,12 +1,7 @@
 CBCC OS Setup: what this installer does
 
-<<<<<<< ours
 CBCC OS is open source (MIT license):
-https://github.com/blogminhquy/javis-os
-=======
-JAVIS OS is open source (MIT license):
 https://git.javisos.com/javis-os
->>>>>>> theirs
 
 CHANGES ON THIS COMPUTER
 

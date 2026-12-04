@@ -242,31 +242,25 @@ check("kho hỏng KHÔNG làm hỏng phần gói đã cài",
 # ============================================================
 # Tách repo là điểm mấu chốt: thêm một gói không còn dính tới việc ra bản mới của app, và người
 # lạ gửi Pull Request vào kho được mà không cần quyền ghi vào mã nguồn Javis.
-<<<<<<< ours
 check("kho mặc định trỏ sang Civi Store (repo riêng), không phải repo mã nguồn",
       "cbcc-store" in packs_store.STORE_MAC_DINH
       and "cbcc-os" not in packs_store.STORE_MAC_DINH)
 check("và đọc qua raw.githubusercontent (không phải trang HTML của GitHub)",
       packs_store.STORE_MAC_DINH.startswith("https://raw.githubusercontent.com/"))
-=======
-check("kho mặc định trỏ sang repo riêng, không phải repo Javis OS",
-      "javis-store" in packs_store.STORE_MAC_DINH
-      and "javis-os" not in packs_store.STORE_MAC_DINH)
-check("the store is read as a raw file through git.javisos.com (GitHub, GitLab or R2 behind it), not an HTML page",
-      packs_store.STORE_MAC_DINH == "https://git.javisos.com/javis-store/raw/index.json")
 import config as _cfg_store  # noqa: E402
 _saved_store = _cfg_store.read_settings()
 try:
     _cfg_store.write_settings({**_saved_store, "packs": {**(_saved_store.get("packs") or {}),
                                "store_url": packs_store.LEGACY_STORE_URLS[0]}})
-    check("a machine that saved the old GitHub default gets the new default store",
+    check("máy còn lưu địa chỉ kho mặc định của Javis thì về Civi Store",
           packs_store.url_kho() == packs_store.STORE_MAC_DINH)
     _cfg_store.write_settings({**_saved_store, "packs": {**(_saved_store.get("packs") or {}),
                                "store_url": "https://example.com/my-store/index.json"}})
-    check("a custom store the owner chose is kept", packs_store.url_kho() == "https://example.com/my-store/index.json")
+    check("kho tự chọn của chủ máy được giữ", packs_store.url_kho() == "https://example.com/my-store/index.json")
 finally:
     _cfg_store.write_settings(_saved_store)
->>>>>>> theirs
+check("cả địa chỉ kho mới của Javis (git.javisos.com) cũng về Civi Store",
+      "https://git.javisos.com/javis-store/raw/index.json" in packs_store.LEGACY_STORE_URLS)
 
 idx = json.loads((ROOT / "system" / "pack-index.json").read_text(encoding="utf-8"))
 check("repo có sẵn tệp danh mục", idx.get("format") == "javis-pack-index")

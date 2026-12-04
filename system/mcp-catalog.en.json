@@ -221,15 +221,9 @@
    }
   },
   "gmail": {
-<<<<<<< ours
-   "description": "Gmail through Google's official MCP: read and search mail, write DRAFTS, label and sort the inbox. The official server has NO direct send tool: it always stops at a draft so you press send yourself. Needs a one-time OAuth client plus Google's Developer Preview enrolment.",
-   "group_line": "Read and search mail, write drafts, add labels. No direct send tool: always stops at a draft.",
-   "risk": "Draft lets Civi WRITE DRAFT emails and add or remove labels in your inbox.\n\nThe official Gmail server has no direct send tool, so Civi cannot send on its own: it always stops at a draft for you to send.\n\nIf you only need to read and search mail, keep Read-only.",
-=======
    "description": "Gmail through Google's official MCP: read and search mail, write DRAFTS, label and sort the inbox. Sending, replying, forwarding and moving mail to trash only run at Full access. The new Google Workspace (Google's official) card combines Gmail with eight other services.",
    "group_line": "Read and search mail, write drafts, add labels. Sending real mail needs Full access.",
-   "risk": "Draft lets Javis WRITE DRAFT emails and add or remove labels in your inbox.\n\nFull access adds SENDING real mail (send, reply, forward), moving mail to trash, marking spam and creating Gmail filters.\n\nIf you only need to read and search mail, keep Read-only.",
->>>>>>> theirs
+   "risk": "Draft lets Civi WRITE DRAFT emails and add or remove labels in your inbox.\n\nFull access adds SENDING real mail (send, reply, forward), moving mail to trash, marking spam and creating Gmail filters.\n\nIf you only need to read and search mail, keep Read-only.",
    "guide": "Google's Gmail MCP server is in Developer Preview: you must enrol in the programme (free) and enable a separate MCP API, otherwise you get a 403 even after a successful sign-in.\nOne-time setup, about 10 minutes:\n1. Enrol in the Google Workspace Developer Preview Program with the same Google account you will sign in with (button below).\n2. Go to console.cloud.google.com, create a project and enable BOTH APIs: Gmail API and Gmail MCP API (search 'Gmail MCP' in the API library, there is a button below).\n3. OAuth consent screen: choose External and add your email under Test users.\n4. Credentials > Create an OAuth client ID of type 'Web application'.\n5. Under 'Authorized redirect URIs', add exactly this address:\nhttp://localhost:7777/connect/oauth/callback\nOn a VPS also add https://<your-domain>/connect/oauth/callback\n6. Copy the Client ID and Client Secret here, then press Connect.\n\nA browser opens for you to sign in to Google and approve. If you see an 'app isn't verified' warning, press Advanced > Continue: this is your own app.\n\nYou can SHARE one OAuth client with Google Calendar; just enable the Gmail API and Gmail MCP API and add the Gmail scopes on the Data Access page.\nThe consent screen has a tick box for each permission group: TICK THEM ALL; untick one and the matching tool dies immediately.\nIf Test still reports missing permissions after signing in, re-check enrolment, enabling the APIs and declaring the scopes, the three most often skipped steps.",
    "fields": {
     "client_id": {"label": "OAuth Client ID", "placeholder": "e.g. xxxx.apps.googleusercontent.com"},
@@ -255,13 +249,8 @@
   "http-api": {
    "name": "Custom API (API key)",
    "description": "Connect any service that has a REST API and an API key but no MCP (POS, CRM, shipping, e-invoices...). Paste the base URL and the key and every engine can call that API. The key is encrypted and only the server adds it to calls; the model never sees it.",
-<<<<<<< ours
    "risk": "Read-only (the default) lets Civi call GET only, so it can only look at data.\n\nFull access lets Civi call POST, PUT, PATCH and DELETE: create orders, edit, delete and send real messages on that service, which may not be undoable.\nDraft cannot open these methods because Civi cannot know how an unknown API writes.\n\nAn API key has every right of the account that created it: create a separate key for Civi and limit its rights at the service if the service allows it.",
-   "guide": "1. Open the service's API documentation, find the base URL and create an API key.\n2. Check how the docs say the key is sent. The most common is the header Authorization: Bearer, in which case leave Key format empty.\nA service using another header: write X-API-Key: {key}; a query parameter: write ?api_key={key}.\nA name:password key with Authorization: Basic {key} is encoded by Civi.\n3. Paste the docs link and a few notes (endpoints you use often) so Civi calls the right thing from the start.\n\nEach service is its own connection. The key is only sent to the base URL's host. An http:// address only works for a machine on your local network.",
-=======
-   "risk": "Read-only (the default) lets Javis call GET only, so it can only look at data.\n\nFull access lets Javis call POST, PUT, PATCH and DELETE: create orders, edit, delete and send real messages on that service, which may not be undoable.\nDraft cannot open these methods because Javis cannot know how an unknown API writes.\n\nAn API key has every right of the account that created it: create a separate key for Javis and limit its rights at the service if the service allows it.",
-   "guide": "1. Open the service's API documentation, find the base URL and create an API key.\n2. Check how the docs say the key is sent. The most common is the header Authorization: Bearer, in which case leave Key format empty.\nA service using another header: write X-API-Key: {key}; a query parameter: write ?api_key={key}.\nA name:password key with Authorization: Basic {key} is encoded by Javis.\n3. Paste the docs link and a few notes (endpoints you use often) so Javis calls the right thing from the start.\nWith an OpenAPI, Swagger or Postman file, Javis learns every endpoint and how to send the key.\n\nEach service is its own connection. The key is only sent to the base URL's host. An http:// address only works for a machine on your local network.",
->>>>>>> theirs
+   "guide": "1. Open the service's API documentation, find the base URL and create an API key.\n2. Check how the docs say the key is sent. The most common is the header Authorization: Bearer, in which case leave Key format empty.\nA service using another header: write X-API-Key: {key}; a query parameter: write ?api_key={key}.\nA name:password key with Authorization: Basic {key} is encoded by Civi.\n3. Paste the docs link and a few notes (endpoints you use often) so Civi calls the right thing from the start.\nWith an OpenAPI, Swagger or Postman file, Civi learns every endpoint and how to send the key.\n\nEach service is its own connection. The key is only sent to the base URL's host. An http:// address only works for a machine on your local network.",
    "fields": {
     "base_url": {
      "label": "API base URL",
@@ -280,11 +269,7 @@
      "placeholder": "e.g. X-Shop-Id: 12345"
     },
     "docs_url": {
-<<<<<<< ours
-     "label": "API docs link (optional, for Civi to read)",
-=======
-     "label": "API docs or OpenAPI/Postman file link (optional, Javis reads it)",
->>>>>>> theirs
+     "label": "API docs or OpenAPI/Postman file link (optional, Civi reads it)",
      "placeholder": "e.g. https://docs.example.com/api"
     },
     "notes": {

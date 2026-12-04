@@ -11,22 +11,14 @@
 
 Javis को किसी भी सामान्य ऐप की तरह इंस्टॉल करें: एक फ़ाइल डाउनलोड करें, उसे खोलें, और रोज़ क्लिक करने के लिए JAVIS OS आइकन मिल जाएगा। इंस्टॉलर देखता है कि कंप्यूटर में क्या कमी है (Git, Python, Node, AI ब्रेन) और सिर्फ़ वही इंस्टॉल करता है।
 
-<<<<<<< ours
 - **Windows 10/11:** [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe) डाउनलोड करें, डबल-क्लिक करें और अंत तक Next दबाएँ। इंस्टॉल की प्रगति Setup विंडो के अंदर ही, एक-एक चरण करके दिखती है (कुछ मिनट), अलग काली विंडो नहीं खुलती। पूरा होने पर Desktop और Start menu में JAVIS OS आइकन आ जाता है।
-=======
-- **Windows 10/11:** [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe) डाउनलोड करें, डबल-क्लिक करें और अंत तक Next दबाएँ। इंस्टॉल की प्रगति Setup विंडो के अंदर ही, एक-एक चरण करके दिखती है (कुछ मिनट), अलग काली विंडो नहीं खुलती। पूरा होने पर Desktop और Start menu में JAVIS OS आइकन आ जाता है।
->>>>>>> theirs
 - **macOS 11 या नया:** **Terminal** खोलें (Launchpad में Terminal टाइप करें), यह लाइन पेस्ट करें और Enter दबाएँ। इस तरह इंस्टॉल करने पर macOS कोई चेतावनी नहीं दिखाता:
   ```
   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
   ```
   यह कमांड Javis डाउनलोड करता है, **JAVIS OS** को **Applications** में कॉपी करता है और उसी Terminal विंडो में इंस्टॉल कर देता है (यह एक बार Javis एडमिन खाता बनाने और Mac का पासवर्ड पूछ सकता है)। इसके बाद JAVIS OS को Launchpad से खोलें।
 
-<<<<<<< ours
   फ़ाइल से इंस्टॉल करना चाहते हैं? [JavisOS-macOS.dmg](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg) डाउनलोड करें, खोलें, **JAVIS OS** को **Applications** में खींचें, फिर Launchpad से खोलें। यह अभी Apple Developer ID से साइन नहीं है, इसलिए macOS पहली बार खोलने से रोकता है: इसे अनुमति देने का तरीका नीचे "ब्लॉक होने पर" वाले हिस्से में है।
-=======
-  फ़ाइल से इंस्टॉल करना चाहते हैं? [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip) डाउनलोड करें, खोलें, **JAVIS OS** को **Applications** में खींचें, फिर Launchpad से खोलें। यह अभी Apple Developer ID से साइन नहीं है, इसलिए macOS पहली बार खोलने से रोकता है: इसे अनुमति देने का तरीका नीचे "ब्लॉक होने पर" वाले हिस्से में है।
->>>>>>> theirs
 
 आइकन पर क्लिक करने से Javis अपनी अलग विंडो में खुलता है (बिना एड्रेस बार), कंप्यूटर के साथ अपने आप चालू होता है, और ऐप का **Update** बटन सामान्य रूप से काम करता है। आपका डेटा यूज़र फ़ोल्डर के `JavisOS` फ़ोल्डर में रहता है; ऐप हटाने पर भी यह फ़ोल्डर बना रहता है।
 

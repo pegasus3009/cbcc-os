@@ -11,22 +11,14 @@ Jalankan Javis OS dalam beberapa menit. Panduan lengkap: [docs/en/](../../../doc
 
 Pasang Javis seperti aplikasi biasa: unduh satu file, buka, lalu Anda punya ikon JAVIS OS untuk diklik setiap hari. Penginstal memeriksa apa yang belum ada di komputer (Git, Python, Node, otak AI) dan hanya memasang itu.
 
-<<<<<<< ours
 - **Windows 10/11:** unduh [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe), klik dua kali, lalu tekan Next sampai selesai. Kemajuan pemasangan tampil di dalam jendela Setup itu sendiri, langkah demi langkah (beberapa menit), tanpa jendela hitam terpisah. Setelah selesai ada ikon JAVIS OS di Desktop dan menu Start.
-=======
-- **Windows 10/11:** unduh [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe), klik dua kali, lalu tekan Next sampai selesai. Kemajuan pemasangan tampil di dalam jendela Setup itu sendiri, langkah demi langkah (beberapa menit), tanpa jendela hitam terpisah. Setelah selesai ada ikon JAVIS OS di Desktop dan menu Start.
->>>>>>> theirs
 - **macOS 11 atau lebih baru:** buka **Terminal** (Launchpad, ketik Terminal), tempel baris ini lalu tekan Enter. Dengan cara ini macOS tidak menampilkan peringatan:
   ```
   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
   ```
   Perintah ini mengunduh Javis, menyalin **JAVIS OS** ke **Applications**, dan memasangnya langsung di jendela Terminal itu (mungkin meminta Anda membuat akun admin Javis dan kata sandi Mac sekali). Setelah itu, buka JAVIS OS dari Launchpad.
 
-<<<<<<< ours
   Lebih suka file? Unduh [JavisOS-macOS.dmg](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg), buka, seret **JAVIS OS** ke **Applications**, lalu buka dari Launchpad. File ini belum ditandatangani dengan Apple Developer ID, jadi macOS memblokir saat pertama dibuka: cara mengizinkannya ada di bagian unduhan yang diblokir di bawah.
-=======
-  Lebih suka file? Unduh [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip), buka, seret **JAVIS OS** ke **Applications**, lalu buka dari Launchpad. File ini belum ditandatangani dengan Apple Developer ID, jadi macOS memblokir saat pertama dibuka: cara mengizinkannya ada di bagian unduhan yang diblokir di bawah.
->>>>>>> theirs
 
 Mengklik ikon membuka Javis di jendelanya sendiri (tanpa bilah alamat), Javis berjalan bersama komputer, dan tombol **Update** di aplikasi berfungsi seperti biasa. Data Anda ada di folder `JavisOS` dalam folder pengguna; mencopot aplikasi tetap menyimpan folder itu.
 

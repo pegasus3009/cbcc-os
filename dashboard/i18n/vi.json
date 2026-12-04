@@ -108,13 +108,9 @@
   "page.files.label": "Tệp tin",
   "page.files.sub": "Duyệt · sửa · tải file trong brain",
   "page.terminal.label": "Terminal",
-<<<<<<< ours
   "page.terminal.sub": "Dòng lệnh chạy thẳng trên máy đang chạy Civi",
-=======
-  "page.terminal.sub": "Dòng lệnh chạy thẳng trên máy đang chạy Javis",
   "page.browser.label": "Trình duyệt",
-  "page.browser.sub": "Lướt web ngay trên máy chạy Javis",
->>>>>>> theirs
+  "page.browser.sub": "Lướt web ngay trên máy chạy Civi",
   "page.selfimprove.label": "Việc định kỳ",
   "page.selfimprove.sub": "Việc định kỳ + nhắc hẹn đang chờ",
   "page.chatbots.label": "Chatbot",
@@ -778,14 +774,9 @@
   "models.muse_base_ph": "Địa chỉ gateway, ví dụ http://127.0.0.1:8080",
   "models.muse_key_keep": "Khoá đã lưu, để trống nếu giữ",
   "models.muse_key_ph": "Khoá quản trị (lệnh muse info)",
-<<<<<<< ours
+  "models.muse_models_ph": "Model khác, ví dụ muse-wonder-1.0 (cách nhau bằng dấu phẩy)",
   "models.muse_gw_note": "Cùng máy với Civi thì để trống. Docker cạnh Civi: http://muse:8080.",
   "models.muse_note": "Muse là AI của Meta ở muse.ai. Civi nối qua Muse Gateway, một chương trình chạy trên máy bạn, đăng nhập bằng cookie của từng tài khoản. Cookie nằm trong gateway, Civi không giữ. Muse không tự gọi công cụ nên Civi dạy nó gọi bằng chữ: làm được việc nền, nhưng có thể chậm và kém chắc hơn Claude hay ChatGPT. Đây là đường không chính thức, tài khoản dùng kiểu này có thể bị Muse khoá.",
-=======
-  "models.muse_models_ph": "Model khác, ví dụ muse-wonder-1.0 (cách nhau bằng dấu phẩy)",
-  "models.muse_gw_note": "Cùng máy với Javis thì để trống. Docker cạnh Javis: http://muse:8080.",
-  "models.muse_note": "Muse là AI của Meta ở muse.ai. Javis nối qua Muse Gateway, một chương trình chạy trên máy bạn, đăng nhập bằng cookie của từng tài khoản. Cookie nằm trong gateway, Javis không giữ. Muse không tự gọi công cụ nên Javis dạy nó gọi bằng chữ: làm được việc nền, nhưng có thể chậm và kém chắc hơn Claude hay ChatGPT. Đây là đường không chính thức, tài khoản dùng kiểu này có thể bị Muse khoá.",
->>>>>>> theirs
   "models.muse_gw_down": "Không nối được Muse Gateway",
   "models.muse_need_cookie": "Dán cookie của một tài khoản Muse.",
   "models.muse_testing": "Đang thử tài khoản, có thể mất tới 1 phút...",
@@ -1185,13 +1176,8 @@
   "studio.sk_export_one": "Xuất .zip",
   "studio.sk_group_hint": "Chọn nhóm đang có để khỏi sinh thêm nhóm trùng tên.",
   "studio.sk_desc_lbl": "Mô tả",
-<<<<<<< ours
-  "studio.sk_desc_hint": "Civi chỉ đọc {max} ký tự đầu để quyết định dùng kỹ năng này. Nói thẳng việc nó làm, để ví dụ chi tiết ở mục \"Dùng khi nào\" trong nội dung.",
+  "studio.sk_desc_hint": "Civi tìm kỹ năng theo toàn bộ mô tả này (tối đa {max} ký tự) và mục \"Dùng khi nào\" trong nội dung. Câu đầu nói thẳng việc nó làm, sau đó nói khi nào dùng, bằng chữ bạn hay nói.",
   "studio.sk_desc_over": "Mô tả dài {n} ký tự, quá {max}. Rút gọn rồi lưu lại, phần thừa Civi sẽ không đọc.",
-=======
-  "studio.sk_desc_hint": "Javis tìm kỹ năng theo toàn bộ mô tả này (tối đa {max} ký tự) và mục \"Dùng khi nào\" trong nội dung. Câu đầu nói thẳng việc nó làm, sau đó nói khi nào dùng, bằng chữ bạn hay nói.",
-  "studio.sk_desc_over": "Mô tả dài {n} ký tự, quá {max}. Rút gọn rồi lưu lại, phần thừa Javis sẽ không đọc.",
->>>>>>> theirs
   "studio.sk_body_lbl": "Nội dung hướng dẫn",
   "studio.sk_tab_edit": "Soạn",
   "studio.sk_tab_preview": "Xem trước",
@@ -3187,15 +3173,11 @@
   "cs.ch_zl_verify": "Hỏi họ đọc mã trong tin bot trả lời để chắc đúng người.",
   "cs.ch_zl_allow": "Cho phép",
   "cs.ch_zl_skip": "Bỏ qua",
-<<<<<<< ours
   "ach.intro": "Nơi BẠN nói chuyện với Civi từ app chat quen thuộc, đủ quyền như trên dashboard. Bot trả lời khách hàng nằm ở trang khác:",
-=======
-  "ach.intro": "Nơi BẠN nói chuyện với Javis từ app chat quen thuộc, đủ quyền như trên dashboard. Bot trả lời khách hàng nằm ở trang khác:",
   "ach.tool_trace": "Hiện dòng công cụ đã dùng dưới câu trả lời",
-  "ach.tool_trace_h": "Dòng nhỏ kiểu \"⚙ Chạy lệnh · 12s\" cho biết Javis đã dùng công cụ nào và mất bao lâu. Áp cho mọi kênh chat của bạn (Telegram, Zalo, Discord, Slack...). Tắt đi thì tin trả lời gọn hơn trên điện thoại. Bot trả lời khách không bao giờ hiện dòng này.",
+  "ach.tool_trace_h": "Dòng nhỏ kiểu \"⚙ Chạy lệnh · 12s\" cho biết Civi đã dùng công cụ nào và mất bao lâu. Áp cho mọi kênh chat của bạn (Telegram, Zalo, Discord, Slack...). Tắt đi thì tin trả lời gọn hơn trên điện thoại. Bot trả lời khách không bao giờ hiện dòng này.",
   "ach.tool_trace_saved": "Đã lưu",
   "ach.tool_trace_fail": "Chưa lưu được, thử lại",
->>>>>>> theirs
   "ach.intro_link": "Chatbot",
   "ach.pill_setup": "Chưa cài đặt",
   "ach.pill_off": "Đang tắt",
@@ -3384,11 +3366,6 @@
   "cs.tk_revoke": "Thu hồi",
   "cs.tk_revoke_confirm": "Thu hồi token này? Máy nào đang dùng nó sẽ mất kết nối ngay.",
   "cs.cp_side_open": "Mở cột Hội thoại / Thư mục",
-<<<<<<< ours
-  "cs.cp_min_title": "Thu nhỏ về màn Civi",
-  "cs.cp_min": "Thu nhỏ",
-=======
->>>>>>> theirs
   "cs.cp_title_rename": "Bấm để đổi tên: {ten}",
   "cs.cp_side_collapse": "Thu gọn cột này (như sidebar)",
   "cs.cp_side_expand": "Mở lại cột Hội thoại / Thư mục",
@@ -5459,11 +5436,7 @@
   "ajobs.foot_off": "AI tự vận hành đang tắt: việc giao trực tiếp chỉ nằm chờ. Việc trong team vẫn chạy theo hàng của team.",
   "ws.docs_hint": "Tài liệu của cộng sự: nút Tài liệu ở đầu khung chat.",
   "resonance.verify_note": "Không còn người review cố định. Cần kiểm chứng kết quả thì giao một việc riêng cho trợ lý phù hợp ở tab Công việc.",
-<<<<<<< ours
-  "ajobs.reason.review_removed": "Đang tạm dừng vì Civi đã bỏ người review cố định. Xem lại kết quả rồi bấm Tiếp tục, hoặc giao một việc kiểm chứng cho trợ lý phù hợp.",
-=======
-  "ajobs.reason.review_removed": "Đang tạm dừng vì Javis đã bỏ người review cố định. Xem lại kết quả rồi bấm Tiếp tục, hoặc bấm Nhờ kiểm tra lại để một trợ lý khác soát.",
->>>>>>> theirs
+  "ajobs.reason.review_removed": "Đang tạm dừng vì Civi đã bỏ người review cố định. Xem lại kết quả rồi bấm Tiếp tục, hoặc bấm Nhờ kiểm tra lại để một trợ lý khác soát.",
   "ajobs.reason.paused": "Đang tạm dừng. Mở để tiếp tục.",
   "resonance.a5_removed_line": "Civi đã bỏ người review cố định. Mục tiêu đang tạm dừng để bạn xem kết quả: bấm Tiếp tục, sửa, huỷ, hoặc giao một việc kiểm chứng ở tab Công việc. Góp ý review cũ vẫn giữ.",
   "resonance.auto_desc": "Tự làm tiếp mục tiêu, tự nhìn quanh và nhắn gợi ý, nhắc nhở khi thật sự có ích.",
@@ -5709,13 +5682,8 @@
   "ib.allow_here": "Cho A.I. trả lời ở đây",
   "ib.make_bot": "Tạo A.I. cho kênh này",
   "ib.back_ai": "Trả lại cho A.I.",
-<<<<<<< ours
   "ib.dr_ready": "Civi soạn sẵn câu trả lời. Sửa nếu cần rồi bấm Gửi.",
-  "ib.dr_cmd": "Civi soạn theo lệnh của bạn: “{lenh}”. Sửa nếu cần rồi bấm Gửi.",
-=======
-  "ib.dr_ready": "Javis soạn sẵn câu trả lời. Sửa nếu cần rồi bấm Gửi.",
-  "ib.dr_cmd": "Javis soạn theo lệnh của bạn. Sửa nếu cần rồi bấm Gửi.",
->>>>>>> theirs
+  "ib.dr_cmd": "Civi soạn theo lệnh của bạn. Sửa nếu cần rồi bấm Gửi.",
   "ib.dr_drop": "Bỏ",
   "ib.dr_redo": "Viết lại",
   "ib.dr_send": "Gửi",
@@ -7310,13 +7278,6 @@
   "msc.pages_n": "{n} Fanpage",
   "msc.view": "Xem chi tiết",
   "msc.pages_head": "Fanpage đã kết nối ({n})",
-<<<<<<< ours
-  "msc.ig_tick": "Nối cả Instagram của Trang",
-  "msc.ig_tick_how": "Tin nhắn và bình luận của tài khoản Instagram chuyên nghiệp gắn với Trang sẽ vào chung Hộp thư, cùng bot với Trang. Cần: tài khoản Instagram doanh nghiệp hoặc nhà sáng tạo đã gắn vào Trang (Cài đặt Trang, Tài khoản liên kết), app Meta có thêm trường hợp sử dụng Instagram (nhắn tin và bình luận), và trong app Instagram bật Cho phép truy cập tin nhắn (Cài đặt, Tin nhắn và phản hồi tin, Công cụ đã kết nối). Nếu Facebook báo quyền không hợp lệ, bỏ tick này và đăng nhập lại.",
-  "msc.insights_tick": "Đọc số liệu bài viết (lượt tiếp cận, lượt lưu)",
-  "msc.insights_tick_how": "Xin thêm quyền read_insights để Civi đọc lượt tiếp cận, lượt lưu, lượt bấm của bài viết và của Trang. Không bắt buộc: app Meta phải thêm quyền read_insights trước, nếu chưa thì Facebook từ chối cả lần đăng nhập. Nếu Facebook báo quyền không hợp lệ, bỏ tick này và đăng nhập lại. Trang đã nối: bấm Đổi token, tick ô này và đăng nhập Facebook lại; bảng kiểm tra có dòng Đọc số liệu bài viết.",
-=======
->>>>>>> theirs
   "msc.ig_none": "Instagram: chưa nối",
   "msc.ig_none_how": "Gắn tài khoản Instagram chuyên nghiệp vào Trang, rồi bấm Đổi token và đăng nhập Facebook lại.",
   "msc.ig_on": "Nhận tin nhắn và bình luận Instagram",

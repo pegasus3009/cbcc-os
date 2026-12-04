@@ -88,10 +88,7 @@ const core = fakeRow("core", 300);
 core.innerHTML = cardSubHtml(agents[1], true);
 const coreBefore = core.innerHTML;
 fitCardTags({ querySelectorAll: () => [core] });
-<<<<<<< ours
-check("Civi without tags: the badge line is not touched", core.innerHTML === coreBefore);
-=======
-check("Javis Core without tags: the badge is kept as drawn", core.innerHTML === coreBefore);
+check("Civi without tags: the badge is kept as drawn", core.innerHTML === coreBefore);
 check("but its line still ends where the time / Auto corner starts, so a narrow column never puts the badge under the time",
   core.style.maxWidth === "300px" && core.style.paddingRight === "0", JSON.stringify(core.style));
 const tight = fakeRow("core", 30);
@@ -102,7 +99,6 @@ check("too little room even for the cut badge: the badge steps aside, the time s
 const CON = fs.readFileSync(path.join(__dirname, "..", "..", "dashboard", "console.css"), "utf8");
 check("the System badge shrinks with its own ellipsis when the room is short",
   /\.ws-item-sub \.ws-sys \{ flex: 0 1 auto; min-width: 2\.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;/.test(CON));
->>>>>>> theirs
 
 // 2026-11-13: "each draw" is each draw that replaced the rows (the same list again keeps its fitted rows), and the
 // observer's first report, which only repeats the width the fitting was just done for, no longer fits a second time.

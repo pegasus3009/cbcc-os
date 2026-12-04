@@ -104,13 +104,8 @@ check("the edit box has a one-line mode for a name: one row, Enter saves",
   /rows="' \+ \(o\.singleLine \? 1 : 6\)/.test(TED) && /e\.ctrlKey \|\| e\.metaKey \|\| o\.singleLine/.test(TED));
 
 // 0.447.0: View profile, Block, Delete, by what the platform allows (owner: "xoá, block, view profile").
-<<<<<<< ours
-const tail = (c) => acts({ ...base, ...c }).slice(4);
-check("Messenger chat: profile, block, delete (in Civi only)",
-=======
 const tail = (c) => acts({ ...base, ...c }).slice(5);
-check("Messenger chat: profile, block, delete (in Javis only)",
->>>>>>> theirs
+check("Messenger chat: profile, block, delete (in Civi only)",
   JSON.stringify(tail({ channel: "messenger", external_chat_id: "123" })) === JSON.stringify(["profile", "block", "delete"]) &&
   F.rowMenuItems({ ...base, channel: "messenger", external_chat_id: "123" }).find((x) => x.act === "delete").sub === "ht.rm_delete_sub_local");
 check("a blocked Messenger chat offers Unblock instead of Block",

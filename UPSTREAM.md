@@ -10,7 +10,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 
 ## Phần CBCC nằm trong file mới (không đụng file Javis)
 - `system/plugins/cbcc-zalo-guard/`, `cbcc-ho-so/`, `cbcc-skill/` (Xưởng skill thẩm định), `cbcc-mac-dinh/` (ẩn connector bán hàng một lần qua `core_off`)
-- `tests/python/test_cbcc_*.py`, `CBCC.md`, `UPSTREAM.md`
+- `tests/python/test_cbcc_*.py` (có `test_cbcc_nguon_phat_hanh.py`: mọi nguồn cập nhật, image, kho phải là của CBCC), `CBCC.md`, `UPSTREAM.md`
 - Cầu nối Javis: `tools/javis_sync.py`, `.github/workflows/dong-bo-javis.yml`, `dong-bo/`
 
 ## Nguyên tắc để còn cập nhật được
@@ -21,11 +21,15 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 ## File của Javis đã sửa
 | File | Thay đổi | Vì sao |
 |---|---|---|
-| `server/packs_store.py` | `STORE_MAC_DINH` trỏ sang `pegasus3009/cbcc-store` | Kho cài đặt mặc định là Civi Store |
+| `server/packs_store.py` | `STORE_MAC_DINH` trỏ sang `pegasus3009/cbcc-store`; `LEGACY_STORE_URLS` gồm cả địa chỉ kho mới của Javis | Kho cài đặt mặc định là Civi Store |
 | `system/mcp-catalog.json` | Zalo: `default_perm` `full` → `readonly`, sửa câu cảnh báo | An toàn công vụ: không tự gửi tin |
 | `tests/python/test_kho_goi.py` | Kiểm tra kho mặc định là `cbcc-store` | Đi theo thay đổi trên |
 | `README.md` | Thêm khối giới thiệu CBCC OS ở đầu, giữ nguyên phần còn lại | |
-| `server/main.py` | `GITHUB_REPO` → `pegasus3009/cbcc-os` (1 dòng) | Kiểm tra bản mới từ repo CBCC |
+| `server/main.py` | `GITHUB_REPO` → `pegasus3009/cbcc-os`; `RELEASE_RAW` → raw GitHub của CBCC (Javis: `git.javisos.com`) | Kiểm tra bản mới, đọc nhật ký từ repo CBCC |
+| `server/deploy_info.py` | `OFFICIAL_IMAGE` → `ghcr.io/pegasus3009/cbcc-os`; không gợi ý "chuyển image" cho máy chạy image CBCC | Máy CBCC không bao giờ bị dẫn sang image Javis (không có rào công vụ) |
+| `docker-compose.yml`, `docker-compose.hostinger.yml`, `docker-compose.build.yml`, `docker-compose.multi.yml`, `Dockerfile` | Image và nhãn nguồn trỏ về `ghcr.io/pegasus3009/cbcc-os` | Cùng lý do (trước 0.697 compose còn trỏ nhầm image Javis) |
+| `server/chat_bridge.py` | `SYNC_SCRIPT_URL` tải từ repo CBCC | Mã chạy trên máy người dùng phải từ repo CBCC |
+| `dashboard/console.js` | Hướng dẫn Docker ở trang Cập nhật (tải compose, ghim image) trỏ về CBCC | Cùng lý do |
 | `server/updater.py` | `release_source()` → `pegasus3009/cbcc-os` | Nút Cập nhật không kéo Javis gốc đè lên |
 | `server/self_upgrade.py` | `SOURCE_REPO` → `pegasus3009/cbcc-os` | Cùng lý do |
 | `dashboard/app.js` | Xong trình cài đặt lần đầu chuyển tới `/ext/cbcc-ho-so/` (1 dòng) | Khai báo hồ sơ công vụ ngay |

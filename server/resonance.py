@@ -3805,20 +3805,14 @@ def notice_text(goal: GoalRecord, kind: str, payload: dict, presentation: Option
                       "chưa biết điều kiện đó còn đúng")
             why_en = (f"a protective condition cannot be checked yet ({detail}); Civi will not publish or report done "
                       "while it is unknown")
-<<<<<<< ours
-        elif code in ("engine_blocked", "engine_build"):
-            why_vi = f"engine việc nền đang chọn không chạy được ở chế độ chỉ chữ, Civi không tự đổi provider ({detail})"
-            why_en = f"the selected background engine cannot run text-only, and Civi does not switch providers ({detail})"
-=======
         elif code in ENGINE_BLOCKS:
             # Say the fix, not the mechanism (30/11/2026); the raw detail stays in the goal events.
             why_vi = ("bộ não chạy việc nền đang chọn chưa làm được việc Auto. Vào trang Mô hình, đổi bộ não việc nền "
                       "sang Claude Code, ChatGPT (Codex) hoặc một bộ não API, rồi bấm Thử lại trên thẻ việc. Chưa gỡ "
-                      "thì Javis tự đóng việc này sau 3 ngày")
+                      "thì Civi tự đóng việc này sau 3 ngày")
             why_en = ("the selected background engine cannot run Auto work. On the Models page, switch the background "
                       "engine to Claude Code, ChatGPT (Codex) or an API engine, then press Retry on the job card. If "
-                      "nothing changes, Javis closes this job by itself after 3 days")
->>>>>>> theirs
+                      "nothing changes, Civi closes this job by itself after 3 days")
         elif (payload or {}).get("final"):
             why_vi = f"engine báo lỗi {code}: {detail}. Civi ngừng tự thử lại; góp ý hay sửa cách hiểu thì Civi thử lại"
             why_en = (f"the engine reported {code}: {detail}. Civi stopped retrying by itself; give feedback or "
