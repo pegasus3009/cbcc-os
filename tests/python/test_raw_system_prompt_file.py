@@ -60,7 +60,9 @@ t._cli_path = t._cli_path or "claude"
 cmd = t._build_command()
 longest = max(len(str(a).encode("utf-8")) for a in cmd)
 check("no argv entry crosses MAX_ARG_STRLEN", longest < MAX_ARG_STRLEN, longest)
-check("command uses --system-prompt-file", "--system-prompt-file" in cmd)
+# SDK 0.2.190 gửi giá trị trong cùng một đối số ("--system-prompt-file=<path>"); bản cũ tách hai đối số.
+check("command uses --system-prompt-file",
+      any(str(a) == "--system-prompt-file" or str(a).startswith("--system-prompt-file=") for a in cmd))
 check("command does not inline the prompt", big not in cmd)
 
 cli._cleanup_tmp()

@@ -43,7 +43,10 @@ httpx==0.27.2
 #     put the old version back at every Civi update (`pip install -r requirements.txt`). The next minor series is
 #     where the SDK changes its interface, so that step stays a deliberate edit of this line.
 #   A fresh install and the Docker image take the newest 0.2.x of the day they are built.
-claude-agent-sdk>=0.2.121,<0.3
+# CBCC OS (2026-12-05): tạm chặn trần ở <0.2.190. Bản 0.2.190 gửi giá trị cờ trong cùng một đối số
+#   ("--flag=value"), khiến bộ kiểm cú pháp lệnh của phòng thử cải tiến (server/improvement_query_dispatch.py)
+#   từ chối mọi lệnh. Bỏ dòng trần này khi kéo bản Javis đã sửa bộ kiểm đó.
+claude-agent-sdk>=0.2.121,<0.2.190
 # Native release inventory parses installed wheel dependency metadata directly.
 packaging==26.2
 starlette==1.6.0

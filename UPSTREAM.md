@@ -48,6 +48,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `server/self_improve.py`, `server/improvement_trial_catalog.py` | Loop thiếu hoặc lạ `mode` chạy `auto` (Javis: `full`); route `/loops` và `/loops/toggle` chỉ nhận Toàn quyền và lệnh bật từ trang | Vá A2, A9, A11 |
 | `server/reminders.py` | `from_dashboard()`; route `/reminders` và `/reminders/update` từ chối `full` không đến từ trang, hạ việc Toàn quyền về auto khi model sửa nội dung | Vá A9 |
 | `server/main.py` | `TEAM_WORK_MODE = "auto"` | Team giao việc không chạy Toàn quyền |
+| `requirements.txt` | Trần `claude-agent-sdk<0.2.190` (Javis: `<0.3`), vì 0.2.190 đổi cách ghép cờ và làm đỏ `test_improvement_query_dispatch.py` | Bỏ khi kéo bản Javis đã sửa `improvement_query_dispatch.py` |
 | `server/plugins_host.py` | `_is_locked_slug`: plugin đi kèm `cbcc-*` không bị gói, người dùng hay brain đè | Vá A8 |
 
 ## Cách kéo bản mới của Javis về
