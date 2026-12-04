@@ -9,3 +9,13 @@ server/*_notified.json
 # Workflow GitHub Actions: token đồng bộ cố ý không có quyền Workflows (để bot không sửa được CI). Thay đổi workflow
 # của Javis được liệt kê trong báo cáo PR, người duyệt áp tay nếu cần.
 .github/workflows/*
+# Hạ tầng riêng của Javis (máy chủ git.javisos.com, bản sao R2, build image trên máy riêng, bot review PR) và kiểm
+# thử của nó. CBCC phát hành qua GitHub và ghcr.io/pegasus3009/cbcc-os (test_cbcc_nguon_phat_hanh.py).
+tools/mirror/*
+tools/image/*
+tools/review_pr.py
+tests/python/test_mirror_r2.py
+tests/python/test_publish_image.py
+tests/python/test_review_pr.py
+tests/python/test_image_tools.py
+tests/python/test_ghcr_move.py

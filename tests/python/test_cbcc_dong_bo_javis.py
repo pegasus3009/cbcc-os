@@ -113,16 +113,17 @@ check("tệp nhạy cảm được đánh dấu (kể cả khi áp sạch)",
 check("đọc bảng UPSTREAM.md: main.py là tệp CBCC đã sửa", kq["cbcc_modified"] == ["server/main.py"])
 check("trích nhật ký đúng bản mới", kq["changelog"] == [("0.2.0", "2026-02-01", ["Tính năng B.", "Sửa C."])],
       str(kq["changelog"]))
-check("VERSION theo bản Javis đích", (C / "VERSION").read_text().strip() == "0.2.0")
+check("VERSION theo bản Javis đích, khớp mục nhật ký mới nhất", (C / "VERSION").read_text().strip() == "0.2.0")
 goc_moi = json.loads((C / "dong-bo/javis-goc.json").read_text())
 check("ghi lại bản đã đồng bộ", goc_moi["sha"] == kq["target"] and goc_moi["phien_ban"] == "0.2.0"
       and goc_moi["ngay_dong_bo"] == "2026-02-02")
-manh = (C / "changelog.d/dong-bo-javis-0-2-0.md").read_text(encoding="utf-8")
-check("có mảnh nhật ký hai thứ tiếng, bump patch", manh.startswith("---\nbump: patch") and "## vi" in manh
-      and "## en" in manh and "Tính năng B." in manh)
-r = subprocess.run([sys.executable, str(ROOT / "tools/release.py"), "check", str(C / "changelog.d/dong-bo-javis-0-2-0.md")],
-                   capture_output=True, text=True)
-check("mảnh qua được release.py check", r.returncode == 0, r.stdout + r.stderr)
+log = (C / "CHANGELOG.md").read_text(encoding="utf-8")
+check("nhật ký có mục cho bản đồng bộ, nằm trên bản cũ", log.index("## [0.2.0] - 2026-02-02") < log.index("## [0.1.0]")
+      and "Cập nhật lõi từ Javis OS 0.1.0 lên 0.2.0" in log and "Tính năng B." in log)
+check("không tạo mảnh changelog.d (VERSION đã khớp nhật ký)", not list((C / "changelog.d").glob("dong-bo-*")))
+check("số bản: theo Javis khi Javis cao hơn", db.next_version("0.1.5", "0.2.0") == "0.2.0")
+check("số bản: CBCC đã cao hơn thì tăng patch", db.next_version("0.700.0", "0.697.2") == "0.700.1")
+manh = log
 check("đã commit trên nhánh đồng bộ, không đụng main",
       git(C, "rev-parse", "--abbrev-ref", "HEAD") == "dong-bo-javis/0.2.0"
       and "Đồng bộ Javis OS 0.1.0 lên 0.2.0" in git(C, "log", "-1", "--format=%s")

@@ -481,7 +481,7 @@ for f in (ROOT / "docs" / "code-signing-policy.md", ROOT / "PRIVACY.md"):
 for doc in ("QUICKSTART.md", "QUICKSTART.en.md"):
     s = (ROOT / doc).read_text(encoding="utf-8")
     check(f"{doc} links the Windows installer", base + "CBCCOS-Setup.exe" in s)
-    check(f"{doc} links the macOS installer", base + "CBCCOS-macOS.zip" in s)
+    check(f"{doc} links the macOS installer", base + "JavisOS-macOS.dmg" in s)  # CBCC OS: bộ cài macOS chưa đổi tên
 
 # ---- repo rule: no long dashes ----
 for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG, WF, PUBLISH, PK / "make_icons.py", PK / "check_brains.py"):

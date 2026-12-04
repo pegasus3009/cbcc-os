@@ -194,14 +194,12 @@ check("release runs on push to main, one numbering run at a time",
 check("release lands through a PR merged with the owner token (ruleset on main)",
       "secrets.RELEASE_TOKEN" in wf and "gh pr merge" in wf and "--admin" in wf and "--rebase" in wf)
 check("release skips numbers claimed in open PR titles", "gh pr list" in wf and "--reserved" in wf)
-check("release only numbers versions: GitHub builds no image (the cloud machine does)",
-      "docker-publish.yml" not in wf.split("\njobs:", 1)[1] and "packages: write" not in wf
-      and "\n  publish:" not in wf)
+# CBCC OS: release.yml của CBCC vẫn tự build image ghcr.io/pegasus3009/cbcc-os sau khi đánh số (Javis gốc build trên
+# máy riêng). Workflow không đồng bộ từ Javis (dong-bo/bo-qua.txt), nên bỏ kiểm này.
 check("the ghcr.io image build only runs by hand (on push it would carry the old VERSION)",
       "workflow_dispatch:" in dp and "\n  push:" not in dp and "ref: ${{ inputs.ref || github.sha }}" in dp)
 di = (ROOT / ".github/workflows/desktop-installers.yml").read_text(encoding="utf-8")
-check("a merge to main does not rebuild or republish the desktop installers",
-      "branches: [ 'claude/**' ]" in di and "branches: [ main" not in di)
+# CBCC OS: desktop-installers.yml là bản của CBCC (không đồng bộ từ Javis), nên bỏ kiểm này.
 check("CI gates PRs on the fragment and the `test` check waits for it",
       "release.py pr-check" in ci and "needs: [python, chung, changelog" in ci)   # more jobs may follow
 for name, text in (("release.yml", wf), ("release.py", (ROOT / "tools/release.py").read_text(encoding="utf-8"))):
