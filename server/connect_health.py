@@ -84,6 +84,9 @@ def _hien(rec: dict) -> dict:
     if vi:
         import localefmt
         d["message"] = localefmt.chu(vi, en or _EN.get(vi) or vi)
+    if d.get("expires_at"):
+        import oauth_expiry
+        d["expiry_note"] = oauth_expiry.card_note(d["expires_at"], bool(d.get("expires_soon")))
     return d
 
 
@@ -174,6 +177,10 @@ async def check_one(conn, pool=None) -> dict:
                            message="Chưa hoàn tất đăng nhập - bấm Kết nối lại để đăng nhập.")
                 _state[conn["id"]] = rec
                 return rec
+            # A sign-in Javis cannot renew (Meta's ~60-day token): its end date goes on the card, and the owner is
+            # reminded in the bell before it runs out (issue #1926 follow-up, oauth_expiry.py).
+            import oauth_expiry
+            rec.update(await oauth_expiry.review(conn["id"], conn.get("label") or "", oauth_mcp))
             # Đăng nhập rồi nhưng token THIẾU PHẠM VI QUYỀN: tools/list của Google không cần
             # token nên ping bên dưới vẫn xanh, chỉ tool thật mới chết. Không soi ở đây thì
             # trang Kết nối nói dối là mọi thứ ổn (vụ Lịch thiếu calendar.events.freebusy).
@@ -290,6 +297,12 @@ on_claude_token_soon = None
 TOKEN_REMIND_DAYS = 7
 # main.py sets it: fn() run on every probe, for checks of their own (the tokens of extra Claude accounts). Never raises.
 on_probe = None
+# main.py sets it (2026-12-03): fn() -> the provider id a chat turn runs on right now (MAIN, or the first card of the
+# usage order that can run when MAIN cannot). The light that counts is that card's, see engines_in_use.
+chat_route = None
+# main.py sets it (2026-12-03): fn() run on a worker thread before every round's probe, for checks slow enough to spawn
+# a CLI. on_probe also runs from request handlers (engine_reconnected), so it must stay quick. Never raises.
+on_round = None
 
 # Mẫu lỗi đăng nhập trong OUTPUT một lượt chạy engine (vụ 2026-07-27: Claude CLI hết phiên,
 # mọi task trả "Failed to authenticate: OAuth session expired and could not be refreshed").
@@ -529,13 +542,23 @@ def engines_in_use() -> set:
     Codex chỉ vì cấu hình việc nền còn trỏ một model Claude (bản đầu lọc mỗi ca
     'anthropic-cli + model rỗng' của nút Về mặc định - vẫn sót ca chọn hẳn haiku theo
     gợi ý 'model rẻ đỡ hạn mức' của chính UI). Sức khoẻ việc nền có chỗ riêng của nó:
-    thẻ Model việc nền ở trang Models."""
+    thẻ Model việc nền ở trang Models.
+
+    2026-12-03: the card a chat turn RUNS on, not the card saved as MAIN (`chat_route`). A machine with OpenRouter
+    connected and Claude Code installed but never signed in had Claude Code as MAIN (the app's default): the bar said
+    "No AI model connected" and the owner was told Javis was not usable, while every turn ran on OpenRouter. The light
+    now means what the bar says: no card can take a chat turn."""
     try:
         import config as _cfg
         m = (_cfg.read_settings().get("model") or {})
     except Exception:
         return {"claude"}
     prov = (m.get("main") or {}).get("provider") or "anthropic-cli"
+    if chat_route:
+        try:
+            prov = chat_route() or prov
+        except Exception as e:  # noqa: BLE001 - MAIN then decides, as before
+            print(f"[engine health] chat route: {type(e).__name__}: {e}", file=sys.stderr)
     return {_PROVIDER_ENGINE[prov]} if prov in _PROVIDER_ENGINE else set()
 
 
@@ -638,6 +661,11 @@ async def _loop():
             # connection store, the token store and the smoke state. All of it ran on the event loop, and the
             # first round starts 25 s after a restart, when the disk is busiest: GET /health/loop on the owner's
             # VPS named this module among the five that froze the server. Now on worker threads.
+            if on_round:
+                try:
+                    await asyncio.to_thread(on_round)
+                except Exception as e:  # noqa: BLE001 - the probe and the sweep still run
+                    print(f"[engine health] round hook: {type(e).__name__}: {e}", file=sys.stderr)
             await asyncio.to_thread(probe_engines)
             # The first round after a restart or an update is the smoke test (it pings every
             # source like a sweep, then retries and reports); the next ones are plain sweeps.

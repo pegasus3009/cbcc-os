@@ -1,7 +1,12 @@
 CBCC OS Setup: what this installer does
 
+<<<<<<< ours
 CBCC OS is open source (MIT license):
 https://github.com/blogminhquy/javis-os
+=======
+JAVIS OS is open source (MIT license):
+https://git.javisos.com/javis-os
+>>>>>>> theirs
 
 CHANGES ON THIS COMPUTER
 
@@ -23,7 +28,7 @@ CBCC OS runs on your own computer. It has no tracking and sends no usage statist
 
 On its own, Civi only downloads public files from GitHub and PyPI to see whether an update exists, and keeps the AI command-line tools up to date through their vendors' own updaters.
 
-Full text: https://github.com/blogminhquy/javis-os/blob/main/PRIVACY.md
+Full text: https://git.javisos.com/javis-os/blob/PRIVACY.md
 
 REMOVING IT
 

@@ -31,9 +31,25 @@ No Graph API Explorer, no Page ID or token to copy. First time, and want every c
 
 The same connection on the Facebook Messenger card lets Javis post to the Page: text, photos, albums, video, editing and deleting posts. Ask Javis "post this to the Page" to post now, or "every day at 8am post something" to schedule it. It needs `pages_manage_posts` (Log in with Facebook asks for it; the app must add that permission first, see the [step-by-step guide](31-messenger-step-by-step.md)). A Page connected before 0.438.0 needs one more Log in with Facebook. The checklist has a **Can post to the Page** row saying whether the permission is there. The store no longer lists the Facebook Pages card; machines that installed it keep using it.
 
-## Post insights (optional)
+## Instagram and post numbers (default, from 29/11/2026)
 
-For Javis to read the reach, saves and clicks of posts and of the Page, tick **Read post insights (reach, saves)** on the form before clicking Log in with Facebook. It asks for the `read_insights` permission; the Meta app must add that permission first, otherwise Facebook refuses the whole login, so the box starts unticked. For a Page already connected, click **New token**, tick it and log in again. The checklist has a **Reads post insights** row saying whether the Page token has the permission.
+**Log in with Facebook** now always asks for the Instagram and insights permissions; there are no ticks any more. Once connected, Javis reads:
+
+- **The Page's Facebook posts:** shares, comment count and reaction count (likes, loves...). Ask Javis "which post had the most shares this week".
+- **The Page's Instagram posts:** likes, comments, **saves**, shares, reach and views.
+- **Page insights:** views, viewers, engagement and follows per day, week or 28 days.
+
+Facebook does not expose saves for Page posts through its API, so saves come from Instagram posts only.
+
+The Meta app must already have these permissions, otherwise Facebook shows `Invalid Scopes` and refuses the whole login. To add them (once), on developers.facebook.com, your app, **Use cases**:
+
+1. On the **Manage everything on your Page** row, click **Customize**, find `read_insights` and click **Add**.
+2. Add the Instagram use case (**Manage messaging & content on Instagram**), click **Customize** and **Add** `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments` and `instagram_manage_insights`.
+3. Instagram must be a professional account (business or creator) linked to the Page.
+
+Not added yet, or no Instagram: while the login waits, click **Messenger only** right under the button. Javis logs in again with the Page permissions alone; messages, comments and posting still work, only Instagram and the numbers are missing.
+
+For a Page connected before, click **New token** and log in once more. The checklist's **Reads post insights** row and Instagram row say whether the Page token has every permission.
 
 ## Page comments (from 0.434.0)
 
@@ -57,7 +73,7 @@ The step people get wrong is the token: a user token pasted where a Page token b
 4. Javis derives a non-expiring Page token, registers the app webhook with `messages`, `messaging_postbacks` and `message_echoes` (so the bot sees the files staff send from the Page inbox), subscribes the Page to the app, saves the channel and shows a checklist with a fix for every red row.
 5. Open **Chatbot**, **Bots** to create a bot for the new channel (section 3).
 
-Every connected Page has **Check**, **Repair** (registers the webhook and subscribes the Page again) and **New token** buttons. Any brain can call the `messenger_check` and `messenger_repair` tools when the bot goes silent. Business verification and App Review for `pages_messaging` (section 4) still happen on Meta's site. To have Javis message a customer from chat, the brain finds the chat with `inbox_find` and sends with `inbox_reply`, through that chat's own Page or Instagram account. `inbox_reply` also sends images and files already in the brain ("send Lan the price list in attachments"). Messenger accepts a message within 24 hours of the customer's last one.
+Every brain lists every connected Page on this card. Every connected Page has **Check**, **Repair** (registers the webhook and subscribes the Page again) and **New token** buttons. Any brain can call the `messenger_check` and `messenger_repair` tools when the bot goes silent. Business verification and App Review for `pages_messaging` (section 4) still happen on Meta's site. To have Javis message a customer from chat, the brain finds the chat with `inbox_find` and sends with `inbox_reply`, through that chat's own Page or Instagram account. `inbox_reply` also sends images and files already in the brain ("send Lan the price list in attachments"). Messenger accepts a message within 24 hours of the customer's last one.
 
 The manual steps below still work.
 

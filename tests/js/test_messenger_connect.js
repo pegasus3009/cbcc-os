@@ -97,6 +97,19 @@ check("Page picker: one ticked row per Page, names escaped, a connect button", (
   assert.ok(h.includes("Shop &lt;b&gt;") && !h.includes("Shop <b>") && h.includes('data-f="finish"') && h.includes('src="https://x/p.jpg"'));
   assert.strictEqual(M.pickHtml([]), "");
 });
+check("Page picker: a Page already connected comes back unticked and tagged", () => {
+  const h = M.pickHtml([{ id: "1", name: "Cũ", connected: true }, { id: "2", name: "Mới" }]);
+  assert.ok(/data-page="1">/.test(h) && /data-page="2" checked>/.test(h), h);
+  assert.ok(h.includes("msc.pick_connected") && !h.includes("msc.pick_all_old"));
+  assert.ok(M.pickHtml([{ id: "1", name: "Cũ", connected: true }]).includes("msc.pick_all_old"),
+    "every Page already connected: say how to pick more");
+});
+check("form: one chip per saved app, App secret never in the page", () => {
+  const h = M.formHtml({ https: true, apps: [{ app_id: "111", pages: ["Shop A", "Shop <B>"] }, { app_id: "222", pages: [] }] });
+  assert.strictEqual((h.match(/data-f-app="/g) || []).length, 2);
+  assert.ok(h.includes('data-f-app="111"') && h.includes("Shop &lt;B&gt;") && !h.includes("Shop <B>"));
+  assert.ok(!M.formHtml({ https: true }).includes("data-f-app"), "no saved app, no chips");
+});
 check("results: checklist for a connected Page, the error for a failed one", () => {
   const h = M.resultsHtml([{ ok: true, page_name: "Shop", check: chk }, { ok: false, page_id: "2", error: "lỗi <210>" }]);
   assert.ok(h.includes("msc-checks") && h.includes("lỗi &lt;210&gt;") && !h.includes("<210>"));
@@ -158,20 +171,22 @@ check("each Page has Disconnect, in the danger style", () => {
 }
 
 
-// 0.447.0: Instagram through the same Page login.
-check("Instagram: opt-in tick on the form, sent to the login", () => {
+// Owner 29/11/2026: Instagram and post numbers on every login, no tick; "Messenger only" as the way out.
+check("Instagram and insights: no tick, one note with its (i), asked by default", () => {
   const h = M.formHtml({ https: true }, null);
-  assert.ok(h.includes('data-f-ig="1"') && !/data-f-ig="1" checked/.test(h));
+  assert.ok(!h.includes("data-f-ig") && !h.includes("data-f-insights") && !h.includes('type="checkbox" data-f-'));
+  assert.ok(h.includes("msc.scopes_note") && h.includes("msc.scopes_how"));
   const src = fs.readFileSync(path.join(__dirname, "..", "..", "dashboard", "messenger-connect.js"), "utf8");
-  assert.ok(src.includes("instagram: !!(igBox && igBox.checked)"));
+  assert.ok(src.includes("instagram: !basic, insights: !basic"));
 });
-// Issue 1439: post insights, an opt-in tick of its own.
-check("Post insights: opt-in tick on the form with its (i), sent to the login", () => {
-  const h = M.formHtml({ https: true }, null);
-  assert.ok(h.includes('data-f-insights="1"') && !/data-f-insights="1" checked/.test(h));
-  assert.ok(h.includes("msc.insights_tick") && h.includes("msc.insights_tick_how"));
+check("Messenger only: offered while waiting, retires the first login's polling, reuses the typed secret", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "..", "dashboard", "messenger-connect.js"), "utf8");
-  assert.ok(src.includes("insights: !!(insBox && insBox.checked)"));
+  assert.ok(src.includes('data-f="login-basic"') && src.includes("login(form, true)"));
+  assert.ok(src.includes("if (gen !== form._loginGen) return;"));
+  assert.ok(src.includes("(basic && form._lastSecret)"));
+  // the retired loop also stops right after its in-flight poll comes back, and the secret is dropped once done
+  assert.ok(/encodeURIComponent\(r\.state\)\);\n\s*if \(gen !== form\._loginGen\) return;/.test(src));
+  assert.ok((src.match(/form\._lastSecret = "";/g) || []).length >= 2);
 });
 check("Instagram: the Page list names the linked account", () => {
   const h = M.pickHtml([{ id: "1", name: "Shop", ig_username: "shop.vn" }, { id: "2", name: "Kho" }]);

@@ -42,7 +42,7 @@ import httpx
 import bot_split
 import stt
 import localefmt
-from bot_gateway import HangLuot, dong_vet, ten_tool
+from bot_gateway import HangLuot, dong_vet, ten_tool, trace_wanted
 
 
 def parse_chat_ids(raw):
@@ -605,15 +605,7 @@ class TelegramBot(HangLuot):
             # a plain supergroup also puts `message_thread_id` on replies, and sending with it there fails.
             "thread_id": msg.get("message_thread_id") if msg.get("is_topic_message") else None,
             **({"video_path": msg["_video_path"]} if msg.get("_video_path") else {}),
-            # Text of the message this one replies to (2026-11-26): a staff member replying to the bot's question
-            # names its request code there (staff_requests.pick). Only when there is one.
-            **({"reply_to_text": self._reply_to_text(msg)} if self._reply_to_text(msg) else {}),
         }
-
-    @staticmethod
-    def _reply_to_text(msg):
-        rep = msg.get("reply_to_message") or {}
-        return str(rep.get("text") or rep.get("caption") or "")[:1000]
 
     def _co_nhac_ten(self, msg):
         """Tin này có nhắc tên CHÍNH con bot này không.
@@ -909,7 +901,10 @@ class TelegramBot(HangLuot):
         # bất khả; thứ sửa được là đừng để tin nào biến mất và đừng nổ thông báo thừa.
         status_mid = None
         giu = None
-        if self.giau_trang_thai:
+        # The owner turned the tool trail off (issue #1893): the status message would end as that trail, so it is not
+        # sent at all; the "typing…" dots carry the wait, as in human mode.
+        quiet_status = self.giau_trang_thai or not trace_wanted()
+        if quiet_status:
             giu = asyncio.create_task(self._giu_typing(client, chat, thread))
         else:
             status_mid = await self._send_status(client, chat, "🤔 Civi đang xử lý…", thread, quote)
@@ -918,7 +913,7 @@ class TelegramBot(HangLuot):
         tools = []          # tên công cụ đã gọi trong lượt, giữ thứ tự, không trùng
 
         async def progress(txt):
-            if self.giau_trang_thai:
+            if quiet_status:
                 return              # đã có chấm "đang nhập…" chạy đều, không cần tin nào
             # Gom tên công cụ TRƯỚC cửa throttle. Throttle sinh ra để đỡ spam Telegram, không
             # phải để quên bớt việc đã làm: gom sau cửa thì mấy tool chạy nhanh (2 tool trong

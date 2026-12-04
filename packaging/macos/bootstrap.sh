@@ -17,7 +17,11 @@
 set -u
 
 JAVIS_HOME="${JAVIS_HOME:-$HOME/JavisOS}"
+<<<<<<< ours
 REPO="${JAVIS_REPO:-https://github.com/pegasus3009/cbcc-os.git}"
+=======
+REPO="${JAVIS_REPO:-https://git.javisos.com/javis-os.git}"
+>>>>>>> theirs
 BRANCH="${JAVIS_BRANCH:-main}"
 
 CYAN='\033[0;36m'; GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
