@@ -58,7 +58,9 @@ là mốc ban đầu, không cập nhật nữa.
 
 **Workflow "Đồng bộ Javis"** chạy 08:17 sáng thứ Hai, hoặc bấm Run workflow (có thể nhập commit, tag Javis cần lấy):
 1. So bản đã đồng bộ với bản Javis đích. Áp **từng tệp** bằng `git apply --3way` trên nhánh `dong-bo-javis/<phiên bản>`.
-2. Xếp mỗi tệp vào một nhóm: áp sạch, xung đột (cần ghép tay), không áp được, bỏ qua (`dong-bo/bo-qua.txt`). Đánh dấu
+2. Xếp mỗi tệp vào một nhóm: áp sạch, xung đột (cần ghép tay), không áp được, bỏ qua (`dong-bo/bo-qua.txt`).
+   Thay đổi workflow `.github/workflows/` luôn bị bỏ qua và liệt kê riêng: token đồng bộ cố ý không có quyền
+   Workflows, để bot không sửa được CI. Đánh dấu
    tệp ảnh hưởng an toàn công vụ (`dong-bo/nhay-cam.txt`) và tệp CBCC đã sửa (bảng ở trên).
 3. Ghi `VERSION` = phiên bản Javis đích, để điều kiện phiên bản của các gói Javis Store vẫn đúng. Thêm một mảnh
    `changelog.d/dong-bo-javis-*.md` tóm tắt các bản Javis được kéo về, và cập nhật `dong-bo/javis-goc.json`.

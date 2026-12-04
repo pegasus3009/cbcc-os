@@ -192,6 +192,11 @@ def report(res: dict, repo: str = "blogminhquy/javis-os") -> str:
               for p in res["conflict"]] + [""]
     if res["failed"]:
         d += ["### Không áp được", ""] + [f"- `{p}` ({tt}): {err}" for p, tt, err in res["failed"]] + [""]
+    wf = [p for p in res["skipped"] if p.startswith(".github/workflows/")]
+    if wf:
+        d += ["### Workflow GitHub Actions Javis đã đổi (bot không áp)",
+                  "Token đồng bộ không có quyền sửa workflow. Xem từng tệp, cần thì áp tay "
+                  "(so sánh ở link phía trên):", ""] + [f"- `{p}`" for p in wf] + [""]
     if res["changelog"]:
         d += [f"### Thay đổi của Javis ({len(res['changelog'])} bản)", ""]
         for v, day, line in res["changelog"][:60]:

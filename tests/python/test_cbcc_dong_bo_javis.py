@@ -82,6 +82,7 @@ ghi(J, "server/reminders.py", "MUC = 'full'\nMOI = 1\n")
 ghi(J, "server/cu.py", "CU = 2\n")
 ghi(J, "server/state_notified.json", "{}\n")
 ghi(J, "server/moi.py", "M = 1\n")
+ghi(J, ".github/workflows/ci.yml", "name: CI\n")
 git(J, "add", "-A")
 git(J, "commit", "-qm", "0.2.0")
 
@@ -106,7 +107,7 @@ check("tệp CBCC đã sửa và Javis cũng sửa: xung đột", kq["conflict"]
 check("tệp xung đột có dấu ghép", "<<<<<<<" in (C / "server/main.py").read_text())
 check("tệp CBCC đã xoá: không áp được", [p for p, _t, _l in kq["failed"]] == ["server/cu.py"], str(kq["failed"]))
 check("VERSION, CHANGELOG, tệp trạng thái: bỏ qua",
-      set(kq["skipped"]) == {"VERSION", "CHANGELOG.md", "server/state_notified.json"}, str(kq["skipped"]))
+      set(kq["skipped"]) == {"VERSION", "CHANGELOG.md", "server/state_notified.json", ".github/workflows/ci.yml"}, str(kq["skipped"]))
 check("tệp nhạy cảm được đánh dấu (kể cả khi áp sạch)",
       {"server/reminders.py", "server/main.py"} <= set(kq["sensitive"]), str(kq["sensitive"]))
 check("đọc bảng UPSTREAM.md: main.py là tệp CBCC đã sửa", kq["cbcc_modified"] == ["server/main.py"])
@@ -133,6 +134,7 @@ bc = db.report(kq)
 check("báo cáo nói rõ chưa merge được khi còn xung đột", "CHƯA MERGE ĐƯỢC" in bc and "server/main.py" in bc)
 check("báo cáo có mục review an toàn", "Cần review an toàn" in bc and "server/reminders.py" in bc)
 check("báo cáo nói bot không tự merge", "không tự merge" in bc)
+check("báo cáo liệt kê workflow Javis đổi mà bot không áp", "bot không áp" in bc and ".github/workflows/ci.yml" in bc)
 check("không có em dash", "—" not in (ROOT / "tools/javis_sync.py").read_text(encoding="utf-8") + bc + manh)
 
 if fails:

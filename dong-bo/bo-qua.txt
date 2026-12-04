@@ -6,3 +6,6 @@ CHANGELOG.en.md
 changelog.d/*
 # Tệp trạng thái lúc chạy, không phải mã nguồn.
 server/*_notified.json
+# Workflow GitHub Actions: token đồng bộ cố ý không có quyền Workflows (để bot không sửa được CI). Thay đổi workflow
+# của Javis được liệt kê trong báo cáo PR, người duyệt áp tay nếu cần.
+.github/workflows/*
