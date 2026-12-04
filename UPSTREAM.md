@@ -11,7 +11,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 ## Phần CBCC nằm trong file mới (không đụng file Javis)
 - `system/plugins/cbcc-zalo-guard/`, `cbcc-ho-so/`, `cbcc-skill/` (Xưởng skill thẩm định), `cbcc-mac-dinh/` (ẩn connector bán hàng một lần qua `core_off`)
 - `tests/python/test_cbcc_*.py`, `CBCC.md`, `UPSTREAM.md`
-- Cầu nối Javis: `tools/dong_bo_javis.py`, `.github/workflows/dong-bo-javis.yml`, `dong-bo/`
+- Cầu nối Javis: `tools/javis_sync.py`, `.github/workflows/dong-bo-javis.yml`, `dong-bo/`
 
 ## Nguyên tắc để còn cập nhật được
 - Thay đổi của CBCC đặt vào **file mới** (plugin trong `system/plugins/cbcc-*`, tài liệu `CBCC.md`) hơn là sửa file của Javis.
@@ -77,5 +77,5 @@ Chạy tay trên máy (cùng công cụ với workflow):
 ```bash
 git clone --filter=blob:none https://github.com/blogminhquy/javis-os /tmp/javis
 git checkout -b dong-bo-javis/thu origin/main
-python3 tools/dong_bo_javis.py --javis /tmp/javis --bao-cao /tmp/bao-cao.md --commit
+python3 tools/javis_sync.py --javis /tmp/javis --report /tmp/bao-cao.md --commit
 ```

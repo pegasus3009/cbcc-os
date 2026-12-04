@@ -81,9 +81,9 @@ jobs:
           git config user.email "dong-bo@cbcc-os.invalid"
           nhanh="dong-bo-javis/$VER"
           git checkout -q -B "$nhanh" origin/main
-          python3 tools/dong_bo_javis.py --javis /tmp/javis --den "$SHA" --bao-cao /tmp/bao-cao.md --commit | tee /tmp/kq.json
+          python3 tools/javis_sync.py --javis /tmp/javis --to "$SHA" --report /tmp/bao-cao.md --commit | tee /tmp/kq.json
           echo "NHANH=$nhanh" >> "$GITHUB_ENV"
-          echo "CAN_GHEP=$(python3 -c "import json;d=json.load(open('/tmp/kq.json'));print(1 if d['xung_dot'] or d['khong_ap'] else 0)")" >> "$GITHUB_ENV"
+          echo "CAN_GHEP=$(python3 -c "import json;d=json.load(open('/tmp/kq.json'));print(1 if d['conflict'] or d['failed'] else 0)")" >> "$GITHUB_ENV"
           cat /tmp/bao-cao.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Đẩy nhánh và mở PR chờ duyệt

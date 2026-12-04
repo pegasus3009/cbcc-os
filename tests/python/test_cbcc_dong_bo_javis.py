@@ -1,4 +1,4 @@
-"""CBCC OS - cầu nối Javis gốc (tools/dong_bo_javis.py) trên hai repo giả nhỏ.
+"""CBCC OS - cầu nối Javis gốc (tools/javis_sync.py) trên hai repo giả nhỏ.
 
     python tests/run.py cbcc_dong_bo_javis
 """
@@ -19,7 +19,7 @@ def check(name, cond, extra=""):
         fails.append(name)
 
 
-spec = importlib.util.spec_from_file_location("dong_bo_javis", ROOT / "tools/dong_bo_javis.py")
+spec = importlib.util.spec_from_file_location("dong_bo_javis", ROOT / "tools/javis_sync.py")
 db = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(db)
 
@@ -68,9 +68,9 @@ ghi(C, "dong-bo/javis-goc.json", json.dumps({"repo": "x", "nhanh": "main", "sha"
 git(C, "add", "-A")
 git(C, "commit", "-qm", "cbcc")
 
-kq0 = db.dong_bo(C, J, "HEAD")
-check("chưa có gì mới: không làm gì", kq0["tu"] == kq0["den"] and not kq0["ap_sach"])
-check("báo cáo khi không có gì mới", "Không có thay đổi mới" in db.bao_cao(kq0))
+kq0 = db.sync(C, J, "HEAD")
+check("chưa có gì mới: không làm gì", kq0["base"] == kq0["target"] and not kq0["clean"])
+check("báo cáo khi không có gì mới", "Không có thay đổi mới" in db.report(kq0))
 
 # Javis ra bản mới.
 ghi(J, "VERSION", "0.2.0\n")
@@ -86,23 +86,23 @@ git(J, "add", "-A")
 git(J, "commit", "-qm", "0.2.0")
 
 git(C, "checkout", "-q", "-b", "dong-bo-javis/0.2.0")
-kq = db.dong_bo(C, J, "HEAD", commit=True, ngay="2026-02-02")
-check("tệp Javis đổi, CBCC không đụng: áp sạch", "server/a.py" in kq["ap_sach"]
+kq = db.sync(C, J, "HEAD", commit=True, day="2026-02-02")
+check("tệp Javis đổi, CBCC không đụng: áp sạch", "server/a.py" in kq["clean"]
       and (C / "server/a.py").read_text() == "A = 2\n")
-check("tệp mới của Javis: áp sạch", "server/moi.py" in kq["ap_sach"] and (C / "server/moi.py").is_file())
-check("tệp CBCC đã sửa và Javis cũng sửa: xung đột", kq["xung_dot"] == ["server/main.py"], str(kq["xung_dot"]))
+check("tệp mới của Javis: áp sạch", "server/moi.py" in kq["clean"] and (C / "server/moi.py").is_file())
+check("tệp CBCC đã sửa và Javis cũng sửa: xung đột", kq["conflict"] == ["server/main.py"], str(kq["conflict"]))
 check("tệp xung đột có dấu ghép", "<<<<<<<" in (C / "server/main.py").read_text())
-check("tệp CBCC đã xoá: không áp được", [p for p, _t, _l in kq["khong_ap"]] == ["server/cu.py"], str(kq["khong_ap"]))
+check("tệp CBCC đã xoá: không áp được", [p for p, _t, _l in kq["failed"]] == ["server/cu.py"], str(kq["failed"]))
 check("VERSION, CHANGELOG, tệp trạng thái: bỏ qua",
-      set(kq["bo_qua"]) == {"VERSION", "CHANGELOG.md", "server/state_notified.json"}, str(kq["bo_qua"]))
+      set(kq["skipped"]) == {"VERSION", "CHANGELOG.md", "server/state_notified.json"}, str(kq["skipped"]))
 check("tệp nhạy cảm được đánh dấu (kể cả khi áp sạch)",
-      {"server/reminders.py", "server/main.py"} <= set(kq["nhay_cam"]), str(kq["nhay_cam"]))
-check("đọc bảng UPSTREAM.md: main.py là tệp CBCC đã sửa", kq["cbcc_da_sua"] == ["server/main.py"])
-check("trích nhật ký đúng bản mới", kq["nhat_ky"] == [("0.2.0", "2026-02-01", ["Tính năng B.", "Sửa C."])],
-      str(kq["nhat_ky"]))
+      {"server/reminders.py", "server/main.py"} <= set(kq["sensitive"]), str(kq["sensitive"]))
+check("đọc bảng UPSTREAM.md: main.py là tệp CBCC đã sửa", kq["cbcc_modified"] == ["server/main.py"])
+check("trích nhật ký đúng bản mới", kq["changelog"] == [("0.2.0", "2026-02-01", ["Tính năng B.", "Sửa C."])],
+      str(kq["changelog"]))
 check("VERSION theo bản Javis đích", (C / "VERSION").read_text().strip() == "0.2.0")
 goc_moi = json.loads((C / "dong-bo/javis-goc.json").read_text())
-check("ghi lại bản đã đồng bộ", goc_moi["sha"] == kq["den"] and goc_moi["phien_ban"] == "0.2.0"
+check("ghi lại bản đã đồng bộ", goc_moi["sha"] == kq["target"] and goc_moi["phien_ban"] == "0.2.0"
       and goc_moi["ngay_dong_bo"] == "2026-02-02")
 manh = (C / "changelog.d/dong-bo-javis-0-2-0.md").read_text(encoding="utf-8")
 check("có mảnh nhật ký hai thứ tiếng, bump patch", manh.startswith("---\nbump: patch") and "## vi" in manh
@@ -114,11 +114,11 @@ check("đã commit trên nhánh đồng bộ, không đụng main",
       git(C, "rev-parse", "--abbrev-ref", "HEAD") == "dong-bo-javis/0.2.0"
       and "Đồng bộ Javis OS 0.1.0 lên 0.2.0" in git(C, "log", "-1", "--format=%s")
       and git(C, "show", "main:VERSION") == "0.1.5")
-bc = db.bao_cao(kq)
+bc = db.report(kq)
 check("báo cáo nói rõ chưa merge được khi còn xung đột", "CHƯA MERGE ĐƯỢC" in bc and "server/main.py" in bc)
 check("báo cáo có mục review an toàn", "Cần review an toàn" in bc and "server/reminders.py" in bc)
 check("báo cáo nói bot không tự merge", "không tự merge" in bc)
-check("không có em dash", "—" not in (ROOT / "tools/dong_bo_javis.py").read_text(encoding="utf-8") + bc + manh)
+check("không có em dash", "—" not in (ROOT / "tools/javis_sync.py").read_text(encoding="utf-8") + bc + manh)
 
 if fails:
     print(f"\nFAIL - test_cbcc_dong_bo_javis: {len(fails)} lỗi: {fails}")
