@@ -21,8 +21,13 @@
 # ============================================================================
 services:
   javis:
+<<<<<<< ours
     image: ghcr.io/blogminhquy/javis-os:latest
     # Tên container LẤY TỪ BIẾN, không đóng cứng: hai bản Civi trên cùng một VPS mà cùng tên
+=======
+    image: git.javisos.com/javis-os:latest
+    # Tên container LẤY TỪ BIẾN, không đóng cứng: hai bản Javis trên cùng một VPS mà cùng tên
+>>>>>>> theirs
     # container là con thứ hai chết ngay lúc `up` ("name is already in use"), kể cả khi đã chạy ở
     # thư mục khác - Docker đặt tên container theo phạm vi TOÀN MÁY chứ không theo project.
     container_name: ${JAVIS_NAME:-javis}

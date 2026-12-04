@@ -89,6 +89,8 @@ class MyTasksDeps:
     ask: Optional[Callable[[str], Any]] = None
     # Google Calendar (0.427.0): async events(brain, start_iso, end_iso) -> {ok, connected, events, error}.
     calendar: Optional[Callable[..., Any]] = None
+    # Header countdown (2026-11-29): the dashboard's brain-picker value for a brain key, so a click switches to it.
+    brain_ui: Optional[Callable[[str], str]] = None
 
 
 def _now() -> float:
@@ -435,6 +437,24 @@ def timed_due(t: dict, day: str, hm: str) -> bool:
     return start - mins <= now_m < start + LATE_GRACE_MIN
 
 
+def countdown(tasks: list, day: str, hm: str) -> list:
+    """Appointments of `day` inside their reminder window right now: from the reminder (N minutes before, 15 when
+    unset) until they start. The header status line counts these down (owner, 2026-11-29). Soonest first."""
+    out = []
+    now_m = _hm_min(hm)
+    for t in tasks or []:
+        if not isinstance(t, dict) or t.get("kind") != "appt" or not _TIME.match(str(t.get("time") or "")):
+            continue
+        mins = remind_minutes(t)
+        if mins is None or not open_on(t, day):
+            continue
+        start = _hm_min(t["time"])
+        if start - max(mins, 1) <= now_m < start:
+            out.append(t)
+    out.sort(key=lambda t: t["time"])
+    return out
+
+
 def timed_text(t: dict, hm: str) -> str:
     if t.get("kind") == "appt":
         return appt_text(t)
@@ -497,6 +517,23 @@ def nudge_text(task: dict, state: dict) -> str:
                              f"Habit reminder: {title}. The streak is at {state['cur']} days, do today's one.")
     return localefmt.chu(f"Nhắc thói quen: {title}. Làm hôm nay để bắt đầu chuỗi giữ lửa.",
                          f"Habit reminder: {title}. Do it today to start the streak.")
+
+
+# The task card under a reminder of "Mine" (2026-12-04): the same row as on the Tasks page (tick box, name, open
+# button), so the owner ticks it or opens it from the reminder itself. One markdown link "[name](#mt=<h|t|a>:<id>@<day>
+# @<brain>)" that the dashboard draws as that row (chat-render.js); the web chat and the bell get it, the outside
+# channels (Telegram, Zalo) get the plain line, where an in-app link means nothing. h = habit, t = task, a = appointment
+# (no tick box: an appointment is not ticked done).
+def chat_card(task: dict, day: str, brain_ui: str = "brain", kind: str = "task") -> str:
+    from urllib.parse import quote
+    tid = str(task.get("id") or "")
+    if not re.fullmatch(r"[\w.-]{1,80}", tid) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day or "")):
+        return ""
+    k = {"habit": "h", "appt": "a"}.get(kind, "t")
+    # The name is the link text: brackets and line breaks would end the link early.
+    name = re.sub(r"\s+", " ", re.sub(r"[\[\]]", "", str(task.get("title") or ""))).strip()[:120] or tid
+    b = quote(str(brain_ui or "brain"), safe="")
+    return f"[{name}](#mt={k}:{tid}@{day}@{b})"
 
 
 # ---- habit coach (0.427.0) ----
@@ -881,6 +918,40 @@ class MyTasks:
         self.save(brain, data)
         return {"ok": True, "project": cur, "tasks": moved, "rev": data["rev"]}
 
+    async def upcoming(self, now: Optional[datetime] = None) -> list:
+        """`countdown` over the brains the scheduler visits, each item with its brain and the epoch it starts at."""
+        tz = self.deps.tz() if self.deps.tz else None
+        now = now or datetime.now(tz)
+        today, hm = now.date().isoformat(), now.strftime("%H:%M")
+        try:
+            brains = list(self.deps.scheduler_brains() or []) if self.deps.scheduler_brains else []
+        except Exception:
+            brains = []
+        items, seen = [], set()
+        for brain in brains + ["brain"]:
+            try:
+                root = kept.resolved(self.deps.brain_root(brain))
+            except Exception:
+                continue
+            if root in seen or not self._path(brain).exists():
+                continue
+            seen.add(root)
+            async with self._io:
+                tasks = list(self.load(brain).get("tasks", []))
+            for t in countdown(tasks, today, hm):
+                hh, mm = (int(x) for x in t["time"].split(":"))
+                start = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+                ui = brain
+                if self.deps.brain_ui:
+                    try:
+                        ui = self.deps.brain_ui(brain)
+                    except Exception:
+                        ui = brain
+                items.append({"id": t.get("id"), "title": str(t.get("title") or "")[:160], "time": t["time"],
+                              "start_ts": start.timestamp(), "brain": brain, "brain_ui": ui})
+        items.sort(key=lambda x: x["start_ts"])
+        return items
+
     # ---- habit reminders (0.424.0) ----
     async def tick(self) -> int:
         """Send what is due in "Mine": the morning list of today (once a day from AGENDA_AT), a timed task or
@@ -967,10 +1038,19 @@ class MyTasks:
                                                              "sent": _now(), "done": 0})
                             self.save_coach(brain, c2)
                     kind = "habit" if st is not None else "appt" if t.get("kind") == "appt" else "task"
+                    ui = "brain"
+                    if self.deps.brain_ui:
+                        try:
+                            ui = self.deps.brain_ui(brain) or "brain"
+                        except Exception:
+                            ui = "brain"
+                    card = chat_card(t, today, ui, kind)
+                    full = (text + "\n\n" + card) if card else text
                     if st is None:
-                        await self.deps.notify("", text, brain=brain, dedup=f"{kind}:{t.get('id')}:{today}", source="mytask")
+                        await self.deps.notify("", full, brain=brain, dedup=f"{kind}:{t.get('id')}:{today}", source="mytask",
+                                               ngan=text)
                     else:
-                        await self.deps.notify("", text, brain=brain, dedup=f"{kind}:{t.get('id')}:{today}")
+                        await self.deps.notify("", full, brain=brain, dedup=f"{kind}:{t.get('id')}:{today}", ngan=text)
                     sent += 1
                 except Exception as e:
                     print(f"[my-tasks] habit reminder not sent: {type(e).__name__}: {e}")
@@ -998,6 +1078,12 @@ class MyTasks:
                      "over_clears": int(cl.get("over_clears") or 0)}
             return {"ok": True, "tasks": d["tasks"], "projects": d["projects"], "rev": d["rev"], "coach": coach,
                     "clean": clean, "done_total": done_total(d["tasks"])}
+
+        @router.get("/my-tasks/next")
+        async def my_tasks_next():
+            """Appointments about to start, in every brain the reminders visit (`countdown`). The header status line
+            asks once a minute; reading the stores is cheap and changes nothing."""
+            return {"ok": True, "items": await self.upcoming()}
 
         @router.post("/my-tasks/mark")
         async def my_tasks_mark(payload: dict = Body(None)):

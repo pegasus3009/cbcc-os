@@ -33,11 +33,19 @@
 AppId={{3B9E6C27-1F4A-4D8B-A2C5-7E0F9B1D4C63}
 AppName=CBCC OS
 AppVersion={#AppVersion}
+<<<<<<< ours
 AppVerName=CBCC OS
 AppPublisher=CBCC OS (fork of CBCC OS by Nguyen Minh Quy)
 AppPublisherURL=https://github.com/pegasus3009/cbcc-os
 AppSupportURL=https://github.com/pegasus3009/cbcc-os/issues
 DefaultDirName={localappdata}\Programs\CBCC OS
+=======
+AppVerName=JAVIS OS
+AppPublisher=Nguyen Minh Quy
+AppPublisherURL=https://git.javisos.com/javis-os
+AppSupportURL=https://git.javisos.com/javis-os/issues
+DefaultDirName={localappdata}\Programs\JAVIS OS
+>>>>>>> theirs
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

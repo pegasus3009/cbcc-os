@@ -62,7 +62,7 @@
   function guideUrl(which) {
     var vi = typeof window !== "undefined" && window.JavisI18n && window.JavisI18n.lang() === "vi";
     var g = GUIDE[which];
-    return "https://github.com/blogminhquy/javis-os/blob/main/docs/" + (vi ? g[0] : "en/" + g[1]);
+    return "https://git.javisos.com/javis-os/blob/docs/" + (vi ? g[0] : "en/" + g[1]);
   }
   function guideLink(which, key) {
     return '<a class="msc-guide" href="' + esc(guideUrl(which)) + '" target="_blank" rel="noopener">' + esc(tw(key)) + " ↗</a>";
@@ -126,12 +126,25 @@
       + '<div class="si-field msc-field msc-cmt-row"><label>' + esc(tw("msc.cmt_label")) + infoBtn() + "</label>"
       + infoBody(esc(tw("msc.cmt_how")))
       + commentSelect(a.comments || "inbox", "data-act-mode") + "</div>"
+      + privateReplyHtml(a)
       + igRowHtml(a.instagram || {})
       + '<div class="lv-actions"><button class="s-btn-ghost" type="button" data-act="check">' + esc(tw("msc.check")) + "</button>"
       + '<button class="s-btn-ghost" type="button" data-act="repair">' + esc(tw("msc.repair")) + "</button>"
       + '<button class="s-btn-ghost" type="button" data-act="renew">' + esc(tw("msc.renew")) + "</button>"
       + '<button class="s-btn-ghost msc-del" type="button" data-act="remove">' + esc(tw("msc.remove")) + "</button></div>"
       + '<div class="msc-slot"></div></div>';
+  }
+
+  // Whether the Page's bot may send a commenter one private message (2026-11-30, bot_private_reply on the server).
+  // Shown only while the bot answers comments: in the other modes there is no bot turn to send it.
+  function privateReplyHtml(a) {
+    if ((a.comments || "inbox") !== "reply") return "";
+    var on = !!a.private_reply;
+    return '<div class="si-field msc-field msc-pr-row"><label>' + esc(tw("msc.pr_label")) + infoBtn() + "</label>"
+      + infoBody(esc(tw("msc.pr_how")))
+      + '<select class="js-input msc-pr" data-act-pr="1">'
+      + '<option value="1"' + (on ? " selected" : "") + ">" + esc(tw("msc.pr_on")) + "</option>"
+      + '<option value="0"' + (on ? "" : " selected") + ">" + esc(tw("msc.pr_off")) + "</option></select></div>";
   }
 
   // The Page's Instagram (0.447.0): on / off when one is connected, else how to connect it.
@@ -180,6 +193,23 @@
       + '<button class="s-btn-ghost" type="button" data-copy="' + esc(value || "") + '">' + esc(tw("msc.copy")) + "</button></div></div>";
   }
 
+  // Apps a connected Page already uses, whose App secret the server kept (27/11/2026, owner: "tái sử dụng ... app ID
+  // của kết nối hiện tại ... để chọn thêm các fanpage khác"). One chip per app fills the App ID; the secret stays on the
+  // server, so adding a Page is just signing in again.
+  function savedAppsHtml(apps) {
+    if (!apps || !apps.length) return "";
+    return '<div class="msc-saved"><div class="lv-meta">' + esc(tw("msc.saved_apps")) + infoBtn() + "</div>"
+      + infoBody(esc(tw("msc.saved_apps_how")))
+      + '<div class="conn-accounts">' + apps.map(function (a) {
+        var pages = (a.pages || []).filter(Boolean).join(", ");
+        return '<button class="conn-chip" type="button" data-f-app="' + esc(a.app_id) + '" title="' + esc(pages) + '">'
+          + "App " + esc(a.app_id) + (pages ? " · " + esc(pages) : "") + "</button>";
+      }).join("") + "</div></div>";
+  }
+  function savedApp(apps, appId) {
+    return !!appId && (apps || []).some(function (a) { return a.app_id === appId; });
+  }
+
   function formHtml(setup, preset) {
     var https = setup && setup.https;
     return '<div class="msc-form">'
@@ -193,6 +223,7 @@
       // itself; these are for setting it by hand in the Meta app when that fails, without leaving this card.
       + copyRow("msc.webhook", "msc.webhook_how", setup && setup.webhook_url)
       + copyRow("msc.verify", "msc.verify_how", setup && setup.verify_token)
+      + savedAppsHtml(setup && setup.apps)
       + '<div class="msc-grid">'
       + field("app_id", "text", "987654321098765")
       + field("app_secret", "password", "")
@@ -200,14 +231,11 @@
       + '<div class="si-field msc-field"><label>' + esc(tw("msc.cmt_label")) + infoBtn() + "</label>"
       + infoBody(esc(tw("msc.cmt_how")))
       + commentSelect("inbox", "data-f-cmt") + "</div>"
-      // 0.447.0: Instagram rides on the same login, only when ticked (a Meta app without the Instagram use case
-      // refuses the whole login over its permissions).
-      + '<label class="msc-ig-tick"><input type="checkbox" data-f-ig="1"> ' + esc(tw("msc.ig_tick")) + "</label>"
-      + infoBtn() + infoBody(esc(tw("msc.ig_tick_how")))
-      // Post and Page insights (issue 1439): read_insights only when ticked, for the same reason as Instagram. Its own
-      // line; it reuses the Instagram tick's look.
-      + '<div><label class="msc-ig-tick"><input type="checkbox" data-f-insights="1"> ' + esc(tw("msc.insights_tick")) + "</label>"
-      + infoBtn() + infoBody(esc(tw("msc.insights_tick_how"))) + "</div>"
+      // Owner 29/11/2026: Instagram and post numbers ride on every login, no tick ("làm thành mặc định luôn"). One line
+      // says so; its (i) holds what the Meta app needs. A Meta app missing those permissions makes Facebook refuse the
+      // whole login, so the waiting message offers "Messenger only" (login(form, true)).
+      + '<div class="lv-meta msc-scopes-note">' + esc(tw("msc.scopes_note")) + infoBtn() + "</div>"
+      + infoBody(esc(tw("msc.scopes_how")))
       + '<div class="lv-form-act"><button class="s-btn" type="button" data-f="login"' + (https ? "" : " disabled") + ">"
       + esc(tw("msc.login")) + "</button>"
       + '<button class="s-btn-ghost" type="button" data-f="cancel">' + esc(tw("msc.cancel")) + "</button>"
@@ -234,10 +262,16 @@
   function pickHtml(pages) {
     if (!pages || !pages.length) return "";
     return '<div class="msc-pick-list"><div class="msc-form-head"><b>' + esc(tw("msc.pick_head", { n: pages.length })) + "</b></div>"
+      // A Page this Javis already has comes back unticked and tagged, so signing in again to add one Page does not
+      // redo the others; ticking it anyway refreshes its token. When every Page is already connected, Facebook
+      // reused the earlier choice: say how to pick more.
+      + (pages.every(function (pg) { return pg.connected; }) ? '<div class="lv-note">' + esc(tw("msc.pick_all_old")) + "</div>" : "")
       + pages.map(function (pg) {
-        return '<label class="msc-pick-row"><input type="checkbox" data-page="' + esc(pg.id) + '" checked>'
+        return '<label class="msc-pick-row"><input type="checkbox" data-page="' + esc(pg.id) + '"' + (pg.connected ? "" : " checked") + ">"
           + (pg.picture ? '<img class="msc-pick-pic" alt="" src="' + esc(pg.picture) + '">' : '<span class="msc-pick-pic">' + logo("20px") + "</span>")
-          + '<span class="msc-pick-name"><b>' + esc(pg.name || pg.id) + '</b><span class="lv-meta">Page ID ' + esc(pg.id)
+          + '<span class="msc-pick-name"><b>' + esc(pg.name || pg.id) + "</b>"
+          + (pg.connected ? ' <span class="cb-st-chip">' + esc(tw("msc.pick_connected")) + "</span>" : "")
+          + '<span class="lv-meta">Page ID ' + esc(pg.id)
           + (pg.ig_username ? " · Instagram @" + esc(pg.ig_username) : "") + "</span></span></label>";
       }).join("")
       + '<div class="lv-form-act"><button class="s-btn" type="button" data-f="finish">' + esc(tw("msc.finish")) + "</button>"
@@ -443,6 +477,13 @@
         slot.innerHTML = '<div class="lv-meta">' + esc(r.ok ? tw("msc.ig_saved") : (r.error || tw("msc.err_net"))) + "</div>";
         if (r.ok) load();
       };
+      var prSel = card.querySelector("[data-act-pr]");
+      if (prSel) prSel.onchange = async function () {
+        var slot = card.querySelector(".msc-slot");
+        var r = await api("/messenger/private-reply", { account_id: card.dataset.id, on: prSel.value === "1" });
+        slot.innerHTML = '<div class="lv-meta">' + esc(r.ok ? tw("msc.pr_saved") : (r.error || tw("msc.err_net"))) + "</div>";
+        if (r.ok) load();
+      };
       var thSel = card.querySelector("[data-th-mode]");
       if (thSel) thSel.onchange = async function () {
         var slot = card.querySelector(".msc-slot");
@@ -474,37 +515,48 @@
 
   // Log in with Facebook: open the tab first (a tab opened after an await is blocked as a popup), then point it at
   // Facebook once the server has checked the app credentials, then poll until the Pages come back.
-  async function login(form) {
+  // basic = "Messenger only": no Instagram, no insights, for a Meta app that has not added those permissions yet.
+  async function login(form, basic) {
+    var gen = form._loginGen = (form._loginGen || 0) + 1;   // a newer login (Messenger only) retires this one's polling
     var msg = form.querySelector('[data-f="login-msg"]');
     var btn = form.querySelector('[data-f="login"]');
     var appId = (form.querySelector('[data-f="app_id"]').value || "").trim();
-    var secret = (form.querySelector('[data-f="app_secret"]').value || "").trim();
-    if (!appId || !secret) { msg.textContent = tw("msc.need_app"); return; }
+    // The box is emptied once a login starts; "Messenger only" right after reuses what was typed for that login.
+    var secret = (form.querySelector('[data-f="app_secret"]').value || "").trim() || (basic && form._lastSecret) || "";
+    if (!appId || (!secret && !savedApp(setup && setup.apps, appId))) { msg.textContent = tw("msc.need_app"); return; }
     var win = null;
     try { win = window.open("about:blank", "_blank"); } catch (e) { win = null; }
     btn.disabled = true;
     msg.textContent = tw("msc.working");
-    var igBox = form.querySelector("[data-f-ig]");
-    var insBox = form.querySelector("[data-f-insights]");
     var r = await api("/messenger/oauth/start", { app_id: appId, app_secret: secret, brain: brain(),
-      instagram: !!(igBox && igBox.checked), insights: !!(insBox && insBox.checked) });
+      instagram: !basic, insights: !basic });
     if (!r.ok) {
       btn.disabled = false;
       msg.textContent = r.error || tw("msc.err_net");
       if (win) try { win.close(); } catch (e) {}
       return;
     }
+    form._lastSecret = secret;
     form.querySelector('[data-f="app_secret"]').value = "";
     if (win) {
       try { win.location.href = r.url; } catch (e) { win = null; }
     }
+    // The Instagram and insights permissions may be missing from the Meta app, and Facebook then shows "Invalid Scopes"
+    // in its own tab, which never reaches us. Say what that means right here, with the one-click way out.
     msg.innerHTML = esc(tw("msc.waiting")) + (win ? "" : ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener">'
-      + esc(tw("msc.open_fb")) + "</a>");
+      + esc(tw("msc.open_fb")) + "</a>") + (basic ? "" : "<br>" + esc(tw("msc.waiting_scopes"))
+      + ' <button class="s-btn-ghost msc-basic" type="button" data-f="login-basic">' + esc(tw("msc.login_basic"))
+      + "</button>");
+    var basicBtn = msg.querySelector('[data-f="login-basic"]');
+    if (basicBtn) basicBtn.onclick = function () { login(form, true); };
     var until = Date.now() + 15 * 60 * 1000;
     while (Date.now() < until && form.isConnected) {
       await sleep(2000);
+      if (gen !== form._loginGen) return;
       var st = await api("/messenger/oauth/result?state=" + encodeURIComponent(r.state));
+      if (gen !== form._loginGen) return;   // "Messenger only" was clicked while this poll was in flight
       if (!st || st.status === "pending") continue;
+      form._lastSecret = "";   // the retry window is over: keep the App secret no longer than needed
       btn.disabled = false;
       if (st.status !== "ready") { msg.textContent = st.error || tw("msc.err_net"); return; }
       msg.textContent = tw("msc.signed_in");
@@ -514,6 +566,7 @@
       if (fin) fin.onclick = function () { finish(form, r.state); };
       return;
     }
+    form._lastSecret = "";
     btn.disabled = false;
     if (form.isConnected) msg.textContent = tw("msc.expired");
   }
@@ -546,7 +599,19 @@
     var form = m.querySelector(".msc-form");
     wireCopy(form);
     if (preset && preset.page_id) form.querySelector('[data-f="page_id"]').value = preset.page_id;
-    if (preset && preset.app_id) form.querySelector('[data-f="app_id"]').value = preset.app_id;
+    var apps = (setup && setup.apps) || [];
+    var idBox = form.querySelector('[data-f="app_id"]');
+    var secBox = form.querySelector('[data-f="app_secret"]');
+    // An empty App secret means "the one already saved" when the App ID is a saved app; the placeholder says so.
+    function syncSecret() {
+      secBox.placeholder = savedApp(apps, (idBox.value || "").trim()) ? tw("msc.secret_saved") : "";
+    }
+    idBox.value = (preset && preset.app_id) || (apps[0] && apps[0].app_id) || "";
+    idBox.oninput = syncSecret;
+    form.querySelectorAll("[data-f-app]").forEach(function (b) {
+      b.onclick = function () { idBox.value = b.getAttribute("data-f-app"); syncSecret(); };
+    });
+    syncSecret();
     form.querySelector('[data-f="cancel"]').onclick = function () { M.close(); };
     form.querySelector('[data-f="login"]').onclick = function () { login(form); };
     form.querySelector('[data-f="manual"]').onclick = function () {

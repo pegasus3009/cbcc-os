@@ -762,11 +762,11 @@
     // 0.175.0: câu giải thích dài của Tài liệu và Model nằm sau nút i cạnh nhãn (info-tip.js); câu báo việc cần làm (chưa
     // lưu nên chưa gắn tài liệu được, chưa kết nối nhà cung cấp nào) vẫn hiện thẳng.
     const JI = window.JavisInfo;
-    // 0.193.0: the assistant's own reasoning level (default medium) and, from a team, a button to message it privately.
+    // 0.193.0: the assistant's own reasoning level (default high since 29/11/2026, medium before) and, from a team, a button to message it privately.
     // Same English level names as the main chat's effort chip (eff.*, owner 22/10/2026).
     const REASONING = [["off", "eff.off"], ["low", "eff.low"], ["medium", "eff.medium"], ["high", "eff.high"],
                        ["xhigh", "eff.xhigh"], ["ultra", "eff.ultra"]];
-    const curReason = (a && a.reasoning) || "medium";
+    const curReason = (a && a.reasoning) || "high";
     const CALL_VOICES = ["juniper", "maple", "spruce", "ember", "vale", "breeze", "arbor", "sol", "cove"];
     const selectedCallVoice = (a && a.chatgpt_voice) || "";
     const chatBtn = opts.chatButton && a && a.slug
@@ -953,7 +953,7 @@
         // người dùng vừa đổi ở cột trái. Server thấy thiếu field là giữ nguyên nhóm đang có.
         const saved = await api("/agents", { method: "POST", body: fd({ name, role: box.querySelector("#agRole").value,
           prompt: box.querySelector("#agPrompt").value, skills: sk, model: mName, model_provider: mProv,
-          reasoning: (box.querySelector("#agReasoning") || {}).value || "medium",
+          reasoning: (box.querySelector("#agReasoning") || {}).value || "high",
           ...(a && a.system ? {} : { chatgpt_voice: (box.querySelector("#agCallVoice") || {}).value || "" }),
           slug: a ? a.slug : "", brain: brain(), ...(avatar ? window.JavisAvatar.formFields(avatar) : {}) }) });
         if (!saved.ok) { datTrangThai(dirty ? "dirty" : ""); alert(loiLuu(saved.error)); return; }
@@ -1041,10 +1041,10 @@
   const _skState = { cat: "ALL", q: "", skills: [], status: "all", sort: "used", page: 0,
                      open: "", merged: [], bodies: Object.create(null) };
 
-  // Trần mô tả của bộ định tuyến skill: server/skill_router.SKILL_DESC_MAX. Vượt trần thì router
-  // cắt im lặng phần đuôi và POST /skills từ chối lưu, nên form phải đếm trước cho người viết.
-  // tests/python/test_trang_ky_nang.py ghim hai con số này bằng nhau.
-  const SKILL_DESC_MAX = 150;
+  // Longest skill description: server/skill_router.SKILL_DESC_MAX (1,024, the Agent Skills standard, since
+  // 2026-11-27). Javis finds skills by their whole description; past the cap the tail is ignored and POST /skills
+  // refuses to save, so the form counts for the writer. tests/python/test_trang_ky_nang.py pins both numbers equal.
+  const SKILL_DESC_MAX = 1024;
   const _doDai = (s) => [...String(s || "").trim()].length;   // đếm như len() của Python
 
   // CSS tiêm một lần cho CẢ BA trang Studio: phần `.gr*` là khung nhóm dùng chung (cột nhóm +

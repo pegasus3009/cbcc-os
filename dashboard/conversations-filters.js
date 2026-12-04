@@ -50,7 +50,7 @@
   // chats where the customer left a phone number.
   function emptyState() {
     return { bot: "", status: "", type: "", channel: "", who: "", accs: [], tagsAny: [], tagsNone: [],
-             when: null, lastBy: "", pinned: "", kind: "", phone: "" };
+             when: null, lastBy: "", pinned: "", kind: "", phone: "", network: "" };
   }
   function idList(v, re, max) {
     return (Array.isArray(v) ? v : []).map(String).filter(function (x, i, a) { return re.test(x) && a.indexOf(x) === i; }).slice(0, max);
@@ -81,6 +81,8 @@
       // A browser that saved the old "phone or email" filter (`contact`, or "contact" as a status in the first 0.313.0
       // build) gets "Has phone": nearly every contact a customer leaves is a phone number.
       phone: r.phone === "1" || r.phone === true || r.contact === "1" || r.contact === true || r.status === "contact" ? "1" : "",
+      // #1633: one social network (server `conversations.clean_network`).
+      network: /^[a-z][a-z0-9_]{0,29}$/.test(String(r.network || "")) ? String(r.network) : "",
     };
   }
 
@@ -101,7 +103,7 @@
   // controls).
   function activeCount(state) {
     var s = sanitize(state);
-    return ["bot", "status", "type", "channel", "when", "lastBy", "pinned"].filter(function (k) { return !!s[k]; }).length +
+    return ["bot", "status", "type", "channel", "when", "lastBy", "pinned", "network"].filter(function (k) { return !!s[k]; }).length +
       s.tagsAny.length + s.tagsNone.length;
   }
 
@@ -124,6 +126,7 @@
     if (s.pinned) q += "&pinned=1";
     if (s.kind) q += "&kind=" + s.kind;
     if (s.phone) q += "&has_phone=1";
+    if (s.network) q += "&network=" + encodeURIComponent(s.network);
     return q;
   }
 
@@ -167,6 +170,16 @@
               threads_comment: ["profile", "delete_remote"] };
   function platformActs(c) { return CAN[chatKind(c)] || []; }
 
+  function renameSub(c) {
+    var r = (c && c.rename_remote) || "", channelName = (c && (c.channel_label || c.channel)) || "";
+    return tt(r === "title" ? "ht.rm_rename_sub_title" : r === "alias" ? "ht.rm_rename_sub_alias" : "ht.rm_rename_sub_local", { kenh: channelName });
+  }
+  // The rename box's one-line hint: what the new name does on the platform.
+  function renameHint(c) {
+    var r = (c && c.rename_remote) || "", channelName = (c && (c.channel_label || c.channel)) || "";
+    return tt(r === "title" ? "ht.rename_hint_title" : r === "alias" ? "ht.rename_hint_alias" : "ht.rename_hint_local", { kenh: channelName });
+  }
+
   function rowMenuItems(c) {
     var x = c || {}, items = [];
     items.push(x.unread_count > 0 ? { act: "read", icon: "mail-open", key: "ht.rm_read" }
@@ -174,6 +187,9 @@
     items.push(x.pinned ? { act: "unpin", icon: "pin-off", key: "ht.rm_unpin" } : { act: "pin", icon: "pin", key: "ht.rm_pin" });
     var nTags = (x.tags || []).length;
     items.push({ act: "tags", icon: "tag", key: "ht.rm_tags", more: true, sub: nTags ? (x.tags || []).map(function (g) { return g.name; }).join(", ") : "" });
+    // Rename (owner, 2026-11-27): on the platform too where it allows it (`rename_remote` from the server: a Zalo or
+    // Telegram group's name, a Zalo friend's nickname), else in Javis only. The second line says which.
+    items.push({ act: "rename", icon: "pencil", key: "ht.rm_rename", sub: renameSub(x) });
     if (x.bot_id && x.ai_allowed !== false) {
       // Same three modes as the "Who replies" bar of the chat (Chatbot v5): A.I. replies, A.I. drafts and I approve, I reply.
       var mode = x.mode === "human" ? "human" : x.mode === "draft" ? "draft" : "ai";
@@ -253,7 +269,7 @@
   window.JavisConvFilters = {
     emptyState: emptyState, sanitize: sanitize, load: load, save: save, activeCount: activeCount, query: query,
     tagChips: tagChips, tagChip: tagChip, tagColor: tagColor,
-    TAG_COLORS: TAG_COLORS, rowMenuItems: rowMenuItems, infoActItems: infoActItems, rowMenuHtml: rowMenuHtml, chatKind: chatKind, platformActs: platformActs, tagMenuHtml: tagMenuHtml, WHOS: WHOS,
+    TAG_COLORS: TAG_COLORS, rowMenuItems: rowMenuItems, infoActItems: infoActItems, renameHint: renameHint, rowMenuHtml: rowMenuHtml, chatKind: chatKind, platformActs: platformActs, tagMenuHtml: tagMenuHtml, WHOS: WHOS,
     KINDS: KINDS,
   };
 })();

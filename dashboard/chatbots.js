@@ -183,6 +183,7 @@
       _bots = d.bots || [];
       _mucDS = d.muc_quyen || [];
       _kenhDS = d.kenh || [];
+      if (window.Icons && Icons.learnChannels) Icons.learnChannels(_kenhDS);
       _tkRanh = d.tai_khoan || [];
       _tkBan = d.tai_khoan_ban || [];
       var vet = JSON.stringify(_bots);
@@ -722,23 +723,6 @@
     } catch (e) { return []; }
   }
 
-  // Vai trò dài thì <option> tràn ngang khỏi hộp và không xuống dòng được (giới hạn của thẻ
-  // select gốc). Cắt ngắn là cách duy nhất chắc chắn; tên Agent luôn giữ đủ.
-  function optAgent(a, slugDangChon) {
-    var vai = String(a.role || "").trim();
-    if (vai.length > 34) vai = vai.slice(0, 34).trim() + "…";
-    // data-name/data-desc carry the full text for the searchable picker (agent-picker.js), which replaces the
-    // native list on screen; the short text above only shows if that script is missing.
-    return '<option value="' + esc(a.slug) + '"' + (a.slug === slugDangChon ? " selected" : "") +
-           ' data-name="' + esc(a.name || a.slug) + '" data-desc="' + esc(String(a.role || "").trim()) + '"' +
-           '>' + esc(a.name) + (vai ? " - " + esc(vai) : "") + '</option>';
-  }
-
-  function htmlAgent(ds, slugDangChon) {
-    return ds.length ? ds.map(function (a) { return optAgent(a, slugDangChon); }).join("")
-                     : '<option value="">' + esc(window.t("cb.khong_agent")) + '</option>';
-  }
-
   // ===== Thành phần dùng chung của form và thẻ (0.64.85) =====================================
   // Form đi theo bốn phần: Bot là ai, Bot trả lời ai, Bot dựa vào đâu để trả lời, Bot được làm gì.
   // Mỗi phần một tiêu đề có icon, mỗi lựa chọn ngắn là một nút bấm chọn một thay cho ô xổ xuống kèm
@@ -893,6 +877,7 @@
       try {
         var d = await api("/chatbots?brain=" + encodeURIComponent(brain()));
         _kenhDS = d.kenh || _kenhDS;
+        if (window.Icons && Icons.learnChannels) Icons.learnChannels(_kenhDS);
         _tkRanh = d.tai_khoan || [];
         _tkBan = d.tai_khoan_ban || _tkBan;
       } catch (e) {}
@@ -930,6 +915,10 @@
     // "Tự động hóa tất cả" không phải một giá trị lưu riêng: nó là "mọi cuộc chat" cộng "tự đánh giá" gộp làm MỘT cú chọn
     // (lưu xuống vẫn là audience=all, reply_when=auto), nên bot đã cài như vậy từ trước tự hiện đúng thẻ này.
     var card0 = (aud0 === "all" && rw0 === "auto") ? "auto" : aud0;
+    // "Hard question in a private chat: stay quiet and tell me" (issue #1864), a tick of its own on every bot. A bot never
+    // saved with it shows what it does today: on in "Tự đánh giá", off otherwise.
+    var esc0 = b ? (b.escalate_private != null ? !!b.escalate_private : b.reply_when === "auto") : false;
+    var escTouched = false;
     var RP = window.JavisReplyPolicy;      // bộ phán xử hội thoại nhóm (0.65.0), file chatbots-reply-policy.js
     // Người/nhóm ĐANG được chọn (sự thật của form). Danh sách cuộc chat từ server chỉ là nguồn để
     // chọn; tick hay bỏ tick sửa ở đây, và lúc Lưu mới đổ ra hai danh sách groups/people.
@@ -960,18 +949,18 @@
 
         // ---------------------------------------------------------------- BƯỚC 2: cài đặt bot
         '<div class="cb-b" id="cbB2">' +
-          '<div class="cb-tom" id="cbTom"></div>' +
+          // Where the bot answers (step 1), with the way back to change it (`veTom`). Re-laid out 2026-12-04: a section
+          // header with Change on the right and one tidy chip per account, instead of a grey line that wrapped anywhere.
+          '<div class="cb-sec cb-sec0 cb-tom" id="cbTom"></div>' +
 
-          // 1. Bot là ai
-          '<div class="cb-sec cb-sec0">' + secH("bot", "cb2.s_ai") +
-            '<input id="cbName" value="' + esc(b ? b.name : "") + '" placeholder="' +
-              esc(window.t("cb.ph_ten")) + '">' +
-            '<div class="cb-row cb-row-ag">' +
-              '<select id="cbAgent">' + htmlAgent(agents, (b && (b.agent || {}).slug) || "") + '</select>' +
-              '<button class="s-btn-ghost" id="cbNewAgent" type="button">' + ic("plus") + ' ' +
-                esc(window.t("cb.tao_agent")) + '</button>' +
-            '</div>' +
-            '<div class="cb-hint">' + esc(window.t("cb2.s_ai_hint", { brain: br })) + '</div>' +
+          // 1. Partner (2026-12-04, was "Bot là ai"): the partner IS the bot's identity, so there is no name to type any
+          // more: the bot takes the partner's name. Nothing is picked in advance on a new bot (the 28/11 rule), and a bot
+          // cannot be created until one is: "+ Choose a partner" opens a search over the brain's partners (`drawAgPick`).
+          '<div class="cb-sec" id="cbAgSec">' + voiInfo(secH("user-round", "cb2.s_ai")) +
+            infoBody(esc(window.t("cb2.s_ai_hint", { brain: br }))) +
+            '<input type="hidden" id="cbAgent" value="' + esc((b && (b.agent || {}).slug) || "") + '">' +
+            '<div id="cbAgPick"></div>' +
+            '<div class="cb-ag-need" id="cbAgNeed" hidden>' + esc(window.t("cb2.ag_need")) + '</div>' +
           '</div>' +
 
           // 2. Bot trả lời ai
@@ -1055,8 +1044,40 @@
                 esc(b && b.nhuong_tay_phut != null ? String(b.nhuong_tay_phut) : "") + '"></label>' +
             '</div>' +
             infoBody(esc(window.t("cb.hint_nhuong_tay"))) +
+            // Issue #1873: seconds a customer must be quiet in a private chat before the bot answers, on every channel, so
+            // three quick messages get one reply. Blank = not set (5 seconds), 0 = answer each message at once.
+            '<div class="cb-gio-truc">' +
+              '<label for="cbQuietWait">' + esc(window.t("cb.quiet_wait")) + infoBtn() +
+                ' <input type="number" id="cbQuietWait" min="0" max="60" step="1" style="width:8em" placeholder="' + esc(window.t("cb.ph_quiet_wait")) + '" value="' +
+                esc(b && b.quiet_wait_s != null ? String(b.quiet_wait_s) : "") + '"></label>' +
+            '</div>' +
+            infoBody(esc(window.t("cb.hint_quiet_wait"))) +
+            // Random reply time (2026-12-04): the bot waits a random number of seconds in this range before it sends, so
+            // replies read like a person and the platform sees no machine rhythm. Blank = 3 to 10, 0 and 0 = at once.
+            '<div class="cb-gio-truc cb-delay-row">' +
+              '<label for="cbDelayMin">' + esc(window.t("cb.reply_delay")) + infoBtn() + '</label>' +
+              '<div class="cb-delay">' +
+                '<input type="number" id="cbDelayMin" min="0" max="60" step="1" inputmode="numeric" placeholder="3" ' +
+                  'aria-label="' + esc(window.t("cb.reply_delay_min")) + '" value="' +
+                  esc(b && b.reply_delay_s ? String(b.reply_delay_s[0]) : "") + '">' +
+                '<span>' + esc(window.t("cb.reply_delay_to")) + '</span>' +
+                '<input type="number" id="cbDelayMax" min="0" max="60" step="1" inputmode="numeric" placeholder="10" ' +
+                  'aria-label="' + esc(window.t("cb.reply_delay_max")) + '" value="' +
+                  esc(b && b.reply_delay_s ? String(b.reply_delay_s[1]) : "") + '">' +
+                '<span>' + esc(window.t("cb.reply_delay_unit")) + '</span>' +
+              '</div>' +
+            '</div>' +
+            infoBody(esc(window.t("cb.hint_reply_delay"))) +
+            // Issue #1864: every channel, Messenger and Zalo OA included, can leave a hard private question to the owner.
+            '<label class="cb-gio-truc" for="cbEscPrivate"><input type="checkbox" id="cbEscPrivate"' +
+              (esc0 ? " checked" : "") + '> ' + esc(window.t("cb.esc_private")) + infoBtn() + '</label>' +
+            infoBody(esc(window.t("cb.hint_esc_private"))) +
+            // Issue #1996: out of quota, answer on the next model of the Models order. Off unless ticked.
+            '<label class="cb-gio-truc" for="cbQuotaFallback"><input type="checkbox" id="cbQuotaFallback"' +
+              (b && b.quota_fallback ? " checked" : "") + '> ' + esc(window.t("cb.quota_fallback")) + infoBtn() + '</label>' +
+            infoBody(esc(window.t("cb.hint_quota_fallback"))) +
             // Owner bell gap (issue #1838): minutes between two bells of one chat when the bot leaves hard messages to the
-            // owner. Only "Tự đánh giá" escalates, so the row shows only then (`veRw`). Blank = default 10, 0 = every time.
+            // owner. Shown when the bot may escalate: "Tự đánh giá" in groups, or the private tick above (`veRw`).
             '<div class="cb-gio-truc" id="cbBellBox" style="display:none">' +
               '<label for="cbBellGap">' + esc(window.t("cb.bell_gap")) + infoBtn() +
                 ' <input type="number" id="cbBellGap" min="0" max="240" step="1" style="width:8em" placeholder="' + esc(window.t("cb.ph_bell_gap")) + '" value="' +
@@ -1080,28 +1101,25 @@
             '</div>' +
           '</div>' +
 
-          // 6. Per-chat exceptions (0.172.0): one private chat (e.g. a family member on a personal Zalo nick) gets its
-          // own level and wait, without raising the bot that also answers strangers.
-          // Picked from the chats the inbox knows on the ticked accounts, never typed: each exception carries the
-          // channel account it lives on, so the same id on another account or channel never matches.
+          // 6. Per-chat exceptions (0.172.0; rebuilt 2026-11-28). One private chat (e.g. a family member on a personal Zalo
+          // nick) gets its own level and wait, without raising the bot that also answers strangers. Picked from the chats
+          // the inbox knows on the ticked accounts, never typed: each exception carries the channel account it lives on.
+          // Owner 28/11: nothing may be pre-picked. No dropdown any more: "Add a chat" opens a search with a result list,
+          // one tap on a row adds it (the 21/11 anti-misclick pattern); a saved row does nothing on tap, only its X removes.
           '<div class="cb-sec">' + voiInfo(secH("user", "cb.s_ngoai_le")) +
-            '<div class="cb-pk">' +
-              '<div class="cb-pk-body" id="cbNlList"></div>' +
-              '<div class="cb-pk-add">' +
-                '<input id="cbNlQ" class="cb-pk-q" placeholder="' + esc(window.t("cb2.pk_tim")) + '">' +
-                '<select id="cbNlPick"></select>' +
-                '<button type="button" class="s-btn-ghost" id="cbNlAdd">' + esc(window.t("cb2.pk_them")) + '</button>' +
-              '</div>' +
-            '</div>' +
             infoBody(esc(window.t("cb.hint_ngoai_le"))) +
-          '</div>' +
-
-          // 7. Staff contact (2026-11-26, server/staff_requests.py): the ONE chat the bot asks when only a person knows
-          // the answer. One field, picked from the chats the inbox knows on the ticked personal Zalo / Telegram accounts.
-          '<div class="cb-sec">' + voiInfo(secH("headset", "cb.s_staff")) +
-            '<select id="cbStaff" class="cb-staff" aria-label="' + esc(window.t("cb.s_staff")) + '"></select>' +
-            '<div class="cb-hint" id="cbStaffNote" hidden></div>' +
-            infoBody(esc(window.t("cb.hint_staff"))) +
+            '<div class="cb-nl-list" id="cbNlList"></div>' +
+            '<button type="button" class="s-btn-ghost cb-nl-open" id="cbNlOpen">' + ic("plus") + ' ' +
+              esc(window.t("cb.nl_add")) + '</button>' +
+            '<div class="cb-nl-find" id="cbNlFind" hidden>' +
+              '<div class="cb-nl-bar">' + ic("search") +
+                '<input type="text" id="cbNlQ" class="cb-nl-q" autocomplete="off" enterkeyhint="search" placeholder="' +
+                  esc(window.t("cb.nl_find_ph")) + '" aria-label="' + esc(window.t("cb.nl_find_ph")) + '">' +
+                '<button type="button" class="cb-nl-close" id="cbNlClose" title="' + esc(window.t("cb.nl_close")) +
+                  '" aria-label="' + esc(window.t("cb.nl_close")) + '">' + ic("x") + '</button>' +
+              '</div>' +
+              '<div class="cb-nl-res" id="cbNlRes" role="list"></div>' +
+            '</div>' +
           '</div>' +
 
           // No language picker since 2026-11-15 (owner): the bot answers each customer in the language they write.
@@ -1121,16 +1139,123 @@
     var dong = function () { if (box.parentNode) box.parentNode.removeChild(box); };
     box.onmousedown = function (e) { if (e.target === box) dong(); };
 
-    // Searchable agent picker instead of the native list of "name - truncated role" lines (owner, 25/10/2026).
-    if (window.JavisAgentPicker) {
-      window.JavisAgentPicker.enhance(box.querySelector("#cbAgent"), { title: window.t("ap.title") });
+    // ---- Partner (2026-12-04). The hidden #cbAgent holds the chosen slug; everything else is drawn here from `agents`.
+    // Nothing is chosen on a new bot. "+ Choose a partner" opens a search (name, role or slug, diacritics ignored, the
+    // same matching as agent-picker.js) with one row per partner: face, name, role; one tap picks and closes. The
+    // chosen partner is a card with Change, never a dropdown that looks already decided.
+    var agOpen = false, agQuery = "";
+    function agentOf(slug) { return agents.filter(function (a) { return a.slug === slug; })[0] || null; }
+    function agFace(a, size) {
+      var A = window.JavisAvatar;
+      if (a && a.slug && A && A.html) {
+        try { return A.html({ slug: a.slug, avatar: a.avatar || undefined }, size, "idle"); } catch (e) { /* letter */ }
+      }
+      return '<span class="cb-nl-av">' + esc((String((a && (a.name || a.slug)) || "?").trim()[0] || "?").toUpperCase()) +
+        '</span>';
     }
-
-    // Sang thẳng trang Cộng sự. Đóng form trước để quay lại không bị hai lớp modal chồng nhau.
-    box.querySelector("#cbNewAgent").onclick = function () {
-      dong();
-      try { window.JavisNav.go("workspace"); } catch (e) {}
-    };
+    function agMatches(q) {
+      var AP = window.JavisAgentPicker;
+      if (!AP || !AP.filterItems) return agents.slice();
+      var items = agents.map(function (a) { return { value: a.slug, name: a.name || a.slug, desc: a.role || "", a: a }; });
+      return AP.filterItems(items, q).map(function (it) { return it.a; });
+    }
+    function drawAgResults() {
+      var out = box.querySelector("#cbAgRes");
+      if (!out) return;
+      var cur = box.querySelector("#cbAgent").value;
+      var ds = agMatches(agQuery).filter(function (a) { return a.slug !== cur; });
+      var rows = ds.map(function (a) {
+        return '<div role="listitem"><button type="button" class="cb-nl-hit cb-ag-hit" data-slug="' + esc(a.slug) +
+          '" aria-label="' + esc(window.t("cb2.ag_pick_ten", { name: a.name || a.slug })) + '">' +
+          '<span class="cb-ag-face">' + agFace(a, 36) + '</span>' +
+          '<span class="cb-nl-who"><span class="cb-nl-name">' + esc(a.name || a.slug) + '</span>' +
+            (a.role ? '<small>' + esc(a.role) + '</small>' : '') + '</span></button></div>';
+      }).join("");
+      var empty = !agents.length ? window.t("cb2.ag_none")
+        : !ds.length ? (agQuery ? window.t("cb2.ag_none_q", { q: agQuery }) : window.t("cb2.ag_only_one")) : "";
+      // Making a partner is always the last row: the Partners page, the form closes first (no two modals stacked).
+      out.innerHTML = (empty ? '<div class="cb-nl-empty">' + esc(empty) + '</div>' : rows) +
+        '<div role="listitem"><button type="button" class="cb-nl-hit cb-ag-new" id="cbNewAgent">' +
+          '<span class="cb-nl-plus">' + ic("plus") + '</span>' +
+          '<span class="cb-nl-who"><span class="cb-nl-name">' + esc(window.t("cb.tao_agent")) + '</span>' +
+            '<small>' + esc(window.t("cb2.ag_new_sub")) + '</small></span></button></div>';
+      out.querySelectorAll(".cb-ag-hit").forEach(function (h) {
+        h.onclick = function () { pickAgent(h.dataset.slug); };
+      });
+      out.querySelector("#cbNewAgent").onclick = function () {
+        dong();
+        try { window.JavisNav.go("workspace"); } catch (e) {}
+      };
+    }
+    function drawAgPick() {
+      var host = box.querySelector("#cbAgPick");
+      var slug = box.querySelector("#cbAgent").value;
+      var a = agentOf(slug);
+      var card = slug ? '<div class="cb-ag-card">' +
+          '<span class="cb-ag-face">' + agFace(a || { slug: slug, name: slug }, 44) + '</span>' +
+          '<span class="cb-nl-who"><span class="cb-nl-name">' + esc(a ? (a.name || slug) : slug) + '</span>' +
+            '<small' + (a ? '' : ' class="cb-warn"') + '>' + esc(a ? (a.role || "") : window.t("cb2.ag_missing")) +
+            '</small></span>' +
+          (agOpen ? '' : '<button type="button" class="s-btn-ghost cb-ag-doi" id="cbAgDoi">' + esc(window.t("cb.doi")) +
+            '</button>') +
+        '</div>' : '';
+      host.innerHTML = card + (agOpen
+        ? '<div class="cb-nl-find cb-ag-find">' +
+            '<div class="cb-nl-bar">' + ic("search") +
+              '<input type="text" id="cbAgQ" class="cb-nl-q" autocomplete="off" enterkeyhint="search" placeholder="' +
+                esc(window.t("cb2.ag_find_ph")) + '" aria-label="' + esc(window.t("cb2.ag_find_ph")) + '">' +
+              '<button type="button" class="cb-nl-close" id="cbAgClose" title="' + esc(window.t("cb.nl_close")) +
+                '" aria-label="' + esc(window.t("cb.nl_close")) + '">' + ic("x") + '</button>' +
+            '</div>' +
+            '<div class="cb-nl-res" id="cbAgRes" role="list"></div>' +
+          '</div>'
+        : (slug ? '' : '<button type="button" class="s-btn-ghost cb-nl-open" id="cbAgOpen">' + ic("plus") + ' ' +
+            esc(window.t("cb2.ag_choose")) + '</button>'));
+      var open = host.querySelector("#cbAgOpen") || host.querySelector("#cbAgDoi");
+      if (open) open.onclick = function () { openAgSearch(); };
+      var q = host.querySelector("#cbAgQ");
+      if (q) {
+        q.value = agQuery;
+        q.oninput = function () { agQuery = this.value.trim(); drawAgResults(); };
+        q.onkeydown = function (ev) {
+          // Esc closes the search, not the whole form; Enter picks the first match and never submits.
+          if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeAgSearch(); }
+          else if (ev.key === "Enter") {
+            ev.preventDefault();
+            var first = box.querySelector("#cbAgRes .cb-ag-hit");
+            if (first) pickAgent(first.dataset.slug);
+          }
+        };
+        host.querySelector("#cbAgClose").onclick = function () { closeAgSearch(); };
+        drawAgResults();
+      }
+      syncCreateReady();
+    }
+    function openAgSearch() {
+      agOpen = true;
+      agQuery = "";
+      drawAgPick();
+      var q = box.querySelector("#cbAgQ");
+      if (q) q.focus();
+    }
+    function closeAgSearch() {
+      agOpen = false;
+      drawAgPick();
+      var back = box.querySelector("#cbAgOpen") || box.querySelector("#cbAgDoi");
+      if (back) back.focus();
+    }
+    function pickAgent(slug) {
+      box.querySelector("#cbAgent").value = slug || "";
+      box.querySelector("#cbAgNeed").hidden = true;
+      agOpen = false;
+      drawAgPick();
+    }
+    // No partner yet: the Create button stays readable but dimmed, and pressing it says why (`luu`), never silent.
+    function syncCreateReady() {
+      var nextButton = box.querySelector("#cbTien");
+      if (nextButton) nextButton.classList.toggle("is-wait", buoc === 2 && !box.querySelector("#cbAgent").value);
+    }
+    drawAgPick();
 
     function giaTri(ten) {
       var n = box.querySelector('input[name="' + ten + '"]:checked');
@@ -1300,139 +1425,137 @@
       vePk();
     };
 
-    // ---- Per-chat exceptions (0.172.0): rows {account_id, chat_id, ten, muc_quyen, cho_giay}
-    var nlDs = ((b && b.ngoai_le) || []).map(function (e) { return Object.assign({}, e); });
-    var nlChats = [], nlQ = "", nlSeq = 0, nlHen = null;
-    function nlKhoa(e) { return e.account_id + "\n" + e.chat_id; }
-    function nlTenTk(aid) {
+    // ---- Per-chat exceptions (0.172.0, rebuilt 2026-11-28): rows {account_id, chat_id, ten, muc_quyen, cho_giay}
+    var excRows = ((b && b.ngoai_le) || []).map(function (e) { return Object.assign({}, e); });
+    var excChats = [], excQuery = "", excSeq = 0, excTimer = null, excBusy = false, excFlash = "";
+    function excKey(e) { return e.account_id + "\n" + e.chat_id; }
+    function accountName(aid) {
       var a = tkDangChon().filter(function (x) { return x.id === aid; })[0];
       return a ? (a.ten || a.id) : aid;
     }
-    function veNl() {
+    // The saved exceptions. The row itself does nothing: only its X removes, so a stray tap never drops one.
+    function drawExceptions() {
       var list = box.querySelector("#cbNlList");
       var muc = _mucDS.length ? _mucDS : [{ id: "suggest", nhan: window.t("cb.muc_chi_doc") }];
-      list.innerHTML = nlDs.length ? nlDs.map(function (e, i) {
-        return '<div class="cb-pk-li" data-i="' + i + '"><span class="cb-pk-n">' + esc(e.ten || e.chat_id) +
-          ' <small>' + esc(nlTenTk(e.account_id)) + '</small></span>' +
-          '<select class="cb-nl-muc">' + muc.map(function (m) {
-            return '<option value="' + esc(m.id) + '"' + (m.id === e.muc_quyen ? " selected" : "") + '>' + esc(m.nhan) + '</option>';
-          }).join("") + '</select>' +
-          '<input class="cb-nl-cho" type="number" min="0" max="60" style="width:70px" placeholder="' +
-            esc(window.t("cb.ph_nl_cho")) + '" value="' + (e.cho_giay == null ? "" : esc(String(e.cho_giay))) + '">' +
-          '<button type="button" class="s-btn-ghost cb-nl-xoa">' + esc(window.t("cb.nl_bo")) + '</button></div>';
-      }).join("") : '<div class="cb-pk-rong">' + esc(window.t("cb.nl_rong")) + '</div>';
-      list.querySelectorAll(".cb-pk-li").forEach(function (r) {
-        var e = nlDs[+r.dataset.i];
+      list.innerHTML = excRows.map(function (e, i) {
+        var name = e.ten || e.chat_id;
+        return '<div class="cb-nl-row' + (excKey(e) === excFlash ? " is-new" : "") + '" data-i="' + i + '">' +
+          '<div class="cb-nl-top"><span class="cb-nl-who"><span class="cb-nl-name">' + esc(name) + '</span>' +
+            '<small>' + esc(accountName(e.account_id)) + '</small></span>' +
+            '<button type="button" class="cb-nl-x" title="' + esc(window.t("cb.nl_bo_ten", { name: name })) +
+              '" aria-label="' + esc(window.t("cb.nl_bo_ten", { name: name })) + '">' + ic("x") + '</button></div>' +
+          '<div class="cb-nl-ctl">' +
+            '<label class="cb-nl-f"><span>' + esc(window.t("cb.nl_muc")) + '</span><select class="cb-nl-muc">' +
+              muc.map(function (m) {
+                return '<option value="' + esc(m.id) + '"' + (m.id === e.muc_quyen ? " selected" : "") + '>' + esc(m.nhan) + '</option>';
+              }).join("") + '</select></label>' +
+            '<label class="cb-nl-f cb-nl-f-cho"><span>' + esc(window.t("cb.ph_nl_cho")) + '</span>' +
+              '<input class="cb-nl-cho" type="number" min="0" max="60" inputmode="numeric" placeholder="' +
+              esc(window.t("cb.nl_cho_ph")) + '" value="' + (e.cho_giay == null ? "" : esc(String(e.cho_giay))) + '"></label>' +
+          '</div></div>';
+      }).join("");
+      list.hidden = !excRows.length;
+      list.querySelectorAll(".cb-nl-row").forEach(function (r) {
+        var e = excRows[+r.dataset.i];
         r.querySelector(".cb-nl-muc").onchange = function () { e.muc_quyen = this.value; };
         r.querySelector(".cb-nl-cho").oninput = function () {
           var v = this.value.trim();
           e.cho_giay = v === "" ? null : +v;
         };
-        r.querySelector(".cb-nl-xoa").onclick = function () { nlDs.splice(+r.dataset.i, 1); veNl(); veNlPick(); };
+        r.querySelector(".cb-nl-x").onclick = function () {
+          excRows.splice(+r.dataset.i, 1);
+          excFlash = "";
+          drawExceptions();
+          drawExcResults();
+        };
       });
     }
-    function veNlPick() {
-      var co = {};
-      nlDs.forEach(function (e) { co[nlKhoa(e)] = true; });
-      var ds = nlChats.filter(function (c) { return !co[nlKhoa({ account_id: c.tk, chat_id: c.id })]; });
-      box.querySelector("#cbNlPick").innerHTML = ds.length ? ds.map(function (c) {
-        return '<option value="' + esc(c.tk + "\n" + c.id) + '">' + esc((c.ten || c.id) + " · " + nlTenTk(c.tk)) + '</option>';
-      }).join("") : '<option value="">' + esc(window.t("cb2.pk_rong")) + '</option>';
+    // The search results: chats not added yet, each one tap to add (marked with a +).
+    function drawExcResults() {
+      var out = box.querySelector("#cbNlRes");
+      var have = {};
+      excRows.forEach(function (e) { have[excKey(e)] = true; });
+      var ds = excChats.filter(function (c) { return !have[excKey({ account_id: c.tk, chat_id: c.id })]; });
+      var manyAccounts = tkDangChon().length > 1;
+      var emptyText = !tkDangChon().length ? window.t("cb.nl_no_acc")
+        : excBusy ? window.t("cb2.pk_dang_tai")
+        // Chats found but every one is already an exception: say so, not "nobody" or "they must message first".
+        : !ds.length && excChats.length ? window.t(excQuery ? "cb.nl_already" : "cb.nl_all_added")
+        : !ds.length ? (excQuery ? window.t("cb.nl_none_q", { q: excQuery }) : window.t("cb.nl_none")) : "";
+      out.innerHTML = emptyText ? '<div class="cb-nl-empty">' + esc(emptyText) + '</div>' : ds.map(function (c) {
+        var name = c.ten || c.id;
+        var sub = [manyAccounts ? accountName(c.tk) : "", c.luc ? gioNgan(c.luc) : ""].filter(Boolean).join(" · ");
+        return '<div role="listitem"><button type="button" class="cb-nl-hit" data-k="' + esc(c.tk + "\n" + c.id) +
+          '" aria-label="' + esc(window.t("cb.nl_add_ten", { name: name })) + '">' +
+          '<span class="cb-nl-av">' + esc((name.trim()[0] || "?").toUpperCase()) + '</span>' +
+          '<span class="cb-nl-who"><span class="cb-nl-name">' + esc(name) + '</span>' +
+            (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+          '<span class="cb-nl-plus">' + ic("plus") + '</span></button></div>';
+      }).join("");
+      out.querySelectorAll(".cb-nl-hit").forEach(function (h) {
+        h.onclick = function () { addException(h.dataset.k); };
+      });
     }
-    async function taiNl() {
+    function addException(k) {
+      var p = String(k || "").split("\n");
+      var c = excChats.filter(function (x) { return x.tk === p[0] && x.id === p[1]; })[0];
+      if (!c || excRows.some(function (e) { return excKey(e) === k; })) return;
+      // A new row starts at the bot's own level (what the form shows now): the owner raises or lowers it on purpose.
+      excRows.push({ account_id: p[0], chat_id: p[1], ten: c.ten && c.ten !== p[1] ? c.ten : "",
+                  muc_quyen: giaTri("cbMuc") || (b && b.muc_quyen) || "suggest", cho_giay: null });
+      excFlash = k;
+      closeExcSearch();
+      drawExceptions();
+      var row = box.querySelector(".cb-nl-row.is-new");
+      if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+    }
+    async function loadExcChats() {
+      clearTimeout(excTimer);
       var ids = tkDangChon().map(function (a) { return a.id; }).join(",");
-      var lan = ++nlSeq;
-      if (!ids) { nlChats = []; veNlPick(); return; }
+      var turn = ++excSeq;
+      if (!ids) { excChats = []; excBusy = false; drawExcResults(); return; }
+      if (box.querySelector("#cbNlFind").hidden) return;      // loaded when the search opens
+      excBusy = !excChats.length;
+      if (excBusy) drawExcResults();
       try {
         var d = await api("/chatbots/chats?account_ids=" + encodeURIComponent(ids) +
-          "&chat_type=private&q=" + encodeURIComponent(nlQ) + "&limit=80");
-        if (lan !== nlSeq) return;
+          "&chat_type=private&q=" + encodeURIComponent(excQuery) + "&limit=80");
+        if (turn !== excSeq) return;
         // Private chats only, and only rows the inbox ties to an account: an exception without one never matches.
-        nlChats = (d.chats || []).filter(function (c) { return c.loai === "private" && c.tk; });
-      } catch (e) { if (lan !== nlSeq) return; nlChats = []; }
-      veNlPick();
+        excChats = (d.chats || []).filter(function (c) { return c.loai === "private" && c.tk; });
+      } catch (e) { if (turn !== excSeq) return; excChats = []; }
+      excBusy = false;
+      drawExcResults();
     }
+    function openExcSearch() {
+      box.querySelector("#cbNlFind").hidden = false;
+      box.querySelector("#cbNlOpen").hidden = true;
+      var q = box.querySelector("#cbNlQ");
+      q.value = excQuery = "";
+      excChats = [];
+      loadExcChats();
+      q.focus();
+    }
+    function closeExcSearch() {
+      ++excSeq;
+      clearTimeout(excTimer);
+      box.querySelector("#cbNlFind").hidden = true;
+      box.querySelector("#cbNlOpen").hidden = false;
+    }
+    box.querySelector("#cbNlOpen").onclick = openExcSearch;
+    box.querySelector("#cbNlClose").onclick = function () { closeExcSearch(); box.querySelector("#cbNlOpen").focus(); };
     box.querySelector("#cbNlQ").oninput = function () {
-      nlQ = this.value.trim();
-      clearTimeout(nlHen);
-      nlHen = setTimeout(taiNl, 250);
+      excQuery = this.value.trim();
+      ++excSeq;
+      clearTimeout(excTimer);
+      excTimer = setTimeout(loadExcChats, 250);
     };
-    box.querySelector("#cbNlAdd").onclick = function () {
-      var v = box.querySelector("#cbNlPick").value;
-      if (!v) return;
-      var p = v.split("\n");
-      var c = nlChats.filter(function (x) { return x.tk === p[0] && x.id === p[1]; })[0] || {};
-      // A new row starts at the bot's own level: the owner raises or lowers it on purpose.
-      nlDs.push({ account_id: p[0], chat_id: p[1], ten: c.ten && c.ten !== p[1] ? c.ten : "",
-                  muc_quyen: (b && b.muc_quyen) || "suggest", cho_giay: null });
-      veNl();
-      veNlPick();
+    box.querySelector("#cbNlQ").onkeydown = function (ev) {
+      // Esc closes the search, not the whole form; Enter never submits the form from here.
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeExcSearch(); box.querySelector("#cbNlOpen").focus(); }
+      else if (ev.key === "Enter") ev.preventDefault();
     };
-    veNl();
-
-    // ---- Staff contact (2026-11-26): { account_id, chat_id, chat_type, name } or null. The saved chat stays listed even
-    // when the page of chats does not bring it. The server offers `ask_staff` only at Full power, so below that a short
-    // line under the field says why it would not work yet.
-    var STAFF_CHANNELS = ["zalo_personal", "telegram"];
-    var staffCur = (b && b.staff_contact && b.staff_contact.chat_id) ? Object.assign({}, b.staff_contact) : null;
-    var staffChats = [], staffSeq = 0;
-    function staffAccounts() {
-      return tkDangChon().filter(function (a) { return STAFF_CHANNELS.indexOf(a.channel) >= 0; });
-    }
-    function staffKey(aid, cid) { return aid + "\n" + cid; }
-    function drawStaff() {
-      var sel = box.querySelector("#cbStaff");
-      var accs = staffAccounts(), on = {};
-      accs.forEach(function (a) { on[a.id] = true; });
-      var rows = staffChats.filter(function (c) { return on[c.tk]; });
-      var cur = staffCur && on[staffCur.account_id] ? staffKey(staffCur.account_id, staffCur.chat_id) : "";
-      if (cur && !rows.some(function (c) { return staffKey(c.tk, c.id) === cur; })) {
-        rows.unshift({ tk: staffCur.account_id, id: staffCur.chat_id, ten: staffCur.name, loai: staffCur.chat_type });
-      }
-      sel.innerHTML = '<option value="">' + esc(window.t("cb.staff_none")) + '</option>' + rows.map(function (c) {
-        var k = staffKey(c.tk, c.id);
-        var label = (c.ten || c.id) + (c.loai === "group" ? " · " + window.t("cb.staff_group") : "") +
-          (accs.length > 1 ? " · " + nlTenTk(c.tk) : "");
-        return '<option value="' + esc(k) + '"' + (k === cur ? " selected" : "") + '>' + esc(label) + '</option>';
-      }).join("");
-      sel.disabled = !accs.length;
-      drawStaffNote();
-    }
-    function drawStaffNote() {
-      var note = box.querySelector("#cbStaffNote");
-      var msg = !staffAccounts().length ? window.t("cb.staff_no_channel")
-        : (box.querySelector("#cbStaff").value && (giaTri("cbMuc") || "suggest") !== "full") ? window.t("cb.staff_need_full")
-        : "";
-      note.textContent = msg;
-      note.hidden = !msg;
-    }
-    async function loadStaff() {
-      var ids = staffAccounts().map(function (a) { return a.id; }).join(",");
-      var turn = ++staffSeq;
-      if (!ids) { staffChats = []; drawStaff(); return; }
-      try {
-        var d = await api("/chatbots/chats?account_ids=" + encodeURIComponent(ids) + "&limit=200");
-        if (turn !== staffSeq) return;
-        // Only rows the inbox ties to an account: the contact is scoped to the account it lives on.
-        staffChats = (d.chats || []).filter(function (c) { return c.tk; });
-      } catch (e) { if (turn !== staffSeq) return; staffChats = []; }
-      drawStaff();
-    }
-    box.querySelector("#cbStaff").onchange = function () {
-      var v = this.value;
-      if (!v) {
-        staffCur = null;
-      } else {
-        var p = v.split("\n");
-        var c = staffChats.filter(function (x) { return x.tk === p[0] && x.id === p[1]; })[0] ||
-          (staffCur && staffCur.account_id === p[0] && staffCur.chat_id === p[1]
-            ? { ten: staffCur.name, loai: staffCur.chat_type } : {});
-        staffCur = { account_id: p[0], chat_id: p[1], chat_type: c.loai === "group" ? "group" : "private",
-                     name: c.ten && c.ten !== p[1] ? c.ten : "" };
-      }
-      drawStaffNote();
-    };
-    box.querySelectorAll('input[name="cbMuc"]').forEach(function (i) { i.addEventListener("change", drawStaffNote); });
+    drawExceptions();
 
     // ---- Chế độ lên tiếng trong nhóm
     var RW_H = { mention: "cb2.rw_mention_h", auto: "cb2.rw_auto_h", always: "cb2.rw_always_h" };
@@ -1453,10 +1576,15 @@
       var rpBox = box.querySelector("#cbRpBox");
       if (rpBox) rpBox.style.display = v === "auto" ? "" : "none";
       // The bell gap only matters when the bot may leave a message to the owner, i.e. in "Tự đánh giá".
+      var escBox = box.querySelector("#cbEscPrivate");
+      // Picking "Tự động hóa tất cả" used to switch private escalation on by itself: keep that until the owner touches the tick.
+      if (escBox && !escTouched && tuDong) escBox.checked = true;
       var bellBox = box.querySelector("#cbBellBox");
-      if (bellBox) bellBox.style.display = v === "auto" && coNhomForm() ? "" : "none";
+      if (bellBox) bellBox.style.display = (v === "auto" && coNhomForm()) || (escBox && escBox.checked) ? "" : "none";
     }
     box.querySelectorAll('input[name="cbRw"]').forEach(function (i) { i.onchange = veRw; });
+    var escTick = box.querySelector("#cbEscPrivate");
+    if (escTick) escTick.addEventListener("change", function () { escTouched = true; veRw(); });
 
     // ---- Bot trả lời ai: ba thẻ quyết định ô chọn nào hiện, và chữ của ô đó
     function apGoiY() {
@@ -1537,14 +1665,19 @@
       var t = box.querySelector("#cbTom");
       if (!t) return;
       var ds = tkDangChon();
-      t.innerHTML = '<span class="cb-tom-l">' + esc(window.t("cb.tra_loi_o")) + '</span> ' +
-        (ds.length ? ds.map(function (a) {
+      // 2026-12-04: a section like the others (icon, title, count) with Change at the right of its header, then one
+      // chip per account that wraps as a whole, never mid-chip. Before, a grey line ran label, accounts and Change
+      // together and broke anywhere.
+      t.innerHTML = voiInfo(secH("message-circle", "cb.tra_loi_o"),
+          (ds.length > 1 ? '<span class="cb-tom-n">' + ds.length + '</span>' : '') +
+          '<button type="button" class="s-btn-ghost cb-doi-tk">' + esc(window.t("cb.doi")) + '</button>') +
+        '<div class="cb-tom-ds">' + (ds.length ? ds.map(function (a) {
           // Tên KÊNH đi kèm tên tài khoản (0.102.1): Zalo Bot và Zalo cá nhân dùng chung một logo, mà hai kênh
           // khác nhau đúng ở chỗ có nhóm hay không, nên chỉ nhìn logo thì không hiểu vì sao mục nhóm biến mất.
-          return '<span class="cb-kenh-chip">' + logoKenh(a.channel) + " " + esc(a.ten) +
-                 ' <span class="cb-tom-kenh">· ' + esc(kenhCua(a.channel).nhan) + "</span></span>";
-        }).join(" ") : '<span class="cb-warn">' + esc(window.t("cb.chua_chon_tk")) + '</span>') +
-        ' <button type="button" class="cb-doi-tk">' + esc(window.t("cb.doi")) + '</button>';
+          return '<span class="cb-kenh-chip cb-tom-chip">' + logoKenh(a.channel) +
+                 '<span class="cb-tom-ten">' + esc(a.ten) + '</span>' +
+                 '<span class="cb-tom-kenh">' + esc(kenhCua(a.channel).nhan) + "</span></span>";
+        }).join("") : '<span class="cb-warn">' + esc(window.t("cb.chua_chon_tk")) + '</span>') + '</div>';
       var nut = t.querySelector(".cb-doi-tk");
       if (nut) nut.onclick = function () { veBuoc(1); };
     }
@@ -1552,12 +1685,11 @@
     // Nối lại sự kiện cho danh sách tài khoản: nó được vẽ lại sau mỗi lần nối kênh mới.
     function noiTK() {
       box.querySelectorAll(".cb-tk-o").forEach(function (n) {
-        n.onchange = function () { apDoiTuong(); veTom(); taiNl(); loadStaff(); };
+        n.onchange = function () { apDoiTuong(); veTom(); loadExcChats(); };
       });
       apDoiTuong();
       veTom();
-      taiNl();
-      loadStaff();
+      loadExcChats();
     }
     noiTK();
 
@@ -1590,6 +1722,7 @@
       var xong = box.querySelector("#cbTaoXong");
       if (xong) xong.style.display = n === 2 ? "" : "none";
       if (n === 2) veTom();
+      syncCreateReady();
       box.querySelector(".cb-form").scrollTop = 0;
     }
     box.querySelector("#cbTien").onclick = function () { if (buoc === 1) sangBuoc2(); else luu(); };
@@ -1598,21 +1731,32 @@
     // Không có tài khoản nào thì bước 2 vô nghĩa: bot tạo ra không có chỗ nào để trả lời.
     function sangBuoc2() {
       if (!tkDangChon().length) return alert(window.t("cb.chon_tai_khoan"));
-      var ten = box.querySelector("#cbName");
-      // Gợi tên từ tài khoản vừa chọn: gõ lại đúng cái tên vừa đọc ở bước trước là việc thừa.
-      if (!ten.value.trim()) ten.value = (tkDangChon()[0] || {}).ten || "";
       veBuoc(2);
     }
 
     async function luu() {
-      var ten = box.querySelector("#cbName").value.trim();
       var ag = box.querySelector("#cbAgent").value;
       var muc = giaTri("cbMuc") || "suggest";
       var ack = box.querySelector("#cbAck");
       var ids = tkDangChon().map(function (a) { return a.id; });
       if (!ids.length) { veBuoc(1); return alert(window.t("cb.chon_tai_khoan")); }
-      if (!ten) return alert(window.t("cb.nhap_ten"));
-      if (!ag) return alert(window.t("cb.chon_agent"));
+      if (!ag) {
+        // No partner, no bot (2026-12-04): show why right at the partner section and open its search.
+        box.querySelector("#cbAgNeed").hidden = false;
+        var sec = box.querySelector("#cbAgSec");
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "center" });
+        if (!agOpen) openAgSearch();
+        return;
+      }
+      // The bot carries its partner's name (2026-12-04, no name box any more). A partner that vanished from the
+      // brain keeps the name the bot already had. Editing a bot whose partner stays keeps its name: Zalo group tags
+      // and name calls are matched against it (zalo_bot._ten_tag, the reply judge). A new partner brings its own
+      // name, and the server keeps the old one as a call name (`old_name_as_alias`, chatbot_store.update_bot) so
+      // those tags keep reaching the bot. The form never sends reply_policy itself (test_reply_policy_ui).
+      var agMeta = agentOf(ag);
+      var partnerName = (agMeta && (agMeta.name || agMeta.slug)) || (b && b.name) || ag;
+      var keepName = !!(sua && b.name && (b.agent || {}).slug === ag);
+      var ten = keepName ? b.name : partnerName;
       // Hai lớp, cố ý: ô tick ở đây để chủ ĐỌC, và server vẫn tự chặn lần nữa nên gỡ ô này bằng devtools
       // cũng không nâng được quyền hay mở bot ra cho mọi người.
       if (mucCua(muc).can_xac_nhan && !(ack && ack.checked)) {
@@ -1635,17 +1779,25 @@
       if (!gioTu !== !gioDen) return alert(window.t("cb.gio_thieu"));
       var nhuong = ((box.querySelector("#cbNhuongTay") || {}).value || "").trim();
       if (nhuong !== "" && !(/^\d+$/.test(nhuong) && +nhuong <= 240)) return alert(window.t("cb.nhuong_tay_sai"));
+      var quiet = ((box.querySelector("#cbQuietWait") || {}).value || "").trim();
+      if (quiet !== "" && !(/^\d+$/.test(quiet) && +quiet <= 60)) return alert(window.t("cb.quiet_wait_sai"));
+      // Both blank = the default (3 to 10); otherwise two whole numbers 0-60, the first not above the second.
+      var dMin = ((box.querySelector("#cbDelayMin") || {}).value || "").trim();
+      var dMax = ((box.querySelector("#cbDelayMax") || {}).value || "").trim();
+      var isSeconds = function (v) { return /^\d+$/.test(v) && +v <= 60; };
+      if ((dMin || dMax) && !(isSeconds(dMin) && isSeconds(dMax) && +dMin <= +dMax)) return alert(window.t("cb.reply_delay_sai"));
+      var delay = dMin || dMax ? dMin + "-" + dMax : "";
       var bell = ((box.querySelector("#cbBellGap") || {}).value || "").trim();
       if (bell !== "" && !(/^\d+$/.test(bell) && +bell <= 240)) return alert(window.t("cb.bell_gap_sai"));
-      if (nlDs.some(function (e) { return e.cho_giay != null && !(e.cho_giay >= 0 && e.cho_giay <= 60 && e.cho_giay % 1 === 0); })) {
+      if (excRows.some(function (e) { return e.cho_giay != null && !(e.cho_giay >= 0 && e.cho_giay <= 60 && e.cho_giay % 1 === 0); })) {
         return alert(window.t("cb.ngoai_le_sai"));
       }
       // Same rule as the server: an exception that RAISES a chat to Can write or Full power needs a conscious yes,
       // and only that yes sends the exception's own flag (`xac_nhan_ngoai_le`), separate from the bot-level one.
       var hang = { suggest: 0, read_docs: 1, auto: 2, full: 3 }, truoc = {};
-      ((sua && b.ngoai_le) || []).forEach(function (e) { truoc[nlKhoa(e)] = e.muc_quyen; });
-      var nang = nlDs.filter(function (e) {
-        var k = nlKhoa(e);
+      ((sua && b.ngoai_le) || []).forEach(function (e) { truoc[excKey(e)] = e.muc_quyen; });
+      var nang = excRows.filter(function (e) {
+        var k = excKey(e);
         return hang[e.muc_quyen] >= 2 && hang[e.muc_quyen] > (truoc[k] in hang ? hang[truoc[k]] : -1);
       });
       if (nang.length && !confirm(window.t("cb.xn_ngoai_le", {
@@ -1659,13 +1811,15 @@
                     reply_when: co ? (the === "auto" ? "auto" : (giaTri("cbRw") || "mention")) : "mention",
                     account_ids: ids.join(","),
                     gio_truc: gioTu ? JSON.stringify({ tu: gioTu, den: gioDen }) : "",
-                    nhuong_tay_phut: nhuong, bell_gap_min: bell, ngoai_le: JSON.stringify(nlDs),
+                    nhuong_tay_phut: nhuong, bell_gap_min: bell, ngoai_le: JSON.stringify(excRows),
                     nhan_ket_ban: coZaloCaNhan() && (box.querySelector("#cbNhanKetBan") || {}).checked ? "1" : "0",
                     group_typing: (box.querySelector("#cbGroupTyping") || {}).checked === false ? "0" : "1",
-                    skip_labels: coZaloCaNhan() ? tagLuu() : "[]",
-                    // The contact only on an account still ticked; "" clears it (2026-11-26).
-                    staff_contact: staffCur && staffAccounts().some(function (a) { return a.id === staffCur.account_id; })
-                      ? JSON.stringify(staffCur) : "" };
+                    escalate_private: (box.querySelector("#cbEscPrivate") || {}).checked ? "1" : "0",
+                    quota_fallback: (box.querySelector("#cbQuotaFallback") || {}).checked ? "1" : "0",
+                    quiet_wait_s: quiet,
+                    reply_delay_s: delay,
+                    skip_labels: coZaloCaNhan() ? tagLuu() : "[]" };
+      if (sua && !keepName) chung.old_name_as_alias = "1";
       if (nang.length) chung.xac_nhan_ngoai_le = "1";
       try {
         if (sua) {

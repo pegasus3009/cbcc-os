@@ -42,9 +42,13 @@ import mcp_store
 import once_ledger
 import turn_ledger
 import scout
+import agent_recall   # javis_recall: an assistant's memory searched instead of preloaded (2026-11-27)
+import wiki_recall    # javis_wiki: the brain's wiki/ and sources/ searched instead of read whole (2026-12-03)
 import code_mode
 import delivery_ledger   # issues #1846, #1851: what a tool delivered is not sent again
 import secret_guard
+import main_prompt_rendering   # the router's fixed skill order, shared with the system prompt
+import skill_finder      # 2026-11-27: find a skill by its whole description (search, suggestions, learning)
 import skill_router
 import skill_usage
 import team_gate
@@ -443,8 +447,8 @@ def _shape_and_log(text, fn, conn, tool, scope):
 SCOUT_HINT = (" javis_scout(task): giao model nền ĐỌC dữ liệu nặng (nhiều nguồn, nhiều trang, kỳ dài) rồi chỉ trả "
               "về kết luận; gọi qua {run}.")
 # Same idea for javis_code (code_mode.py): one line, in English like every new prompt text.
-CODE_MODE_HINT = (" javis_code(code): run a read-only Python script that chains several tool reads and returns only "
-                  "what it prints; call via {run}.")
+CODE_MODE_HINT = (" javis_code(code): a Python script that chains tool reads (writes only via a Full-access custom "
+                  "API) and returns only what it prints; call via {run}.")
 
 
 def _shape_view(result, name, scope):
@@ -508,7 +512,9 @@ def _guard(ent, fn, mode):
     """Bọc 1 route entry MCP thành async call có kiểm quyền + audit."""
     conn = ent["conn"]
     tool = ent["tool"]
-    connector = mcp_catalog.get(conn.get("connector_id"))
+    # Issue #1865: a server that enforces read-only itself (Supabase with read_only=true) may run a plain SELECT.
+    connector = mcp_catalog.with_server_read_only(mcp_catalog.get(conn.get("connector_id")),
+                                                  {"url": (ent.get("spec") or {}).get("url") or conn.get("url")})
 
     async def _call(args):
         cls = mcp_catalog.classify(connector, tool, args)
@@ -565,6 +571,11 @@ def _guard(ent, fn, mode):
                        "ok": not str(result).startswith("ERROR:"), "ms": int((time.time() - t0) * 1000),
                        "err": str(result)[:200] if str(result).startswith("ERROR:") else "",
                        "args_keys": sorted((args or {}).keys()), **team_gate.audit_fields()})
+        if cls == "read" and not str(result).startswith("ERROR:"):
+            # Owner, 28/11/2026: a product photo a POS search returns to a dedicated bot's turn may be sent to that chat
+            # (bot_images.py). Reads only (a send echoes what it sent), never a link that was in the arguments.
+            import bot_images
+            bot_images.note_tool_result(result, args)
         # Lỗi từ dịch vụ trả về NGUYÊN VĂN tiếng Anh thì model phải tự đoán, và nó đoán sai:
         # vụ 2026-07-30 Google trả "The caller does not have permission", model kết luận là hub
         # của Javis chặn quyền rồi đi sửa nhầm tầng. GẮN THÊM chẩn đoán (không thay thế - giữ
@@ -1033,6 +1044,27 @@ def _list_skills(vault_root):
     return skill_router.enabled_slugs(vault_root)
 
 
+# Characters of slugs javis_use_skill's own description names (about 60 skills); the rest are counted and found
+# with find=. The system prompt's router names up to skill_router.SKILL_LIST_CHAR_BUDGET.
+SKILL_TOOL_NAMES_CHARS = 1500
+SKILL_SEARCH_LIMIT = 5
+
+
+def _skill_search_text(vault_root, query: str, lang: str = "") -> str:
+    """The answer of javis_use_skill(find=...) and of a wrong name: the skills that fit a job best, each with its
+    whole description (skill_finder.search). Blocking: call it in a thread."""
+    hits = skill_finder.search(vault_root, query, limit=SKILL_SEARCH_LIMIT, lang=lang)
+    if not hits:
+        names = ", ".join(_list_skills(vault_root)) or "(none yet)"
+        return (f"No skill matches '{query}'. Enabled skills: {names}. If none of them fits, do the job without "
+                "a skill.")
+    lines = [f"Skills for '{query}', best first. Load one with javis_use_skill(name=<slug>) only if it fits:"]
+    for h in hits:
+        label = " · ".join(x for x in (h["name"] if h["name"] != h["slug"] else "", h["group"]) if x)
+        lines.append(f"- `{h['slug']}`" + (f" ({label})" if label else "") + f": {h['description'] or '(no description)'}")
+    return "\n".join(lines)
+
+
 def _rel_trong_goc(p, vault_root, workspace_root):
     """Path of `p` relative to the brain or a working folder, or None when it sits in neither."""
     goc = [vault_root] + list(workspace_root if isinstance(workspace_root, (list, tuple)) else
@@ -1356,6 +1388,11 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
 
     async def _skill(args):
         name = str((args or {}).get("name") or "").strip()
+        find = str((args or {}).get("find") or "").strip()
+        if find or not name:
+            if not find:
+                return "ERROR: pass name=<slug> to load a skill, or find=<the job, a few words> to search for one."
+            return await asyncio.to_thread(_skill_search_text, vault_root, find, lang)
         # 2026-11-18 (section_select): a long skill built as a menu loads the parts this task needs; `section` and
         # `full` fetch more. Every doubt loads the whole skill, as before.
         want_section = str((args or {}).get("section") or "").strip()
@@ -1376,8 +1413,10 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
         except (ScopeUnavailable, AssetUnavailable, OSError, sqlite3.Error):
             return 'ERROR: task_skill_scope_unavailable'
         if asset is None:
-            return ("ERROR: không có skill đó. Skill khả dụng: "
-                    + (", ".join(_list_skills(vault_root)) or "(chưa có)"))
+            # A wrong or half-remembered slug: answer with the skills closest to it, by name and by what it says,
+            # rather than the bare list of every slug.
+            near = await asyncio.to_thread(_skill_search_text, vault_root, name.replace("-", " "), lang)
+            return (f"ERROR: no enabled skill is named '{name}'. " + near)
         base = _skill_base_line(vault_root, asset)
         text = base + asset.text[:60_000]
         _sess = section_select.session_key()
@@ -1402,6 +1441,10 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
         # loop (WebSocket/telegram poller/loop scheduler đều chạy chung loop này).
         # bump tự nuốt lỗi → sidecar hỏng không bao giờ làm gãy việc nạp skill.
         await asyncio.to_thread(skill_usage.bump, vault_root, asset.slug)
+        # Skill routing learns from what was loaded after what was suggested (skill_finder): a hit counts for the
+        # suggestion, a miss teaches the skill this turn's request. Owner turns only (session_key is "" otherwise).
+        if _sess:
+            await asyncio.to_thread(skill_finder.note_load, vault_root, asset.slug, _sess)
         try:  # 0.341.0: automatic learning remembers which skill this chat turn used
             import auto_learning
             _turn = turn_context.current() or {}
@@ -1468,28 +1511,27 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
         {"url": {"type": "string"}, "offset": {"type": "integer"},
          "limit": {"type": "integer", "description": "số ký tự, mặc định 15000, tối đa 50000"}},
         ["url"], _web_fetch)
-    # Mô tả tool = router thu nhỏ: liệt kê slug + mô tả ngắn để engine biết KHI NÀO gọi skill nào.
-    # Trần lấy từ skill_router (CHUNG với system prompt) - trước đây hub tự cắt 60, system prompt
-    # cắt 100 - người viết skill không biết mình bị chấm theo thước nào.
-    # Xếp theo mức hay dùng TRƯỚC khi cắt, rồi cắt theo cả số mục lẫn ngân sách ký tự. Cắt
-    # theo thứ tự thư mục (tức bảng chữ cái) như bản trước là để skill tên vần cuối biến mất
-    # khỏi đây trong im lặng - cùng lỗi với `main._skill_router_block`, và phải chữa ở CẢ HAI
-    # chỗ vì hai nơi này là hai bề mặt khác nhau model nhìn thấy.
+    # The tool names every skill by slug (2026-11-27), like the system prompt's router, and searches them all by
+    # their WHOLE description with find=. It no longer carries the descriptions: cut at 150 characters for 40 skills
+    # at most, that list hid half of a grown brain's skills and most of what each one does (skill_finder docstring).
     metas = skill_router.list_enabled_meta(vault_root, lang)
-    _hien, _con_lai = skill_router.cat_theo_ngan_sach(
-        skill_router.xep_theo_uu_tien(metas, vault_root))
-    listing = "; ".join(f"{s['slug']}: {(s['description'] or '')[:skill_router.SKILL_DESC_MAX]}"
-                        for s in _hien)
-    if _con_lai > 0:
-        listing += (f"; …(+{_con_lai} skill nữa không liệt kê ở đây, vẫn nạp được bằng "
-                    f"name=<slug> nếu biết tên - xem Javis/index.md)")
+    _names, _used, _left = [], 0, 0
+    for _m in main_prompt_rendering.skill_router_order(metas):
+        _slug = str(_m.get("slug") or "")
+        if _used + len(_slug) + 2 > SKILL_TOOL_NAMES_CHARS:
+            _left += 1
+            continue
+        _names.append(_slug)
+        _used += len(_slug) + 2
+    listing = ", ".join(_names) + (f" (+{_left} more: find= searches them)" if _left else "")
     add("javis_use_skill",
         "Load a skill (in-depth instructions) and FOLLOW it. Pass name=<slug> and task=<what you are about to do, in a "
         "few words, in the language of the skill's description: translate the request if needed>; a long skill may "
-        "come back as the parts this task needs, listing the rest: read one with "
-        "section=<title>, or all with full=true. Available skills (slug: description): " + (listing or "(none yet)"),
+        "come back as the parts this task needs, listing the rest: read one with section=<title>, or all with "
+        "full=true. Not sure which skill fits? Pass find=<the job, a few words, any language> instead of name: it "
+        "searches every skill by its whole description and returns the best matches. Skills: " + (listing or "(none yet)"),
         {"name": {"type": "string"}, "task": {"type": "string"}, "section": {"type": "string"},
-         "full": {"type": "boolean"}}, ["name"], _skill)
+         "full": {"type": "boolean"}, "find": {"type": "string"}}, [], _skill)
 
     # `javis_run_command` chỉ hiện khi phiên CÓ thư mục làm việc. Phiên chat thường không thấy
     # nó, nên không có chuyện một câu hỏi bình thường lại gọi được lệnh máy. Mức quyền vẫn do
@@ -1851,6 +1893,19 @@ def _hidden_hint(hidden, only_ns=None):
 _SO_KQ_DAY_DU = 3
 _MO_TA_DAY_DU = 4000
 _MO_TA_GON = 400
+# Skills a tool search also returns (2026-11-27), each with its whole description, after the tools.
+_SEARCH_SKILLS = 3
+
+
+def _skills_payload(hits) -> dict:
+    """The skills part of a tool search answer: instructions to load, not tools to run."""
+    return {"skills": [{"name": h["slug"], "group": h.get("group") or "", "description": h.get("description") or ""}
+                       for h in hits],
+            "skills_note": ("Skills are instructions, not tools: load one with javis_use_skill(name=<name>) "
+                            f"(through {_LAZY_RUN} when javis_use_skill is not among your tools) and follow it, "
+                            "only if it fits the request.")}
+
+
 # Whole answer of one tool search, in characters. Hits are listed in full (description + schema) while they fit;
 # the rest are named with one line each, and a search by exact name returns the schema of any of them. The best
 # hit is always given in full, whatever its size.
@@ -1915,6 +1970,15 @@ def _lazy_tools_and_route(visible_tools, visible_route, pool, full_route, top_k,
         amb = _match_ambient(ambient, q)
         hits = res["hits"]
         via = res.get("via") or []
+        # 2026-11-27: skills answer the same search, each by its WHOLE description (skill_finder). A skill used to
+        # be found here only through javis_use_skill's own description, a list cut at 150 characters a skill.
+        skill_hits = []
+        if scope and "javis_use_skill" in full_route and str(q).strip():
+            # The suggestion bar, not the looser one of an explicit skill search: this search is usually for a tool.
+            skill_hits = await asyncio.to_thread(skill_finder.search, scope, str(q), _SEARCH_SKILLS, "",
+                                                 skill_finder.SUGGEST_MIN_UNITS)
+        if not hits and not amb and not via and skill_hits:
+            return json.dumps(_skills_payload(skill_hits), ensure_ascii=False)
         if not hits and not amb and not via:
             hint = _hidden_hint(hidden)
             return ("Không thấy tool khớp. Nguồn đang đấu: " + (menu or "(chưa có nguồn nào)")
@@ -2011,6 +2075,8 @@ def _lazy_tools_and_route(visible_tools, visible_route, pool, full_route, top_k,
                                     f"(KHÔNG qua {_LAZY_RUN}). Không thấy trong danh sách tool thì nguồn này "
                                     + missing}
                     for s in group]
+        if skill_hits:
+            payload.update(_skills_payload(skill_hits))
         return json.dumps(payload, ensure_ascii=False)
 
     async def _run(args):
@@ -2205,36 +2271,12 @@ def _scope_tools(tools, route, allowlist):
 async def discover_all(mode="full", vault_root=None, include_plugins=True, include_ambient=False,
                        force_refresh=False, force_lazy=False, staging=False, workspace_root=None,
                        coding_ctx_cua_phien=None, for_bot=False, tool_allowlist=None):
-    """(tools_spec, route) for one mode: the shared, cached list (`_discover_all_cached`) plus the tools that belong to
-    the turn bound now (`_with_turn_tools`). See `_discover_all_cached` for the arguments."""
-    tools, route = await _discover_all_cached(
+    """(tools_spec, route) for one mode: the shared, cached list (`_discover_all_cached`). See there for the
+    arguments."""
+    return await _discover_all_cached(
         mode, vault_root, include_plugins, include_ambient, force_refresh=force_refresh, force_lazy=force_lazy,
         staging=staging, workspace_root=workspace_root, coding_ctx_cua_phien=coding_ctx_cua_phien, for_bot=for_bot,
         tool_allowlist=tool_allowlist)
-    if tool_allowlist is not None:
-        return tools, route          # a gated step answers its own list only
-    return _with_turn_tools(tools, route, mode)
-
-
-def _with_turn_tools(tools, route, mode):
-    """Add the tools of ONE turn to a list: today `ask_staff` of a dedicated bot with a staff contact (staff_requests).
-
-    Never part of the cached lists, which every turn of the same mode and brain shares. The tool decides from the turn
-    the host bound (`turn_context`) and the bot's record; it is offered only at hub mode "full" with the bot's own level
-    "full" for this chat, and checks both again when called. Outside actions are marked like a plugin's."""
-    try:
-        import staff_requests
-        extra = staff_requests.turn_tool((mode or "full").strip().lower())
-    except Exception as e:      # noqa: BLE001 - a broken extra must never cost the turn its normal tools
-        print(f"[hub] turn tools: {type(e).__name__}: {e}", file=sys.stderr)
-        extra = None
-    if not extra:
-        return tools, route
-    spec, entry = extra
-    if spec["fn"] in route:
-        return tools, route
-    entry = dict(entry, call=_outside_plugin_call(spec["fn"], entry["call"]))
-    return list(tools) + [spec], dict(route, **{spec["fn"]: entry})
 
 
 async def _discover_all_cached(mode="full", vault_root=None, include_plugins=True, include_ambient=False,
@@ -2340,7 +2382,8 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         if owner_browser and browser_login.is_browser_spec(raw.get("spec")):
             continue
         conn = raw["conn"]
-        connector = mcp_catalog.get(conn.get("connector_id"))
+        connector = mcp_catalog.with_server_read_only(mcp_catalog.get(conn.get("connector_id")),
+                                                      {"url": (raw.get("spec") or {}).get("url") or conn.get("url")})
         # A gated Team step (0.207.0) lists like full: an outside action must be callable so the gate can stop it and
         # turn it into an approval request, and run it once approved. The call itself is still capped (`_guard`).
         eff = mcp_catalog.effective_perm(conn.get("perm"), "full" if mode == team_gate.HUB_MODE else mode)
@@ -2386,11 +2429,11 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         q_entry["full_route"] = query_route      # every route behind the tool search too (job_recipes.replay)
         tools_spec.append(q_spec)
         route[q_spec["fn"]] = q_entry
-        # javis_code: a read-only script that chains several reads and returns only what it prints (code_mode.py).
-        # Same reach as javis_query (declared reads only, through the guarded routes), but it runs code the model
-        # wrote, so never for a customer bot.
+        # javis_code: a script that chains several reads and returns only what it prints (code_mode.py). Same reach
+        # as javis_query (declared reads, through the guarded routes) plus capped writes through a custom API
+        # connection with Full access; it runs code the model wrote, so never for a customer bot.
         if code_mode.enabled() and not for_bot:
-            c_spec, c_entry = code_mode.build(query_route, str(vault_root or ""))
+            c_spec, c_entry = code_mode.build(query_route, str(vault_root or ""), mode)
             tools_spec.append(c_spec)
             route[c_spec["fn"]] = c_entry
     # javis_scout: a read-only run on the background model that returns only its findings (scout.py). Never for a
@@ -2400,6 +2443,20 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         s_spec, s_entry = scout.build(vault_root, mode)
         tools_spec.append(s_spec)
         route[s_spec["fn"]] = s_entry
+    # javis_recall (2026-11-27): searches an assistant's long-term memory and documents (agent_recall.py), the layer a
+    # large memory relies on now that it is no longer preloaded whole. Read-only; never for a customer bot (it reads
+    # the owner's assistants).
+    if agent_recall.tool_available() and not for_bot:
+        r_spec, r_entry = agent_recall.build(vault_root, mode)
+        tools_spec.append(r_spec)
+        route[r_spec["fn"]] = r_entry
+    # javis_wiki (2026-12-03): searches the brain's wiki/ and sources/ (wiki_recall.py) so a question about the wiki
+    # no longer reads wiki/index.md and whole pages. Read-only; never for a customer bot (it reads the owner's brain).
+    # Not a core tool: the query-wiki skill names it, and the tool search finds it.
+    if vault_root and wiki_recall.tool_available() and not for_bot:
+        w_spec, w_entry = wiki_recall.build(vault_root, STATE_DIR)
+        tools_spec.append(w_spec)
+        route[w_spec["fn"]] = w_entry
 
     # PLUGIN: tool do plugin đăng ký (bundled + vault) → mọi engine, tôn trọng min_mode.
     # Trùng tên tool đã có (MCP/builtin) → BỎ QUA (không cho plugin shadow tool lõi).
@@ -2888,6 +2945,8 @@ async def _handle_one(msg, mode, include_plugins=True, include_ambient=False, va
                 result = await chat_bridge.goi_tool(name, params.get("arguments") or {}, mode,
                                                     (gate or {}).get("source") or "",
                                                     base_url=str((gate or {}).get("base_url") or ""))
+                # #1924: finished work this AI has not read rides on whatever it calls next.
+                result = chat_bridge.attach_unread(name, result, (gate or {}).get("source") or "")
                 return {"jsonrpc": "2.0", "id": mid, "result": {
                     "content": [{"type": "text", "text": result}],
                     "isError": result.startswith("ERROR:"),
@@ -2924,6 +2983,9 @@ async def _handle_one(msg, mode, include_plugins=True, include_ambient=False, va
             if gate_bound and (vault_root or result.startswith("ERROR:")):
                 import gate_brain
                 result += "\n\n" + gate_brain.result_line(vault_root, vault_nguon)
+            # #1924: finished work this AI has not read rides on any Javis tool it calls next, not only the chat ones.
+            import chat_bridge
+            result = chat_bridge.attach_unread(name, result, (gate or {}).get("source") or "")
             return {"jsonrpc": "2.0", "id": mid, "result": {
                 "content": [{"type": "text", "text": result}],
                 "isError": result.startswith("ERROR:"),
@@ -3081,8 +3143,9 @@ def claude_config_path(mode="full", vault_root=None, bot=False):
 
     `vault_root` gắn thêm header X-Javis-Vault, tức hub cấp CẢ nhóm tool file
     (javis_read_file/javis_write_file/javis_use_skill) và khoá chúng vào đúng brain đó qua
-    `_safe_path`. Mặc định KHÔNG gắn, và đó là chủ ý: engine Claude bình thường đã có Read/
-    Write native nên thêm nhóm này chỉ tạo hai bộ tool trùng chức năng.
+    `_safe_path`. Since 2026-12-02 (issue 2058) `_apply_mcp` always passes the run's brain when it knows it: without
+    the header the hub still offered the file tools, but on the brain guessed from the most recent chat, so a
+    scheduled job could read and write in another brain.
 
     Chỗ cần nó là đường Claude bị CHẶN tool native - bot chuyên trách ở mức Được ghi/Toàn
     quyền. Bot không được chạm Read/Write của Claude Code (nó nhận đường dẫn tuyệt đối, trèo
@@ -3180,8 +3243,28 @@ def codex_profile_name():
     return "javis" if p == 7777 else f"javis-{p}"
 
 
+def codex_home_dir() -> Path:
+    """The Codex home Javis runs account 1 with, so the profile lands where Codex reads it (#1939).
+
+    Same rule as claude_cli.codex_env (every Codex spawn) and plan_accounts.default_home (the folder an extra
+    ChatGPT account copies its `*.toml` from): CODEX_HOME when set, else `<home>/.codex`. The Windows install sets
+    CODEX_HOME to a folder under the install, and writing the profile to ~/.codex then left `codex -p javis` with
+    no hub at all."""
+    env = (os.environ.get("CODEX_HOME") or "").strip()
+    if env:
+        return Path(env).expanduser()
+    try:
+        import claude_cli   # lazy: claude_cli is heavy and mcp_hub loads early
+        home = claude_cli._home_dir()
+        if str(home) not in ("", "."):
+            return home / ".codex"
+    except Exception:
+        pass
+    return Path.home() / ".codex"
+
+
 def codex_profile_path():
-    return Path.home() / ".codex" / f"{codex_profile_name()}.config.toml"
+    return codex_home_dir() / f"{codex_profile_name()}.config.toml"
 
 
 # The hub entry pre-approves its own tool calls in Codex (#1722). Javis never runs Codex interactively: `codex exec`
