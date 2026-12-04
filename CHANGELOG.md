@@ -6,6 +6,17 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.648.0] - 2026-12-05
+### Thêm mới
+- **Đo thể thức tệp Word (tool `cbcc_kiem_the_thuc`).** Đo khổ giấy, lề, phông, cỡ chữ, giãn dòng, số trang, quốc hiệu, tiêu ngữ, số ký hiệu, ngày tháng theo Phụ lục I Nghị định 30/2020/NĐ-CP, hoặc theo thể thức văn bản quy phạm pháp luật. Mục máy không kết luận được thì báo "cần xem".
+- Người có quyền soạn thảo hoặc duyệt được gợi ý skill quy trình dự thảo chuẩn của gói "CBCC OS cơ bản".
+### Cải thiện
+- Trang Hồ sơ công vụ giữ lựa chọn "Chưa chọn" vai trò, và gợi ý vai trò theo đúng luật của máy chủ khi kiêm nhiệm nhiều chức vụ.
+- Thanh bên ghi "Dựa trên Javis OS".
+### Bảo mật
+- **Rào an toàn công vụ chặn được 20 đường lách đã biết.** Nhận tài liệu mật ở mọi cách viết và trong tệp PDF, DOCX, XLSX; không cho hạ mức độ tài liệu; kiểm mọi model có thể chạy lượt đó, không chỉ model chính. Model không tự đặt Toàn quyền, không tự bật loop, không sửa việc người dùng đã nâng Toàn quyền. Plugin trùng tên trong brain không đè được rào.
+- Loop thiếu mức quyền chạy mức `auto` (chỉ ghi nháp); việc giao cho Team chạy mức `auto`.
+
 ## [0.647.0] - 2026-12-05
 ### Thêm mới
 - **Xưởng skill thẩm định (`/ext/cbcc-skill/`).** Tạo skill thẩm định hồ sơ từ 4 khung (cấp GCN lần đầu, chuyển mục đích sử dụng đất, chuyển vị trí đất ở, đất đa mục đích) hoặc thủ tục tự đặt tên, hoàn thiện theo 9 bước có nút "Nhờ Civi gợi ý", thanh mức hoàn thiện, lưu bản cũ mỗi lần sửa và khôi phục được.
