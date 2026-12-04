@@ -9,7 +9,7 @@
 # same VPS and a VPS without Traefik: docs/dev/hostinger-compose.md
 services:
   javis:
-    image: ghcr.io/pegasus3009/cbcc-os:latest  # CBCC OS: image của CBCC, không phải Javis gốc
+    image: ghcr.io/pegasus3009/cbcc-os:latest  # CBCC OS image, not upstream Javis
     container_name: ${JAVIS_NAME:-javis}
     restart: unless-stopped
     pull_policy: always

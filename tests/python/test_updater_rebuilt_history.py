@@ -119,7 +119,8 @@ with tempfile.TemporaryDirectory(prefix="javis-rebuilt-") as tmp:
     finally:
         updater.ROOT, updater.release_source = previous_root, previous_source
 
-check("the release source is git.javisos.com", updater.release_source() == ("https://git.javisos.com/javis-os.git", "main"))
+# CBCC OS: nguồn phát hành là repo CBCC (Javis gốc: git.javisos.com).
+check("the release source is the CBCC repo", updater.release_source() == ("https://github.com/pegasus3009/cbcc-os.git", "main"))
 
 if fails:
     print(f"THẤT BẠI {len(fails)}: {fails}")

@@ -71,7 +71,7 @@ guide_url = "https://git.javisos.com/javis-os/blob/docs/12-zalo.md"
 check("catalog trỏ nút hướng dẫn đến doc qua git.javisos.com", zalo["auth"]["guide_url"] == guide_url)
 check("doc nêu đủ mười một tool và link repo javis-zalo",
       all(name in doc for name in expected_read | {"zalo_mark_read", "zalo_send_message", "zalo_review_join_requests"})
-      and "https://github.com/blogminhquy/javis-zalo" in doc)
+      and "https://git.javisos.com/javis-zalo" in doc)
 # CBCC OS: Zalo chạy trên tài khoản phụ, mặc định chỉ đọc; gửi bị cbcc-zalo-guard chặn trừ khi người dùng bật.
 check("prompt Zalo theo luật CBCC OS, không dùng tool cũ",
       "SECONDARY account" in prompt and "cbcc-zalo-guard" in prompt

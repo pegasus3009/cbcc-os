@@ -66,8 +66,9 @@ là mốc ban đầu, không cập nhật nữa.
    Thay đổi workflow `.github/workflows/` luôn bị bỏ qua và liệt kê riêng: token đồng bộ cố ý không có quyền
    Workflows, để bot không sửa được CI. Đánh dấu
    tệp ảnh hưởng an toàn công vụ (`dong-bo/nhay-cam.txt`) và tệp CBCC đã sửa (bảng ở trên).
-3. Ghi `VERSION` = phiên bản Javis đích, để điều kiện phiên bản của các gói Javis Store vẫn đúng. Thêm một mảnh
-   `changelog.d/dong-bo-javis-*.md` tóm tắt các bản Javis được kéo về, và cập nhật `dong-bo/javis-goc.json`.
+3. Ghi `VERSION` = phiên bản Javis đích (CBCC đã cao hơn thì tăng patch), để điều kiện phiên bản của các gói Javis
+   Store vẫn đúng. Thêm mục nhật ký cho bản đó vào `CHANGELOG.md` và `CHANGELOG.en.md` (tóm tắt các bản Javis được
+   kéo về), và cập nhật `dong-bo/javis-goc.json`.
 4. Mở **một PR chờ duyệt**, báo cáo nằm ở thân PR. Còn xung đột thì PR ở dạng nháp. **Bot không bao giờ tự merge.**
 5. Đang có PR đồng bộ chưa xử lý thì bot không đè, chỉ bình luận rằng Javis đã có bản mới hơn.
 
@@ -77,7 +78,7 @@ là mốc ban đầu, không cập nhật nữa.
   `test_cbcc_vao_ro.py` phải xanh.
 - Ghép xung đột: giữ thay đổi CBCC (có ghi chú `CBCC OS:`), nhận phần mới của Javis. Có thể nhờ Claude Code làm trên
   nhánh của PR.
-- CI xanh thì merge. Bot phát hành đánh số từ phiên bản Javis đích (vd 0.697.2 → 0.697.3) và ghi nhật ký.
+- CI xanh thì merge. Bot phát hành không có mảnh nào để đánh số nên giữ đúng số của lần đồng bộ, chỉ build.
 
 Chạy tay trên máy (cùng công cụ với workflow):
 ```bash

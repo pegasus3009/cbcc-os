@@ -8,6 +8,51 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.697.2] - 2026-12-05
+### Improved
+- **Core updates from Javis OS 0.646.0 to 0.697.2**, reviewed and approved. Javis releases included:
+  - Javis 0.697.2 (2026-12-04).
+  - Javis 0.697.1 (2026-12-04).
+  - Javis 0.697.0 (2026-12-04).
+  - Javis 0.696.0 (2026-12-04).
+  - Javis 0.695.1 (2026-12-04).
+  - Javis 0.695.0 (2026-12-04).
+  - Javis 0.694.0 (2026-12-04).
+  - Javis 0.693.1 (2026-12-04).
+  - Javis 0.693.0 (2026-12-04).
+  - Javis 0.692.0 (2026-12-03).
+  - Javis 0.691.2 (2026-12-03).
+  - Javis 0.691.1 (2026-12-03).
+  - Javis 0.691.0 (2026-12-03).
+  - Javis 0.690.0 (2026-12-03).
+  - Javis 0.689.6 (2026-12-03).
+  - Javis 0.689.5 (2026-12-03).
+  - Javis 0.689.4 (2026-12-03).
+  - Javis 0.689.3 (2026-12-03).
+  - Javis 0.689.2 (2026-12-03).
+  - Javis 0.689.1 (2026-12-03).
+  - Javis 0.689.0 (2026-12-03).
+  - Javis 0.688.0 (2026-12-03).
+  - Javis 0.687.0 (2026-12-03).
+  - Javis 0.686.22 (2026-12-03).
+  - Javis 0.686.21 (2026-12-03).
+  - Javis 0.686.20 (2026-12-03).
+  - Javis 0.686.19 (2026-12-03).
+  - Javis 0.686.18 (2026-12-03).
+  - Javis 0.686.17 (2026-12-02).
+  - Javis 0.686.16 (2026-12-02).
+  - Javis 0.686.15 (2026-12-02).
+  - Javis 0.686.14 (2026-12-02).
+  - Javis 0.686.13 (2026-12-02).
+  - Javis 0.686.12 (2026-12-02).
+  - Javis 0.686.11 (2026-12-02).
+  - Javis 0.686.10 (2026-12-02).
+  - Javis 0.686.9 (2026-12-02).
+  - Javis 0.686.8 (2026-12-02).
+  - Javis 0.686.7 (2026-12-02).
+  - Javis 0.686.6 (2026-12-02).
+  - and 82 more releases, see the Javis OS changelog.
+
 ## [0.648.0] - 2026-12-05
 ### Added
 - **Word format checker (`cbcc_kiem_the_thuc` tool).** Measures paper, margins, font, size, line spacing, page numbers and the header lines against the Vietnamese administrative format rules, or the legal normative format. Items a machine cannot judge are marked "needs review".

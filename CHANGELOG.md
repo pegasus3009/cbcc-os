@@ -6,6 +6,51 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.697.2] - 2026-12-05
+### Cải thiện
+- **Cập nhật lõi từ Javis OS 0.646.0 lên 0.697.2**, đã qua duyệt. Các bản Javis đi kèm:
+  - Javis 0.697.2 (2026-12-04): Trình duyệt tắt theo Javis trên Windows.; Không còn cắt bớt cookie của trang khác.
+  - Javis 0.697.1 (2026-12-04): Nhắc việc và thói quen kèm thẻ việc ngay trong khung chat.; Tick là xong luôn, không cần chuyển trang.
+  - Javis 0.697.0 (2026-12-04): Nhắc việc và thói quen có nút "Đánh dấu xong" ngay trong khung chat.; Thêm link "Mở trong Nhiệm vụ"
+  - Javis 0.696.0 (2026-12-04): Trang Trình duyệt (nhóm Năng lực).; Đăng nhập rồi bấm Lưu đăng nhập là xong.; Đăng nhập lại trong Trình duyệt.
+  - Javis 0.695.1 (2026-12-04): Khung chat với cộng sự không còn hiện dòng báo thay đổi kiểu "Đã tạo lịch · Hoàn tác".
+  - Javis 0.695.0 (2026-12-04): Đổi cộng sự chăm riêng một cuộc chat.
+  - Javis 0.694.0 (2026-12-04): Bot trả lời sau vài giây ngẫu nhiên.; Đang chờ mà bạn nhận cuộc chat thì bot không gửi nữa.; Form bot: mục "Cộng sự" thay cho "Bot là ai".
+  - Javis 0.693.1 (2026-12-04): Làm mới bản đồ API bỏ đúng dấu "bị cắt bớt".; Xoá kết nối API tuỳ chỉnh không để lại bản đồ sót.; Lệnh ghi bị chặn không ăn vào trần 10 phút.
+  - Javis 0.693.0 (2026-12-04): Thẻ API tuỳ chỉnh tự học mọi lệnh của API.; Code mode ghi được qua API tuỳ chỉnh.
+  - Javis 0.692.0 (2026-12-03): Hỏi Wiki tốn ít token hơn hẳn.; Biết rõ phần bị cắt.; Bản đồ wiki gọn.
+  - Javis 0.691.2 (2026-12-03): Máy chỉ nối OpenRouter (hay model khác) mà Claude Code cài sẵn nhưng chưa đăng nhập giờ chạy bình thường.; Model chính tự nhường chỗ.
+  - Javis 0.691.1 (2026-12-03): Vòng màu quanh ảnh cộng sự giờ chỉ báo khung chat.; Thẻ cộng sự thôi ghi chữ "Đang làm",
+  - Javis 0.691.0 (2026-12-03): Nhìn là biết cộng sự nào đang làm.; Cộng sự đang chạy lên đầu danh sách,
+  - Javis 0.690.0 (2026-12-03): Thêm MCP chỉ cần dán link rồi bấm Kết nối.; Nhờ Javis thêm MCP qua chat thì nhận luôn link đăng nhập.; Thẻ kết nối báo đỏ vì chưa đăng nhập có nút Đăng nhập ngay trên thẻ.
+  - Javis 0.689.6 (2026-12-03): Nhắn Zalo theo tên không còn gửi nhầm người có tên na ná.
+  - Javis 0.689.5 (2026-12-03): Bot nhóm Zalo ở chế độ Mọi tin trả lời cả ảnh gửi không kèm chữ.
+  - Javis 0.689.4 (2026-12-03): Bot chăm khách mức Toàn quyền không còn quên tin nhân viên gửi tay khi một lượt bị hỏng.
+  - Javis 0.689.3 (2026-12-03): Bot chăm khách chạy Claude Code không còn trả lời như trợ lý lập trình.; Câu trả lời có đường dẫn thư mục của máy chủ không bao giờ tới tay khách.
+  - Javis 0.689.2 (2026-12-03): Thanh chế độ của cuộc chat ở trang Chatbot gọn hơn.
+  - Javis 0.689.1 (2026-12-03): Bước workflow chạy nền giới hạn công cụ của agent dùng Ollama giờ chạy đúng bằng Ollama.
+  - Javis 0.689.0 (2026-12-03): Xếp chat vào dự án bằng lời.; Tự xếp chat vào dự án (tuỳ chọn).; Ghi chú dự án loại "term" được dùng làm từ khoá nhận diện chat của dự án đó.
+  - Javis 0.688.0 (2026-12-03): Bot trả lời bình luận Facebook có gắn tên người bình luận.
+  - Javis 0.687.0 (2026-12-03): Bot hết lượt dùng model thì trả lời bằng model kế tiếp.
+  - Javis 0.686.22 (2026-12-03): Nhắc hẹn gọn thành một dải.; Lịch chỉ nhắc vào chuông.; Lịch dài không còn bị cắt mất bước cuối.
+  - Javis 0.686.21 (2026-12-03): Việc định kỳ ghi đúng bộ não của nó.; Vòng lặp viết code ở mức Toàn quyền ghi được vào thư mục Javis/.; Đọc được đoạn chữ dài trong kết quả công cụ đã lưu.
+  - Javis 0.686.20 (2026-12-03): Link cài Hostinger chuyển về GitHub.
+  - Javis 0.686.19 (2026-12-03): Hướng dẫn dùng Muse.; Cài Muse Gateway bằng một lệnh.; Trên Mac, Javis tự đọc được khoá quản trị của Muse Gateway
+  - Javis 0.686.18 (2026-12-03): Mọi việc chạy Claude đều theo đúng thứ tự tài khoản trên thẻ Claude Code.; Vòng đo hạn mức tách theo từng tài khoản.; Thẻ Claude Code ghi rõ phiên claude.ai đang chạy là email nào, gói gì,
+  - Javis 0.686.17 (2026-12-02): Máy Docker cũ lại nhận được bản mới qua ghcr.io.
+  - Javis 0.686.16 (2026-12-02): Máy Docker cài trước 0.686.0 được nhắc đổi nguồn cập nhật.
+  - Javis 0.686.15 (2026-12-02): Việc định kỳ của trợ lý hiện trong khung Công việc.; Việc đã xong gấp gọn như Lưu trữ.
+  - Javis 0.686.14 (2026-12-02): Đường dự phòng tự cập nhật theo GitHub.
+  - Javis 0.686.13 (2026-12-02): Cài từ kho không còn dừng ở bước tải với lỗi 404:
+  - Javis 0.686.12 (2026-12-02): Máy Docker không còn kẹt ở "image đang đóng gói" khi có bản mới:
+  - Javis 0.686.11 (2026-12-02): Ảnh kèm lời nhắn mà agent gửi qua Zalo không còn bị mất khỏi hộp thư Chatbot.
+  - Javis 0.686.10 (2026-12-02): Bot không còn chèn tên app cờ bạc hay web đen tiếng Trung vào câu trả lời.
+  - Javis 0.686.9 (2026-12-02): Máy cài bằng Docker từ trước bản 0.686.0 cập nhật lại được:
+  - Javis 0.686.8 (2026-12-02): Anthropic API không còn dừng giữa chừng khi gọi công cụ:; Haiku 5.5 bật "độ sâu suy nghĩ" được:
+  - Javis 0.686.7 (2026-12-02): Cài trên Hostinger không còn bị chặn vì vượt 32.768 ký tự:
+  - Javis 0.686.6 (2026-12-02): Con trỏ không còn nhảy lung tung sau thẻ agent hay skill:
+  - và 82 bản khác, xem CHANGELOG của Javis OS.
+
 ## [0.648.0] - 2026-12-05
 ### Thêm mới
 - **Đo thể thức tệp Word (tool `cbcc_kiem_the_thuc`).** Đo khổ giấy, lề, phông, cỡ chữ, giãn dòng, số trang, quốc hiệu, tiêu ngữ, số ký hiệu, ngày tháng theo Phụ lục I Nghị định 30/2020/NĐ-CP, hoặc theo thể thức văn bản quy phạm pháp luật. Mục máy không kết luận được thì báo "cần xem".

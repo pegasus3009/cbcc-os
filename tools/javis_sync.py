@@ -11,8 +11,8 @@ vào một nhóm:
   - bo_qua:      khớp `dong-bo/bo-qua.txt` (VERSION, nhật ký, tệp trạng thái...).
 Tệp khớp `dong-bo/nhay-cam.txt` được đánh dấu "cần review an toàn" dù áp sạch.
 
-Với --commit: ghi `VERSION` = phiên bản Javis đích (để điều kiện phiên bản của gói Javis Store vẫn đúng), một mảnh
-`changelog.d/dong-bo-javis-<phien-ban-noi-gach>.md` (bump patch), cập nhật `dong-bo/javis-goc.json`, và commit trên nhánh. Còn
+Với --commit: ghi `VERSION` theo phiên bản Javis đích (để điều kiện phiên bản của gói Javis Store vẫn đúng), thêm mục
+nhật ký cho bản đó vào CHANGELOG.md và CHANGELOG.en.md, cập nhật `dong-bo/javis-goc.json`, và commit trên nhánh. Còn
 xung đột thì vẫn commit kèm dấu xung đột: PR sẽ ở dạng nháp và CI đỏ cho đến khi ghép xong. Không đẩy, không mở PR:
 việc đó là của workflow `dong-bo-javis.yml`.
 """
@@ -133,31 +133,50 @@ def sync(root: Path, javis: Path, target: str, commit: bool = False, day: str | 
     return res
 
 
-def _fragment(res: dict) -> str:
-    lines_vi = [f"- Javis {v} ({day}): " + "; ".join(d[:3]) for v, day, d in res["changelog"][:40] if d]
-    more = len(res["changelog"]) - 40
-    if more > 0:
-        lines_vi.append(f"- và {more} bản khác, xem CHANGELOG của Javis OS.")
-    lines_en = [f"- Javis {v} ({day})." for v, day, _d in res["changelog"][:40]]
-    if more > 0:
-        lines_en.append(f"- and {more} more releases, see the Javis OS changelog.")
-    return ("---\nbump: patch\ntitle: Core updates from Javis OS " + res["v_target"] + "\n---\n## vi\n### Cải thiện\n"
-            f"- **Cập nhật lõi từ Javis OS {res['v_base']} lên {res['v_target']}**, đã qua duyệt. Các thay đổi đi kèm:\n"
-            + "\n".join("  " + d for d in lines_vi) + "\n\n## en\n### Improved\n"
-            f"- **Core updates from Javis OS {res['v_base']} to {res['v_target']}**, reviewed and approved. Releases included:\n"
-            + "\n".join("  " + d for d in lines_en) + "\n")
+def next_version(current: str, v_target: str) -> str:
+    """Số của bản CBCC sau khi đồng bộ: bằng bản Javis đích, trừ khi CBCC đã ở số đó hoặc cao hơn (thì tăng patch).
+    Theo số của Javis để điều kiện phiên bản của gói Javis Store (vd `>=0.73.0`) vẫn đúng."""
+    if v_target and _version_key(v_target) > _version_key(current):
+        return v_target
+    a, b, c = (list(_version_key(current)) + [0, 0, 0])[:3]
+    return f"{a}.{b}.{c + 1}"
 
 
-def fragment_name(res: dict) -> str:
-    """Tên mảnh nhật ký: chỉ a-z, 0-9, '-' (luật của tools/release.py)."""
-    return "dong-bo-javis-" + re.sub(r"[^0-9a-z]+", "-", (res["v_target"] or res["target"][:7]).lower()).strip("-") + ".md"
+def changelog_blocks(res: dict, version: str, day: str) -> tuple:
+    """(khối tiếng Việt, khối tiếng Anh) cho CHANGELOG.md và CHANGELOG.en.md, mỗi khối một nhóm `###`."""
+    entries = res["changelog"][:40]
+    more = len(res["changelog"]) - len(entries)
+    vi = [f"## [{version}] - {day}", "### Cải thiện",
+          f"- **Cập nhật lõi từ Javis OS {res['v_base']} lên {res['v_target']}**, đã qua duyệt. Các bản Javis đi kèm:"]
+    vi += [f"  - Javis {v} ({d}): " + "; ".join(h[:3]) for v, d, h in entries if h]
+    en = [f"## [{version}] - {day}", "### Improved",
+          f"- **Core updates from Javis OS {res['v_base']} to {res['v_target']}**, reviewed and approved. Javis releases included:"]
+    en += [f"  - Javis {v} ({d})." for v, d, _h in entries]
+    if more > 0:
+        vi.append(f"  - và {more} bản khác, xem CHANGELOG của Javis OS.")
+        en.append(f"  - and {more} more releases, see the Javis OS changelog.")
+    return "\n".join(vi) + "\n", "\n".join(en) + "\n"
+
+
+def _prepend_entry(path: Path, block: str) -> None:
+    """Chèn khối lên trên bản mới nhất (trước dòng `## [` đầu tiên). Tệp không có thì bỏ qua."""
+    if not path.is_file():
+        return
+    t = path.read_text(encoding="utf-8")
+    i = t.find("\n## [")
+    t = (t + "\n" + block) if i < 0 else (t[:i + 1] + block + "\n" + t[i + 1:])
+    path.write_text(t, encoding="utf-8")
 
 
 def _write_and_commit(root: Path, cfg: dict, res: dict, day: str) -> None:
-    if res["v_target"]:
-        (root / "VERSION").write_text(res["v_target"] + "\n", encoding="utf-8")
-    (root / "changelog.d").mkdir(exist_ok=True)
-    (root / f"changelog.d/{fragment_name(res)}").write_text(_fragment(res), encoding="utf-8")
+    # VERSION và nhật ký ghi thẳng (không qua changelog.d): CI đòi VERSION khớp mục mới nhất của CHANGELOG, và khi
+    # merge thì bot phát hành không còn mảnh nào nên chỉ build, giữ đúng số này.
+    current = (root / "VERSION").read_text(encoding="utf-8").strip() if (root / "VERSION").is_file() else "0.0.0"
+    version = next_version(current, res["v_target"])
+    (root / "VERSION").write_text(version + "\n", encoding="utf-8")
+    vi, en = changelog_blocks(res, version, day)
+    _prepend_entry(root / "CHANGELOG.md", vi)
+    _prepend_entry(root / "CHANGELOG.en.md", en)
     cfg.update({"sha": res["target"], "phien_ban": res["v_target"], "ngay_dong_bo": day})
     (root / BASE_FILE).write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     _git(root, "add", "-A")
