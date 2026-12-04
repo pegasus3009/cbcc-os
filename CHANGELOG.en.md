@@ -8,6 +8,15 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.647.0] - 2026-12-05
+### Added
+- **Dossier review skill workshop (`/ext/cbcc-skill/`).** Build review skills from 4 templates (first land certificate, land use change, residential plot relocation, multi-purpose land) or a custom procedure, finish them in 9 guided steps with an "Ask Civi" helper, a completeness bar, a saved copy on every edit and restore.
+- **`cbcc_skill` tool for every engine.** Before a review Civi suggests the matching skill and asks the user to pick one with buttons. When the user corrects a conclusion, Civi proposes a skill patch and writes it only after the user agrees.
+- **Propose a skill to Civi Store.** Checks the skill charter, masks names, ID and phone numbers, plot and map sheet numbers, packs a zip in `exports/de-xuat-skill/` and opens the proposal form. The user sends it, the Admin reviews.
+- **Legal basis warnings.** Flags expired documents in the legal basis table and skills not updated for 180 days.
+### Improved
+- The civil-service profile for land and environment fields suggests `dv-tham-dinh-gcn-lan-dau` from the Civi Store review pack.
+
 ## [0.646.0] - 2026-11-27
 ### Added
 - **Meta's Muse has its own card on the Models page.** Open "Connect another provider", pick Muse, name the account, paste its cookie, press Connect Muse. Muse joins the usage order like ChatGPT or Claude, drag it in as a fallback or pick it as the background model.
