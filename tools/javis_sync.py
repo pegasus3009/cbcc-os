@@ -99,6 +99,12 @@ def sync(root: Path, javis: Path, target: str, commit: bool = False, day: str | 
           "skipped": [], "sensitive": [], "cbcc_modified": [], "changelog": []}
     if base == target:
         return res
+    # Áp thẳng vào bản làm việc: chỉ chạy trên nhánh riêng, sạch, để không bao giờ làm bẩn main.
+    branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if branch in ("main", "master", "HEAD"):
+        raise SystemExit(f"Dừng: đang ở nhánh '{branch}'. Tạo nhánh riêng trước (git checkout -b dong-bo-javis/thu).")
+    if _git(root, "status", "--porcelain", "--untracked-files=no").strip():
+        raise SystemExit("Dừng: bản làm việc còn thay đổi chưa commit. Commit hoặc cất đi trước khi đồng bộ.")
     skip = read_patterns(root / "dong-bo/bo-qua.txt")
     sensitive = read_patterns(root / "dong-bo/nhay-cam.txt")
     modified = cbcc_modified_files(root)
@@ -206,7 +212,9 @@ def main(argv=None) -> int:
     ap.add_argument("--report", default="", help="ghi báo cáo markdown ra tệp này")
     ap.add_argument("--commit", action="store_true")
     a = ap.parse_args(argv)
-    res = sync(ROOT, Path(a.javis), a.target, commit=a.commit)
+    # Repo được đồng bộ là repo của thư mục đang đứng (workflow đứng ở nhánh đồng bộ), không phải nơi để tệp này.
+    root = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+    res = sync(root, Path(a.javis), a.to, commit=a.commit)
     bc = report(res)
     if a.report:
         Path(a.report).write_text(bc, encoding="utf-8")

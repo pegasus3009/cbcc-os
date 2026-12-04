@@ -85,7 +85,19 @@ ghi(J, "server/moi.py", "M = 1\n")
 git(J, "add", "-A")
 git(J, "commit", "-qm", "0.2.0")
 
+try:
+    db.sync(C, J, "HEAD")
+    check("đang ở main: từ chối, không áp gì", False)
+except SystemExit as e:
+    check("đang ở main: từ chối, không áp gì", "main" in str(e) and git(C, "status", "--porcelain") == "")
 git(C, "checkout", "-q", "-b", "dong-bo-javis/0.2.0")
+ghi(C, "server/a.py", "A = 9\n")
+try:
+    db.sync(C, J, "HEAD")
+    check("bản làm việc bẩn: từ chối", False)
+except SystemExit as e:
+    check("bản làm việc bẩn: từ chối", "chưa commit" in str(e))
+git(C, "checkout", "--", "server/a.py")
 kq = db.sync(C, J, "HEAD", commit=True, day="2026-02-02")
 check("tệp Javis đổi, CBCC không đụng: áp sạch", "server/a.py" in kq["clean"]
       and (C / "server/a.py").read_text() == "A = 2\n")
@@ -114,6 +126,9 @@ check("đã commit trên nhánh đồng bộ, không đụng main",
       git(C, "rev-parse", "--abbrev-ref", "HEAD") == "dong-bo-javis/0.2.0"
       and "Đồng bộ Javis OS 0.1.0 lên 0.2.0" in git(C, "log", "-1", "--format=%s")
       and git(C, "show", "main:VERSION") == "0.1.5")
+r = subprocess.run([sys.executable, str(ROOT / "tools/javis_sync.py"), "--javis", str(J), "--to", "HEAD", "--report",
+                    str(tmp / "bc.md")], capture_output=True, text=True, cwd=C)
+check("chạy bằng dòng lệnh như workflow (đã đồng bộ nên không có gì mới)", r.returncode == 0, r.stderr[-300:])
 bc = db.report(kq)
 check("báo cáo nói rõ chưa merge được khi còn xung đột", "CHƯA MERGE ĐƯỢC" in bc and "server/main.py" in bc)
 check("báo cáo có mục review an toàn", "Cần review an toàn" in bc and "server/reminders.py" in bc)
