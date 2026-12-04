@@ -1,0 +1,98 @@
+# Cầu nối với Javis OS gốc: mỗi tuần (hoặc bấm tay) so CBCC OS với bản Javis mới nhất và mở MỘT PR chờ duyệt.
+#
+# - Bot chỉ chuẩn bị: áp từng tệp của Javis bằng 3-way, xếp nhóm áp sạch / xung đột / không áp / bỏ qua, đánh dấu tệp
+#   ảnh hưởng an toàn công vụ (dong-bo/nhay-cam.txt), viết báo cáo vào thân PR. KHÔNG BAO GIỜ tự merge.
+# - Còn xung đột thì PR ở dạng nháp và CI đỏ cho đến khi ghép xong. Chủ repo duyệt bằng cách merge.
+# - Đang có PR đồng bộ chưa xử lý thì bot không đè (có thể đã có người ghép tay trên nhánh đó), chỉ bình luận rằng
+#   Javis đã có bản mới hơn.
+# - Phần CBCC không dùng: ghi vào dong-bo/bo-qua.txt. Lý do, cách làm: UPSTREAM.md.
+#
+# Cần secret RELEASE_TOKEN (Contents + Pull requests: read and write), như workflow Release: PR mở bằng token mặc
+# định của Actions sẽ không chạy CI.
+name: Đồng bộ Javis
+
+on:
+  schedule:
+    - cron: "17 1 * * 1"   # 08:17 sáng thứ Hai, giờ Việt Nam
+  workflow_dispatch:
+    inputs:
+      den:
+        description: "Commit, tag hoặc nhánh của Javis OS cần đồng bộ tới (mặc định main)"
+        required: false
+        default: "main"
+
+concurrency:
+  group: dong-bo-javis
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  dong-bo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Có RELEASE_TOKEN không
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Thiếu secret RELEASE_TOKEN (Contents + Pull requests: read and write). Xem docs/quy-uoc-dev.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Lấy Javis OS
+        run: |
+          repo=$(python3 -c "import json;print(json.load(open('dong-bo/javis-goc.json'))['repo'])")
+          git clone -q --filter=blob:none "$repo" /tmp/javis
+          den="${{ github.event.inputs.den || 'main' }}"
+          git -C /tmp/javis fetch -q origin "$den" 2>/dev/null || true
+          sha=$(git -C /tmp/javis rev-parse --verify "origin/$den" 2>/dev/null || git -C /tmp/javis rev-parse --verify "$den")
+          goc=$(python3 -c "import json;print(json.load(open('dong-bo/javis-goc.json'))['sha'])")
+          ver=$(git -C /tmp/javis show "$sha:VERSION" | tr -d '[:space:]')
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          echo "MOI=$([ "$sha" = "$goc" ] && echo 0 || echo 1)" >> "$GITHUB_ENV"
+          echo "Javis $ver ($sha), CBCC đang ở $goc"
+
+      - name: Đã có PR đồng bộ đang chờ?
+        if: env.MOI == '1'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,headRefName \
+               --jq '[.[] | select(.headRefName | startswith("dong-bo-javis/"))][0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "Javis OS đã có bản $VER (\`${SHA:0:7}\`). Bot không đè nhánh này vì có thể đã được ghép tay. Merge hoặc đóng PR này rồi chạy lại workflow \"Đồng bộ Javis\" để lấy bản mới." || true
+            echo "MOI=0" >> "$GITHUB_ENV"
+            echo "Đang có PR #$pr chờ duyệt: không tạo PR mới."
+          fi
+
+      - name: Chuẩn bị nhánh đồng bộ
+        if: env.MOI == '1'
+        run: |
+          git config user.name "civi-dong-bo"
+          git config user.email "dong-bo@cbcc-os.invalid"
+          nhanh="dong-bo-javis/$VER"
+          git checkout -q -B "$nhanh" origin/main
+          python3 tools/dong_bo_javis.py --javis /tmp/javis --den "$SHA" --bao-cao /tmp/bao-cao.md --commit | tee /tmp/kq.json
+          echo "NHANH=$nhanh" >> "$GITHUB_ENV"
+          echo "CAN_GHEP=$(python3 -c "import json;d=json.load(open('/tmp/kq.json'));print(1 if d['xung_dot'] or d['khong_ap'] else 0)")" >> "$GITHUB_ENV"
+          cat /tmp/bao-cao.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Đẩy nhánh và mở PR chờ duyệt
+        if: env.MOI == '1'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          git push -q -f origin "$NHANH"
+          nhap=""
+          [ "$CAN_GHEP" = "1" ] && nhap="--draft"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$NHANH" $nhap \
+            --title "Đồng bộ Javis OS $VER (chờ duyệt)" --body-file /tmp/bao-cao.md

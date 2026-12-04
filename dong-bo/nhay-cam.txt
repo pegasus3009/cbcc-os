@@ -1,0 +1,26 @@
+# Tệp mà thay đổi từ Javis phải được người duyệt xem kỹ về an toàn công vụ trước khi merge.
+# Mẫu glob, so với đường dẫn từ gốc repo.
+CLAUDE.md
+server/mcp_hub.py
+server/plugins_host.py
+server/reminders.py
+server/self_improve.py
+server/improvement_trial_catalog.py
+server/claude_secret_hook.py
+server/claude_sdk_engine.py
+server/background_prompt.py
+server/turn_context.py
+server/model_routing.py
+server/coding_files.py
+server/coding_store.py
+server/doc_text.py
+server/pack_install.py
+server/packs.py
+server/packs_store.py
+server/self_upgrade.py
+server/updater.py
+server/sdk_update.py
+server/main.py
+system/mcp-catalog.json
+system/plugins/*
+.claude/skills/javis-builder/*

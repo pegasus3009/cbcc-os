@@ -1,0 +1,8 @@
+# Tệp, thư mục của Javis KHÔNG kéo về CBCC OS (mẫu glob, mỗi dòng một mẫu, so với đường dẫn từ gốc repo).
+# CBCC OS có số phiên bản và nhật ký riêng.
+VERSION
+CHANGELOG.md
+CHANGELOG.en.md
+changelog.d/*
+# Tệp trạng thái lúc chạy, không phải mã nguồn.
+server/*_notified.json

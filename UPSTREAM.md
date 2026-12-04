@@ -11,6 +11,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 ## Phần CBCC nằm trong file mới (không đụng file Javis)
 - `system/plugins/cbcc-zalo-guard/`, `cbcc-ho-so/`, `cbcc-skill/` (Xưởng skill thẩm định), `cbcc-mac-dinh/` (ẩn connector bán hàng một lần qua `core_off`)
 - `tests/python/test_cbcc_*.py`, `CBCC.md`, `UPSTREAM.md`
+- Cầu nối Javis: `tools/dong_bo_javis.py`, `.github/workflows/dong-bo-javis.yml`, `dong-bo/`
 
 ## Nguyên tắc để còn cập nhật được
 - Thay đổi của CBCC đặt vào **file mới** (plugin trong `system/plugins/cbcc-*`, tài liệu `CBCC.md`) hơn là sửa file của Javis.
@@ -51,16 +52,30 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `requirements.txt` | Trần `claude-agent-sdk<0.2.190` (Javis: `<0.3`), vì 0.2.190 đổi cách ghép cờ và làm đỏ `test_improvement_query_dispatch.py` | Bỏ khi kéo bản Javis đã sửa `improvement_query_dispatch.py` |
 | `server/plugins_host.py` | `_is_locked_slug`: plugin đi kèm `cbcc-*` không bị gói, người dùng hay brain đè | Vá A8 |
 
-## Cách kéo bản mới của Javis về
-Vì không chung lịch sử, kéo bằng cách áp phần khác biệt giữa hai bản của Javis:
+## Cầu nối với Javis gốc (cập nhật lõi qua phê duyệt)
+Bản Javis đã đồng bộ lần cuối ghi trong `dong-bo/javis-goc.json` (sha, phiên bản, ngày). Bảng "Bản chụp" ở đầu tệp
+là mốc ban đầu, không cập nhật nữa.
 
+**Workflow "Đồng bộ Javis"** chạy 08:17 sáng thứ Hai, hoặc bấm Run workflow (có thể nhập commit, tag Javis cần lấy):
+1. So bản đã đồng bộ với bản Javis đích. Áp **từng tệp** bằng `git apply --3way` trên nhánh `dong-bo-javis/<phiên bản>`.
+2. Xếp mỗi tệp vào một nhóm: áp sạch, xung đột (cần ghép tay), không áp được, bỏ qua (`dong-bo/bo-qua.txt`). Đánh dấu
+   tệp ảnh hưởng an toàn công vụ (`dong-bo/nhay-cam.txt`) và tệp CBCC đã sửa (bảng ở trên).
+3. Ghi `VERSION` = phiên bản Javis đích, để điều kiện phiên bản của các gói Javis Store vẫn đúng. Thêm một mảnh
+   `changelog.d/dong-bo-javis-*.md` tóm tắt các bản Javis được kéo về, và cập nhật `dong-bo/javis-goc.json`.
+4. Mở **một PR chờ duyệt**, báo cáo nằm ở thân PR. Còn xung đột thì PR ở dạng nháp. **Bot không bao giờ tự merge.**
+5. Đang có PR đồng bộ chưa xử lý thì bot không đè, chỉ bình luận rằng Javis đã có bản mới hơn.
+
+**Người duyệt (chủ repo):**
+- Phần nào CBCC không dùng: thêm vào `dong-bo/bo-qua.txt` (trên `main`), đóng PR, chạy lại workflow.
+- Xem kỹ mục "Cần review an toàn công vụ". Mọi thay đổi ở đó phải giữ các luật trong `CBCC.md`.
+  `test_cbcc_vao_ro.py` phải xanh.
+- Ghép xung đột: giữ thay đổi CBCC (có ghi chú `CBCC OS:`), nhận phần mới của Javis. Có thể nhờ Claude Code làm trên
+  nhánh của PR.
+- CI xanh thì merge. Bot phát hành đánh số từ phiên bản Javis đích (vd 0.697.2 → 0.697.3) và ghi nhật ký.
+
+Chạy tay trên máy (cùng công cụ với workflow):
 ```bash
-git clone --depth 200 https://github.com/blogminhquy/javis-os /tmp/javis
-cd /tmp/javis
-git diff d11b24471ace52dc3953b7bd9d3a4a2dcfea64ef <SHA_MOI> > /tmp/javis.patch
-cd <cbcc-os>
-git checkout -b dong-bo-javis-<phien-ban>
-git apply --3way /tmp/javis.patch     # xung đột chỉ nên rơi vào các file ở bảng trên
-python3 tests/run.py                  # hoặc bộ test liên quan
+git clone --filter=blob:none https://github.com/blogminhquy/javis-os /tmp/javis
+git checkout -b dong-bo-javis/thu origin/main
+python3 tools/dong_bo_javis.py --javis /tmp/javis --bao-cao /tmp/bao-cao.md --commit
 ```
-Sau khi gộp: cập nhật dòng "Bản chụp" ở trên thành `<SHA_MOI>`.
