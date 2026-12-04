@@ -476,6 +476,7 @@
   "lim.none_grok": "Grok Build reports no plan usage percentage. The ring turns red only when Grok refuses a turn for plan quota.",
   "lim.none_agy": "Antigravity reports no plan usage percentage. The ring turns red only when Antigravity refuses a turn for plan quota.",
   "rail.expand": "Expand sidebar",
+  "rail.basedOn": "Based on Javis OS",
   "rail.collapse": "Collapse sidebar",
   "run.title": "Run workflow",
   "vbanner.text": "This vault is not structured for Civi yet.",

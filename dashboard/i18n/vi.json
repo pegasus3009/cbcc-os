@@ -476,6 +476,7 @@
   "lim.none_grok": "Grok Build không báo số % hạn mức gói. Vòng tròn chỉ chuyển đỏ khi Grok từ chối một lượt vì hết hạn mức.",
   "lim.none_agy": "Antigravity không báo số % hạn mức gói. Vòng tròn chỉ chuyển đỏ khi Antigravity từ chối một lượt vì hết hạn mức.",
   "rail.expand": "Mở rộng thanh bên",
+  "rail.basedOn": "Dựa trên Javis OS",
   "rail.collapse": "Thu gọn thanh bên",
   "run.title": "Chạy workflow",
   "vbanner.text": "Cấu trúc vault chưa chuẩn cho Civi.",
