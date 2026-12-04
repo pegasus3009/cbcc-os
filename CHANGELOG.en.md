@@ -8,6 +8,17 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.648.0] - 2026-12-04
+### Added
+- **Word format checker (`cbcc_kiem_the_thuc` tool).** Measures paper, margins, font, size, line spacing, page numbers and the header lines against the Vietnamese administrative format rules, or the legal normative format. Items a machine cannot judge are marked "needs review".
+- Drafters and reviewers are offered the standard drafting process skill from the "CBCC OS basics" pack.
+### Improved
+- The civil-service profile page keeps an explicit "no role" choice, and suggests roles with the server's own rule when someone holds several positions.
+- The sidebar reads "Based on Javis OS".
+### Security
+- **The public-service safety rails block 20 known bypasses.** Secret documents are recognised in any spelling and inside PDF, DOCX and XLSX files; document levels cannot be lowered; every model that may run a turn is checked, not just the main one. The model cannot set Full access, switch a loop on, or edit work the user raised to Full access. A same-named plugin in the brain cannot replace the rails.
+- Loops without a level run at `auto` (drafts only); work handed to a Team runs at `auto`.
+
 ## [0.647.0] - 2026-12-04
 ### Added
 - **Dossier review skill workshop (`/ext/cbcc-skill/`).** Build review skills from 4 templates (first land certificate, land use change, residential plot relocation, multi-purpose land) or a custom procedure, finish them in 9 guided steps with an "Ask Civi" helper, a completeness bar, a saved copy on every edit and restore.
