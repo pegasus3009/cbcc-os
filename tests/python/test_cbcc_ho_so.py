@@ -157,7 +157,7 @@ check("tool xem: trợ lý đã cài", "vt-cq-04" in out and "đã cài" in out.
 check("tool danh_muc liệt kê vai trò", "CQ-04 = Công chức chuyên môn" in h._tool({"op": "danh_muc"}, Ctx2()))
 check("API danh mục trả vai trò cho trang", len(h._api_danh_muc(None, None)["vai_tro"]) == 25)
 trang = (DIR / "page.html").read_text(encoding="utf-8")
-check("trang có danh sách vai trò và gửi vai_tro", 'id="dsVaiTro"' in trang and 'vai_tro: chon("vai_tro")' in trang)
+check("trang có danh sách vai trò và gửi vai_tro", 'id="dsVaiTro"' in trang and 'vai_tro: vaiTroDaChon' in trang)
 
 ctx = plugins_host.PluginContext("cbcc-ho-so", "bundled", DIR, str(VAULT))
 h.register(ctx)
@@ -166,6 +166,38 @@ duong = {r.get("path") for r in ctx._http}
 check("đủ đường trang và API", {"", "api/danh-muc", "api/ho-so", "api/xem-truoc", "api/luu"} <= duong, str(duong))
 check("không đường nào công khai", not any(r.get("public") for r in ctx._http))
 check("trang HTML có 6 bước", (DIR / "page.html").read_text(encoding="utf-8").count('data-buoc="') == 6)
+
+# Nhóm B (04/12/2026): "Chưa chọn" được giữ; trang lấy gợi ý từ máy chủ.
+hs4, loi4 = h.chuan_hoa({"don_vi": "P", "tinh": "TP HCM", "khoi": "ubnd", "chuc_vu": ["chu-tich-ubnd"],
+                         "vai_tro": "", "bo_goi_y_vai_tro": True})
+check("B chọn 'Chưa chọn': giữ trong hồ sơ", not loi4 and hs4["bo_goi_y_vai_tro"] is True)
+check("B chọn 'Chưa chọn': không áp vai trò gợi ý", h.phan_tich(hs4)["tro_ly"] is None)
+hs5, _ = h.chuan_hoa({"don_vi": "P", "tinh": "TP HCM", "khoi": "ubnd", "chuc_vu": ["chu-tich-ubnd"],
+                      "vai_tro": "CQ-04", "bo_goi_y_vai_tro": True})
+check("B đã chọn vai trò thì cờ bỏ gợi ý không có tác dụng", hs5["bo_goi_y_vai_tro"] is False
+      and h.phan_tich(hs5)["tro_ly"]["ma"] == "CQ-04")
+hs6, _ = h.chuan_hoa({"don_vi": "P", "tinh": "TP HCM", "khoi": "ubnd", "chuc_vu": ["chu-tich-ubnd"]})
+check("B không khai gì: vẫn theo gợi ý", hs6["bo_goi_y_vai_tro"] is False and h.phan_tich(hs6)["tro_ly"]["ma"] == "CQ-02")
+pg = (Path(h.__file__).parent / "page.html").read_text(encoding="utf-8")
+check("B trang không tự tính gợi ý (dùng goi_y_vai_tro của máy chủ)", "goi_y_vai_tro" in pg
+      and "dm.vai_tro_theo_chuc_vu" not in pg)
+import asyncio  # noqa: E402
+
+
+class _R:
+    async def json(self):
+        return {"don_vi": "P", "tinh": "TP Hồ Chí Minh", "khoi": "ubnd", "chuc_vu": ["pho-phong-ubnd", "uv-bch"]}
+
+
+_rt = h._root_trang
+h._root_trang = lambda: ""
+try:
+    xt = asyncio.run(h._api_xem_truoc(_R(), None))
+    check("B api/xem-truoc trả gợi ý theo chức vụ cao nhất (Đ-01)", xt.get("goi_y_vai_tro") == "Đ-01", str(xt)[:200])
+except Exception as e:  # noqa: BLE001
+    check("B api/xem-truoc trả gợi ý theo chức vụ cao nhất (Đ-01)", False, repr(e))
+finally:
+    h._root_trang = _rt
 
 if fails:
     print(f"\nFAIL - test_cbcc_ho_so: {len(fails)} lỗi: {fails}")

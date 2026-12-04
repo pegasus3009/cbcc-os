@@ -83,6 +83,8 @@ def chuan_hoa(dau_vao: dict) -> tuple[dict, list]:
     hs["vtvl_xac_nhan"] = d.get("vtvl_xac_nhan") is True
     vt = str(d.get("vai_tro") or "").strip()
     hs["vai_tro"] = vt if _vai_tro(vt) else ""
+    # Người dùng chủ động chọn "Chưa chọn": không áp vai trò gợi ý theo chức vụ.
+    hs["bo_goi_y_vai_tro"] = d.get("bo_goi_y_vai_tro") is True and not hs["vai_tro"]
     if vt and not hs["vai_tro"]:
         loi.append("Vai trò không có trong danh mục")
     for k, ten in (("don_vi", "đơn vị"), ("tinh", "tỉnh/thành phố"), ("khoi", "khối")):
@@ -111,7 +113,7 @@ def phan_tich(hs: dict) -> dict:
             continue
         for s in luat["skills"]:
             bo.setdefault(s, luat["ly_do"])
-    ma_vt = hs.get("vai_tro") or goi_y_vai_tro(hs)
+    ma_vt = hs.get("vai_tro") or ("" if hs.get("bo_goi_y_vai_tro") else goi_y_vai_tro(hs))
     vt = _vai_tro(ma_vt)
     tro_ly = ({"ma": vt["ma"], "ten": vt["ten"], "agent": vt["agent"],
                "nguon": "chon" if hs.get("vai_tro") else "goi_y"} if vt else None)
@@ -307,8 +309,9 @@ async def _api_xem_truoc(request, ctx):
     hs, loi = chuan_hoa(await _json(request))
     pt = phan_tich(hs)
     root = _root_trang()
-    return {"loi": loi, "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(root, pt["bo_cong_cu"]),
-                                      "tro_ly": trang_thai_agent(root, pt["tro_ly"])}}
+    return {"loi": loi, "goi_y_vai_tro": goi_y_vai_tro(hs),    # trang dùng đúng luật gợi ý của máy chủ
+            "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(root, pt["bo_cong_cu"]),
+                          "tro_ly": trang_thai_agent(root, pt["tro_ly"])}}
 
 
 async def _api_luu(request, ctx):
@@ -320,7 +323,7 @@ def register(ctx):
         "cbcc_ho_so",
         "Hồ sơ công vụ CBCC OS của người dùng (đơn vị, chức vụ theo QĐ 368, vị trí việc làm, lĩnh vực, quyền). "
         "op=xem: hồ sơ, bậc, quyền, bộ công cụ. op=danh_muc: mã khối, chức vụ, lĩnh vực. op=luu ho_so={don_vi, tinh, "
-        "khoi, co_quan, chuc_vu:[mã], chuc_vu_khac, vi_tri_viec_lam, vtvl_xac_nhan, vai_tro (mã, vd CQ-04), linh_vuc:[...], zalo_chinh, ho_ten}: "
+        "khoi, co_quan, chuc_vu:[mã], chuc_vu_khac, vi_tri_viec_lam, vtvl_xac_nhan, vai_tro (mã, vd CQ-04), bo_goi_y_vai_tro (true khi người dùng chọn không dùng vai trò gợi ý), linh_vuc:[...], zalo_chinh, ho_ten}: "
         "CHỈ sau khi người dùng xác nhận bản tóm tắt. Trang khai báo: /ext/cbcc-ho-so/.",
         _tool,
         schema={
