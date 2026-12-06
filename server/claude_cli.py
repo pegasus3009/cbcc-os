@@ -1281,13 +1281,38 @@ def auth_login_ui_start(env: Optional[dict] = None):
             except Exception:
                 pass
     threading.Thread(target=_reader, daemon=True).start()
-    for _ in range(60):   # đợi tối đa ~12s để có URL / xong sớm / lỗi
+    # CBCC OS: đợi tối đa 45 s (đổi bằng JAVIS_CLAUDE_LOGIN_WAIT). Lần chạy đầu trên máy Windows văn phòng (Defender
+    # quét, CLI tự kiểm tra cập nhật, thư mục tài khoản mới) có thể quá 12 s; Javis gốc chỉ đợi 12 s.
+    try:
+        wait_s = max(5.0, min(180.0, float(os.environ.get("JAVIS_CLAUDE_LOGIN_WAIT", "45"))))
+    except ValueError:
+        wait_s = 45.0
+    deadline = time.monotonic() + wait_s
+    while time.monotonic() < deadline:
         if _LOGIN["url"] or _LOGIN["done"] or _LOGIN["error"]:
+            break
+        if proc.poll() is not None:     # CLI đã thoát mà không in link: không đợi thêm
+            time.sleep(0.3)
             break
         time.sleep(0.2)
     if not (_LOGIN["url"] or _LOGIN["done"] or _LOGIN["error"]):
-        return {"ok": False, "error": localefmt.chu("Không lấy được link đăng nhập (claude CLI không in URL).",
-                                                    "Could not get the sign-in link (the claude CLI printed no URL).")}
+        tail = " | ".join(_LOGIN.get("lines", [])[-3:])[:300]
+        exited = proc.poll()
+        print(f"[claude auth] no sign-in URL after {wait_s:.0f}s (exit={exited}); CLI output: {tail or '(none)'}",
+              file=sys.stderr)
+        if tail:
+            why_vi, why_en = f" Claude in ra: {tail}", f" Claude printed: {tail}"
+        elif exited is not None:
+            why_vi, why_en = (f" Claude thoát ngay (mã {exited}) mà không in gì.",
+                              f" Claude exited at once (code {exited}) without printing anything.")
+        else:
+            why_vi, why_en = (f" Claude không in gì sau {wait_s:.0f} giây.",
+                              f" Claude printed nothing in {wait_s:.0f} seconds.")
+        return {"ok": False, "error": localefmt.chu(
+            "Không lấy được link đăng nhập." + why_vi + " Bấm lại một lần nữa (lần chạy đầu thường chậm). Vẫn lỗi thì "
+            "mở PowerShell hoặc Terminal, gõ: claude auth login, đăng nhập ở đó rồi bấm Kiểm tra lại.",
+            "Could not get the sign-in link." + why_en + " Try once more (the first run is often slow). If it still "
+            "fails, open PowerShell or a terminal, run: claude auth login, sign in there, then click Check again.")}
     return {"ok": True, "url": _LOGIN["url"], "done": _LOGIN["done"], "error": _LOGIN["error"]}
 
 
