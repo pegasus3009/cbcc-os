@@ -1615,8 +1615,8 @@
   }
 
   // `ds` (optional): every picture of the chat as [{url, ten}], `viTri` the index of this one. Without it the lightbox
-  // shows the one picture, as before (a file opened from the vault tree).
-  function moLightbox(url, ten, ds, viTri) {
+  // shows the one picture, as before (a file opened from the vault tree). `opts.note`: a plain text line under the bar.
+  function moLightbox(url, ten, ds, viTri, opts) {
     _goLopPhu();
     _lbUrl = url; _lbTen = ten || "";
     _lbDs = Array.isArray(ds) && ds.length ? ds : [{ url: url, ten: ten || "" }];
@@ -1634,6 +1634,7 @@
           '<button type="button" data-lb="dong" title="' + esc(tw("crender.close_esc")) + '">' + ic("x") + "</button>" +
         "</span>" +
       "</div>" +
+      (opts && opts.note ? '<div class="jv-lb-note" role="note"></div>' : "") +
       '<div class="jv-lb-khung"><img class="jv-lb-img" alt="" draggable="false"></div>' +
       (nhieu ? '<button type="button" class="jv-lb-di jv-lb-truoc" data-lb="truoc" aria-label="' + esc(tw("crender.lb_prev")) +
         '" title="' + esc(tw("crender.lb_prev")) + '">' + ic("chevron-left") + "</button>" +
@@ -1641,6 +1642,8 @@
         '" title="' + esc(tw("crender.lb_next")) + '">' + ic("chevron-right") + "</button>" : "");
     var img = _lb.querySelector(".jv-lb-img");
     var khung = _lb.querySelector(".jv-lb-khung");
+    var note = _lb.querySelector(".jv-lb-note");
+    if (note) note.textContent = String(opts.note);
     var zoom = { scale: 1, x: 0, y: 0 };
     var lanTruoc = null, keoTruoc = null, vuaKeoLuc = 0, vuot = null;
 
@@ -1810,7 +1813,7 @@
         return dongLightbox();
       }
       if (Date.now() - vuaKeoLuc < 400 && ev.target.closest(".jv-lb-khung")) return;
-      if (!ev.target.closest(".jv-lb-bar")) dongLightbox();   // bam nen den -> dong
+      if (!ev.target.closest(".jv-lb-bar, .jv-lb-note")) dongLightbox();   // bam nen den -> dong
     });
     document.body.appendChild(_lb);
     document.body.classList.add("jv-lb-open");
@@ -1912,28 +1915,13 @@
       var li = cb.closest("li"); if (li) li.classList.toggle("task-done", cb.checked);
       try { wys.dispatchEvent(new CustomEvent("jv-task-toggle", { bubbles: true })); } catch (err) {}
     });
-    // The tick box of a task card: POST /my-tasks/check (or /uncheck when it is ticked already), the same calls as the
-    // Tasks page, then the box shows the new state. Pressed twice quickly is harmless: the second press waits.
-    function toggleMine(btn) {
-      var card = btn.closest(".jv-mt");
-      if (!card || btn.getAttribute("aria-busy") === "true") return;
-      var on = btn.getAttribute("aria-checked") === "true";
-      var brain = card.getAttribute("data-brain") || "brain";
-      try { brain = decodeURIComponent(brain); } catch (err) {}
-      btn.setAttribute("aria-busy", "true");
-      var fail = function () { btn.removeAttribute("aria-busy"); btn.title = tw("crender.mine_done_fail"); };
-      fetch(on ? "/my-tasks/uncheck" : "/my-tasks/check", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brain: brain, id: card.getAttribute("data-id"), date: card.getAttribute("data-date") }) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return r.ok && j && j.ok; }); })
-        .then(function (ok) {
-          if (!ok) return fail();
-          btn.removeAttribute("aria-busy");
-          btn.setAttribute("aria-checked", on ? "false" : "true");
-          card.classList.toggle("on", !on);
-          var lb = tw(on ? "crender.mine_check" : "crender.mine_uncheck");
-          btn.title = lb; btn.setAttribute("aria-label", lb);
-        }, fail);
-    }
+    // What a card's tick box does, and its real state, live in mine-cards.js (lazy group "theviec").
+    function mineDo(f, x) { if (window.JavisNapCham) window.JavisNapCham.goi("theviec", function () { window.JavisMineCards[f](x); }); }
+    // A card drawn again (another page and back, a reload) must show the tick the store holds, not an empty box.
+    var mtWait = 0;
+    if (typeof MutationObserver !== "undefined") new MutationObserver(function () {
+      if (!mtWait && document.querySelector(".jv-mt:not([data-st])")) mtWait = setTimeout(function () { mtWait = 0; mineDo("hydrate"); }, 120);
+    }).observe(document.documentElement, { childList: true, subtree: true });
     document.addEventListener("click", function (e) {
       // Link toi mot cong su (#cs=...): mo trang Cong su dung tro ly / quy trinh, va dung cuoc
       // hoi thoai da chay viec do. Bat TRUOC cac nhanh khac vi no khong phai link vault.
@@ -1965,7 +1953,7 @@
       var mk = e.target.closest ? e.target.closest(".jv-mt-ck") : null;
       if (mk) {
         e.preventDefault();
-        toggleMine(mk);
+        mineDo("toggle", mk);
         return;
       }
       // Wikilink [[..]]: bam la DI CHUYEN toi note dich - chay CA trong ban render dang sua (ne-wys/.jvfe-modal),
