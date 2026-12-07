@@ -6,6 +6,21 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.704.1] - 2026-12-07
+### Cải thiện
+- **Cập nhật lõi từ Javis OS 0.697.2 lên 0.704.1**, đã qua duyệt. Các bản Javis đi kèm:
+  - Javis 0.704.1 (2026-12-06): ChatGPT, Claude hay AI khác đổi effort qua Javis Gate là đổi thật và giữ nguyên.
+  - Javis 0.704.0 (2026-12-06): Tự học chỉ chạy khi bạn đang chat.; Không học hội thoại của khách với chatbot.
+  - Javis 0.703.2 (2026-12-06): Ô tìm kiếm không còn bị trình duyệt tưởng là ô đăng nhập.
+  - Javis 0.703.1 (2026-12-06): Cảnh báo gói Claude nói đúng sự thật mới.; Chỉ luôn đường xử lý.
+  - Javis 0.703.0 (2026-12-06): Icon trên tab trình duyệt nay là ngôi sao Javis đặt giữa nền tròn đen.
+  - Javis 0.702.0 (2026-12-06): Thẻ Google Maps trong kho Kết nối; Chỉ cần dán một API key Google Cloud, project phải bật thanh toán và bật Maps Grounding Lite API. Mọi công cụ Maps đều chỉ đọc nên dùng được ngay ở mức Chỉ đọc. Lúc kết nối hay bấm Test kết nối, Javis tra thử một địa chỉ thật, nên key sai báo đỏ ngay chứ không xanh giả.; Đổi key xong bấm Lưu và kiểm tra không còn báo thành công với key sai
+  - Javis 0.701.0 (2026-12-06): Xoá một hội thoại giờ xoá luôn các file đã gửi trong đó (ảnh, PDF, file dán vào khung chat) khỏi máy chủ, thay vì để chúng nằm lại tới lượt dọn định kỳ 3 ngày sau.; File đã lưu vào brain, file chọn từ brain để gửi kèm, file gắn vào project hay nhóm, file mà một hội thoại khác hay một việc nền chưa xong (việc Kanban, lời nhắc, vòng lặp) còn nhắc tới thì vẫn giữ. Lưu trữ một hội thoại vẫn giữ nguyên mọi thứ.
+  - Javis 0.700.0 (2026-12-06): Chọn khung khi tải ảnh đại diện.; Bấm vào ảnh đại diện để xem ảnh gốc.
+  - Javis 0.699.0 (2026-12-05): Ngoại lệ theo cuộc chat chọn được cả nhóm.; Nâng mức cho nhóm có câu hỏi riêng.; Tắt bot trong một cuộc chat đã nâng mức giờ giữ được.
+  - Javis 0.698.1 (2026-12-05): Thẻ việc trong khung chat giữ đúng dấu tick.; Tên việc trên thẻ không còn màu xanh như link thường
+  - Javis 0.698.0 (2026-12-05): Trang Trình duyệt rộng hơn.; Tab trống mở ra ô gõ địa chỉ ngay giữa.
+
 ## [0.697.3] - 2026-12-06
 ### Sửa lỗi
 - **Thêm tài khoản Claude Code không còn báo "claude CLI không in URL" khi máy chậm.** Civi đợi tới 45 giây thay vì 12 giây, vì lần chạy đầu trên máy Windows văn phòng thường chậm. Nếu vẫn không có link, thông báo nêu Claude đã in gì và chỉ cách đăng nhập bằng PowerShell.

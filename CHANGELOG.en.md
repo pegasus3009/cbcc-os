@@ -8,6 +8,21 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.704.1] - 2026-12-07
+### Improved
+- **Core updates from Javis OS 0.697.2 to 0.704.1**, reviewed and approved. Javis releases included:
+  - Javis 0.704.1 (2026-12-06).
+  - Javis 0.704.0 (2026-12-06).
+  - Javis 0.703.2 (2026-12-06).
+  - Javis 0.703.1 (2026-12-06).
+  - Javis 0.703.0 (2026-12-06).
+  - Javis 0.702.0 (2026-12-06).
+  - Javis 0.701.0 (2026-12-06).
+  - Javis 0.700.0 (2026-12-06).
+  - Javis 0.699.0 (2026-12-05).
+  - Javis 0.698.1 (2026-12-05).
+  - Javis 0.698.0 (2026-12-05).
+
 ## [0.697.3] - 2026-12-06
 ### Fixed
 - **Adding a Claude Code account no longer fails with "the claude CLI printed no URL" on a slow machine.** Civi waits up to 45 seconds instead of 12, since the first run on an office Windows PC is often slow. If no link comes, the message shows what Claude printed and how to sign in from PowerShell.
