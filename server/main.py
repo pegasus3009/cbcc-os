@@ -8104,6 +8104,19 @@ packs_routes.register(app, packs_routes.PacksDeps(
     agents_changed=lambda root: _pack_agents_changed(root),
 ))
 
+# Repo Library tab of the Civi Store page: same family as the pack routes, same real-session rule.
+import routes.repo_library as repo_library_routes   # noqa: E402
+
+repo_library_routes.register(app, repo_library_routes.RepoLibraryDeps(
+    has_session=lambda r: cfgmod.valid_session(r.cookies.get("javis_session", "")),
+    brain_root=lambda b: _brain_root(b),
+    add_mcp=lambda data: mcp_store.add_server(data),
+    toggle_mcp=lambda sid: mcp_store.toggle_server(sid),
+    list_mcp=lambda: mcp_store.list_servers(),
+    refresh_hub=lambda: (mcp_hub.invalidate_cache(), _write_codex_profile()),
+    skills_changed=lambda root: system_sync.mirror_skills(root),
+))
+
 # Công cụ TUỲ CHỌN (trình duyệt cho Javis tự kiểm thử giao diện). Đăng ký NGAY SAU trang Gói vì
 # cùng một họ: cả hai đều mang thứ mới về máy, nên dùng chung đúng một luật xác thực.
 import routes.tools as tools_routes   # noqa: E402
