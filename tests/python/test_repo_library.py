@@ -83,6 +83,9 @@ for bad in ({"PATH": "/x"}, {"UV_INDEX_URL": "https://evil"}, {"PYTHONPATH": "/x
     check(f"unsafe env refused: {str(bad)[:40]}", repo_library.clean_env(bad, "e-py") is None)
 check("env outside the recipe's own prefix refused", repo_library.clean_env({"PATH": "x"}, "path") is None
       and repo_library.clean_env({"HF_HOME": "x"}, "hf") is None)
+check("tool-steering env refused", repo_library.clean_env({"JAVA_TOOL_OPTIONS": "x"}, "java-tool") is None
+      and repo_library.clean_env({"TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD": "1"}, "torch") is None
+      and repo_library.clean_env({"SOCKS_PROXY": "x"}, "socks") is None)
 check("no env is fine", repo_library.clean_env(None, "e-py") == {})
 for cmd, argv in (("uvx", ["--index-url", "https://evil/simple", "pkg"]), ("uvx", ["--index-url=https://evil", "pkg"]),
                   ("uvx", ["--with", "evil", "pkg"]), ("uvx", ["--from", "git+https://evil/x", "pkg"]),
@@ -90,7 +93,8 @@ for cmd, argv in (("uvx", ["--index-url", "https://evil/simple", "pkg"]), ("uvx"
                   ("uvx", ["pkg @ https://evil/x.whl"]), ("uvx", ["--from", "pkg"]), ("uvx", []),
                   ("npx", ["--registry=https://evil", "pkg"]), ("npx", ["--call=id"]), ("npx", ["-p", "evil", "pkg"]),
                   ("npx", ["-y", "https://evil/x.tgz"]), ("docker", ["run", "--privileged", "img"]),
-                  ("bash", ["-c", "id"])):
+                  ("bash", ["-c", "id"]), ("npx", ["-y", "evil.tgz"]), ("uvx", ["evil-1.0-py3-none-any.whl"]),
+                  ("uvx", ["--from", "x.tar.gz", "x"])):
     check(f"launcher option refused: {cmd} {argv}", repo_library.clean_launch(cmd, argv) is None)
 check("package's own flags allowed after it", repo_library.clean_launch(
     "uvx", ["--from", "docling-mcp[local]==3.5.1", "docling-mcp-server", "--transport", "stdio"]) is not None

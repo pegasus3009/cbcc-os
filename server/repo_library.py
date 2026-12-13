@@ -50,10 +50,12 @@ SAFE_ARG = re.compile(r"^[A-Za-z0-9@/._:=+,\[\]-]{1,200}$")
 # What runs is decided by the launcher's own options and the package name, so those are checked by shape, not by
 # characters: a flag such as `--index-url`, `--with`, `--from git+...` or `--registry` would fetch other code than the
 # package the card names. Only the options below may come before the package.
-PY_PKG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}(\[[a-z0-9_-]{1,30}(,[a-z0-9_-]{1,30}){0,5}\])?"
+# A name ending like a file (`x.whl`, `x.tgz`) makes uvx / npx read a local file instead of the registry.
+_NOT_FILE = r"(?!.*\.(whl|tgz|tar|tar\.gz|tar\.bz2|zip|egg)$)"
+PY_PKG = re.compile(r"^" + _NOT_FILE + r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}(\[[a-z0-9_-]{1,30}(,[a-z0-9_-]{1,30}){0,5}\])?"
                     r"((==|@)[A-Za-z0-9._+-]{1,40})?$")
-NPM_PKG = re.compile(r"^(@[a-z0-9][a-z0-9._-]{0,99}/)?[a-z0-9][a-z0-9._-]{0,99}(@[A-Za-z0-9._+-]{1,40})?$")
-EXE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+NPM_PKG = re.compile(r"^" + _NOT_FILE + r"(@[a-z0-9][a-z0-9._-]{0,99}/)?[a-z0-9][a-z0-9._-]{0,99}(@[A-Za-z0-9._+-]{1,40})?$")
+EXE_NAME = re.compile(r"^" + _NOT_FILE + r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 UVX_OPTIONS = {"--torch-backend": re.compile(r"^(cpu|auto|cu[0-9]{2,3}|rocm[0-9.]{1,5})$"),
                "--python": re.compile(r"^3\.[0-9]{1,2}$"),
                "--from": PY_PKG}
@@ -63,7 +65,8 @@ ENV_VALUE = re.compile(r"^[A-Za-z0-9._-]{0,64}$")
 ENV_BLOCKED = ("PATH", "HOME", "SHELL", "ENV", "BASH_ENV", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
                "REQUESTS_CA_BUNDLE")
 ENV_BLOCKED_PREFIX = ("LD_", "DYLD_", "PYTHON", "NODE_", "NPM_", "UV_", "PIP_", "SSL_", "CURL_", "GIT_", "JAVIS_",
-                      "DOCKER_", "HF_", "OPENSSL_", "XDG_")
+                      "DOCKER_", "HF_", "OPENSSL_", "XDG_", "JAVA_", "TORCH_", "GCONV", "MALLOC_", "GLIBC_")
+ENV_BLOCKED_PART = ("PRELOAD", "OPTIONS", "_PROXY")
 MCP_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 PROJECTS = ("fine", "cbcc")
 SCORE_PARTS = ("giay_phep", "do_moi", "pho_bien", "hop_bo_may", "tieng_viet")
@@ -104,7 +107,7 @@ def clean_env(e, name: str) -> dict | None:
         if not (isinstance(k, str) and re.match(r"^[A-Z0-9_]{1,64}$", k) and k.startswith(prefix)
                 and isinstance(v, str) and ENV_VALUE.match(v)):
             return None
-        if k in ENV_BLOCKED or k.startswith(ENV_BLOCKED_PREFIX):
+        if k in ENV_BLOCKED or k.startswith(ENV_BLOCKED_PREFIX) or any(x in k for x in ENV_BLOCKED_PART):
             return None
         out[k] = v
     return out
