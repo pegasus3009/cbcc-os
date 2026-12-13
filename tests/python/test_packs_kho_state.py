@@ -31,8 +31,15 @@ import tempfile
 import time
 from pathlib import Path
 
+import core_off
 import mcp_catalog
 import packs
+
+# CBCC OS: plugin cbcc-mac-dinh gỡ vài connector trên máy đã chạy app (STATE_DIR dùng chung của bộ test), nên
+# load() ít hơn tat_ca(). Test này kiểm cơ chế gói của Javis, nên chạy trên một sổ gỡ trống riêng
+# (như test_cloudflare_mac_dinh.py).
+core_off.STORE = Path(tempfile.mkdtemp(prefix="cbcc-coreoff-")) / "core-off.json"
+core_off._cache.update(sig=None, data={})
 
 _fails = []
 
