@@ -97,7 +97,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 
 // 6. Start-up code may only shrink. Raise this number only with a measured reason; code that one page uses belongs in
 //    a lazy group (the block <script id="javis-lazy"> in index.html).
-const CEILING = 3260 * 1024;
+// CBCC OS: 3261 KB, not Javis's 3260. Javis 0.704.1 alone measures 3,338,193 bytes (47 under 3260 KB); CBCC's own lines in
+//    the start-up files (update source, branding) add about 300 bytes, so the same sync lands 247 bytes over.
+const CEILING = 3261 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");
