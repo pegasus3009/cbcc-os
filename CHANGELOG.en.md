@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.705.4] - 2026-12-14
+### Added
+- The CBCC OS image ships Tesseract (with Vietnamese data) and Ghostscript, so the Civi Store OCR connector for scanned documents works right away. About 40 MB more; leave it out with `--build-arg WITH_OCR_TOOLS=0`.
+
 ## [0.705.3] - 2026-12-14
 ### Improved
 - The Attach MCP button now runs Python MCP servers too (through `uvx`, already in the image), including packages with extras such as `docling-mcp[local]`.
