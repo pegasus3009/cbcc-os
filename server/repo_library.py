@@ -41,6 +41,7 @@ MAX_REPOS = 1000
 MAX_INDEX = 4 * 1024 * 1024
 MAX_README = 64 * 1024
 MAX_NOTE = 2000
+SAFE_BRANCH = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}(/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}){0,5}$")
 # No part may start with a dot, so "..", "./x" never reach a path or a URL built from the id.
 REPO_ID = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$")
 SAFE_ARG = re.compile(r"^[A-Za-z0-9@/._:=+-]{1,200}$")
@@ -100,7 +101,9 @@ def _clean(r: dict) -> dict | None:
     if not REPO_ID.match(rid):
         return None
     branch = _text(r.get("nhanh"), 100) or "main"
-    if not re.match(r"^[A-Za-z0-9_./-]+$", branch):
+    # Every segment must be a real name: "..", "." or an empty segment would let the ZIP link
+    # walk out of this repo into another one once the URL is normalised.
+    if not SAFE_BRANCH.match(branch):
         branch = "main"
     parts = r.get("diem_chi_tiet") if isinstance(r.get("diem_chi_tiet"), dict) else {}
     readme = _text(r.get("readme"), 300)

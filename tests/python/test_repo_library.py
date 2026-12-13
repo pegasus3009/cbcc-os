@@ -42,6 +42,8 @@ LIB = {
         {"id": "b/remote", "nhom": "mcp", "gan": {"kieu": "mcp", "ten": "b-remote", "url": "https://b.dev/mcp"},
          "readme": "../../etc/passwd"},
         {"id": "c/skill", "nhom": "mcp", "nhanh": "dev; rm", "gan": {"kieu": "skill", "duong_dan": "skills/van-ban"}},
+        {"id": "e/branch", "nhanh": "../../../../../evil/repo/zip/refs/heads/main"},
+        {"id": "f/branch", "nhanh": "release/v2.1"},
         {"id": "d/bad", "gan": {"kieu": "mcp", "ten": "d", "lenh": "bash", "doi_so": ["-c", "x"]}},
         {"id": "not a repo"},
     ],
@@ -49,7 +51,7 @@ LIB = {
 
 lib = repo_library.parse(json.dumps(LIB).encode())
 by = {r["id"]: r for r in lib["repos"]}
-check("invalid id dropped", set(by) == {"a/mcp", "b/remote", "c/skill", "d/bad"}, list(by))
+check("invalid id dropped", set(by) == {"a/mcp", "b/remote", "c/skill", "d/bad", "e/branch", "f/branch"}, list(by))
 a = by["a/mcp"]
 check("unknown project dropped", a["du_an"] == ["fine", "cbcc"], a["du_an"])
 check("score capped at 100", a["diem"] == 100)
@@ -62,6 +64,9 @@ check("stdio MCP recipe kept", a["gan"] == {"kieu": "mcp", "ten": "a-mcp", "lenh
 check("remote MCP recipe kept", by["b/remote"]["gan"] == {"kieu": "mcp", "ten": "b-remote", "url": "https://b.dev/mcp"})
 check("README path with .. dropped", by["b/remote"]["readme"] == "")
 check("unsafe branch falls back to main", by["c/skill"]["zip"].endswith("/refs/heads/main"))
+check("branch with .. cannot point the ZIP at another repo",
+      by["e/branch"]["zip"] == "https://codeload.github.com/e/branch/zip/refs/heads/main", by["e/branch"]["zip"])
+check("normal branch with a slash kept", by["f/branch"]["zip"].endswith("/refs/heads/release/v2.1"))
 check("dangerous MCP command dropped", by["d/bad"]["gan"] is None)
 check("bad group key dropped, unknown project dropped",
       list(lib["groups"]) == ["mcp"] and lib["groups"]["mcp"]["du_an"] == ["fine"], lib["groups"])
@@ -91,7 +96,7 @@ packs_fetch.tai = fake_tai
 got = asyncio.run(repo_library.get())
 check("library URL sits next to the Store index",
       calls[0] == "https://raw.githubusercontent.com/pegasus3009/cbcc-store/main/thu-vien-repo/index.json", calls)
-check("fresh load ok", got["ok"] and not got["stale"] and len(got["repos"]) == 4)
+check("fresh load ok", got["ok"] and not got["stale"] and len(got["repos"]) == 6)
 asyncio.run(repo_library.get())
 check("second load comes from cache", len(calls) == 1, calls)
 fake_tai.fail = True
@@ -198,6 +203,19 @@ try:
     check("ZIP without SKILL.md refused", False)
 except ValueError:
     check("ZIP without SKILL.md refused", True)
+bad_zip = gh_zip({"r-main/s/SKILL.md": "x", "r-main/s/a.md": "y"})
+spot = Path(tempfile.mkdtemp()) / ".disabled" / "s"
+real_copy = rl_routes._copy_picked
+def broken_copy(zf, picked, prefix, dest):
+    (dest / "half.md").write_text("x")
+    raise OSError("disk refused a file name")
+rl_routes._copy_picked = broken_copy
+try:
+    rl_routes.extract_skill(bad_zip, "s", spot)
+    check("failed copy raises", False)
+except OSError:
+    check("failed copy leaves no half-written skill", not spot.exists() and not list(spot.parent.iterdir()))
+rl_routes._copy_picked = real_copy
 check("skill slug cleaned", rl_routes.skill_slug("skills/Van Ban_2/") == "van-ban-2" and rl_routes.skill_slug("..") == "")
 
 print("\n" + ("PASS" if not fails else f"FAIL {len(fails)}: {fails}"))

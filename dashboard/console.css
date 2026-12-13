@@ -5145,6 +5145,7 @@ button.tm-quote-src:hover, button.tm-quote-src:focus-visible { border-color: var
 
 /* Repo Library tab of the Store (repo-library.js). Reuses the Store's grid, card and buttons. */
 .rl-tools { flex-wrap: wrap; gap: 8px; }
+.rl-hd { justify-content: flex-end; margin: 4px 0 8px; }
 .rl-tools select { min-height: 44px; font-size: 16px; width: auto; flex: 0 1 auto; max-width: 220px; }
 .rl-tools .kho-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; }
 .rl-card { display: flex; flex-direction: column; gap: 8px; }
