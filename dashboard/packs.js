@@ -214,14 +214,17 @@
     // search"): not a kind either. Always the first tab, it lists every pack, so its search box covers the whole
     // Store and nobody has to guess a pack's kind before looking for it.
     all:       { nhan: "store.kind.all",       icon: "package",    trang: "" },
+    // Repo Library (2026-12-13): not packs at all but the Store's curated GitHub repos, drawn by
+    // repo-library.js inside this page's navbar. Always shown, right after All and Recommended.
+    library:   { nhan: "store.kind.library",   icon: "folder-git", trang: "" },
   };
   const THU_TU_LOAI = ["agent", "skill", "workflow", "tool", "connector"];
   const theoGoc = g => !!(g && g.upstream && g.upstream.repo);
   const trongTab = (g, loai) => loai === "all" ? true
-    : loai === "repo" ? theoGoc(g) : (g.kind || "bundle") === loai;
+    : loai === "repo" ? theoGoc(g) : loai === "library" ? false : (g.kind || "bundle") === loai;
   // The tabs to draw for this catalog, in screen order: All always first, then Recommended, and Bundle last, those
   // two only when they have a pack.
-  const tabKinds = ds => ["all"].concat(ds.some(theoGoc) ? ["repo"] : [], THU_TU_LOAI,
+  const tabKinds = ds => ["all"].concat(ds.some(theoGoc) ? ["repo"] : [], ["library"], THU_TU_LOAI,
     ds.some(g => trongTab(g, "bundle")) ? ["bundle"] : []);
 
   // Trần dung lượng tệp .zip, do server nói (`/packs` trả `max_mb`). Giữ ở module để hộp thoại
@@ -793,6 +796,28 @@
     } catch (e) { /* no layout (node tests): nothing to scroll */ }
   }
 
+  // The navbar and the updates strip, wired the same way on every tab, the Repo Library included:
+  // kind tabs and the phone dropdown, the "has updates" chips, Refresh and Install from .zip.
+  // Returns the kind switcher so the pack grid can reuse it for "search every kind".
+  function bindNavbar(el, host) {
+    const doiLoai = (k, keepSearch) => {
+      _kho.loai = k; _kho.nhom = "Tất cả"; _kho.trang = 1;
+      if (keepSearch !== true) _kho.tim = "";
+      veLuoi(el, host);
+    };
+    host.querySelectorAll("[data-kho-loai]").forEach(b => b.onclick = () => doiLoai(b.dataset.khoLoai));
+    const sl = host.querySelector ? host.querySelector("#pkLoai") : null;
+    if (sl) sl.onchange = () => doiLoai(sl.value);
+    // Chip trên băng báo: nhảy sang tab đó VÀ lọc sẵn còn mỗi gói có bản mới.
+    host.querySelectorAll("[data-kho-moi]").forEach(b => b.onclick = () => {
+      _kho.loai = b.dataset.khoMoi; _kho.nhom = "Có bản mới";
+      _kho.trang = 1; _kho.tim = ""; veLuoi(el, host);
+    });
+    host.querySelectorAll("[data-kho-lammoi]").forEach(b => b.onclick = () => veKho(el, host, true, _kho.loai));
+    host.querySelectorAll("[data-kho-zip]").forEach(b => b.onclick = () => manHinhChon(el, _maxMb));
+    return doiLoai;
+  }
+
   function veLuoi(el, host) {
     const d = _kho.dl || { packs: [] };
     const ds = d.packs || [];
@@ -848,13 +873,15 @@
 
     // The same kinds as a <select> for phones (owner, 2026-10-28: a dropdown fits a phone better
     // than six squeezed buttons). Each option keeps its count and its "N new" badge as text.
+    const libCount = () => (window.JavisRepoLibrary ? window.JavisRepoLibrary.count() : 0);
+    const soTab = (k, trong) => k === "library" ? libCount() : trong.length;
     const chonLoai = dsLoai.map(k => {
       const trong = ds.filter(g => trongTab(g, k));
       const nMoi = trong.filter(coBanMoi).length;
       // On a phone this select sits beside the group select, whose first option is also "All": two boxes reading
       // the same word. So here the All tab is spelled out as "All kinds".
       return '<option value="' + k + '"' + (k === _kho.loai ? " selected" : "") + '>'
-        + esc(tw(k === "all" ? "store.kind.all_kinds" : LOAI[k].nhan)) + ' (' + trong.length + ')'
+        + esc(tw(k === "all" ? "store.kind.all_kinds" : LOAI[k].nhan)) + ' (' + soTab(k, trong) + ')'
         + (nMoi ? ' · ' + esc(tw("store.tab_new_count", { count: nMoi })) : "") + '</option>';
     }).join("");
     const tabLoai = dsLoai.map(k => {
@@ -863,7 +890,7 @@
       const nMoi = trong.filter(coBanMoi).length;
       return '<button class="kho-tab' + (on ? " on" : "") + '" data-kho-loai="' + k + '">'
         + esc(tw(LOAI[k].nhan))
-        + ' <span class="kho-dem">' + trong.length + '</span>'
+        + ' <span class="kho-dem">' + soTab(k, trong) + '</span>'
         // Huy hiệu ngay trên TAB, không chỉ trong lưới: mục đích là thấy được bản mới nằm ở
         // tab nào mà không phải bấm thử từng tab một.
         + (nMoi ? ' <span class="kho-dem moi">' + tw("store.tab_new_count", { count: nMoi })
@@ -911,6 +938,36 @@
       + '<button class="mp-btn kho-hd-btn" data-kho-zip="1" aria-label="' + esc(tw("store.from_zip")) + '">'
       + ic("upload-cloud") + '<span>' + tw("store.from_zip") + '</span></button>';
 
+    // The Store's navbar. The Repo Library tab draws no group select: its filters live in its own body.
+    const storeNavbar = (nhomHtml) => '<div class="kho-thanh">'
+      + '<div class="kho-tabs">' + tabLoai + '</div>'
+      + '<select class="js-input kho-chon-loai" id="pkLoai" aria-label="' + esc(tw("store.kind_label")) + '">'
+      + chonLoai + '</select>'
+      + (nhomHtml ? '<select class="js-input kho-chon-nhom" id="pkNhom" aria-label="' + esc(tw("studio.groups")) + '">'
+         + nhomHtml + '</select>' : "")
+      + '<div class="kho-hd">'
+      + nutHd
+      + '</div></div>';
+
+    if (_kho.loai === "library") {
+      host.innerHTML = (d.stale ? '<div class="conn-guide" style="border-left:3px solid var(--warn,#e0a33e);padding-left:10px;margin-bottom:12px">' + tw("store.stale") + '</div>' : "")
+        + bangMoi + storeNavbar("")
+        + '<div class="kho-than"><div class="kho-chinh rl-host" id="rlHost"></div></div>';
+      bindNavbar(el, host);
+      const rl = host.querySelector ? host.querySelector("#rlHost") : null;
+      if (rl && window.JavisRepoLibrary) {
+        // On this tab the navbar's Refresh reloads the library, not the pack catalog.
+        host.querySelectorAll("[data-kho-lammoi]").forEach(b => b.onclick = () => window.JavisRepoLibrary.refresh(rl));
+        let shown = libCount();
+        window.JavisRepoLibrary.mount(rl, {
+          brain: () => (typeof currentBrainPath === "function" ? currentBrainPath() : "") || "",
+          // The tab badge counts the library: redraw the navbar once the first load knows the number.
+          onCount: (n) => { if (n !== shown && _kho.loai === "library") { shown = n; veLuoi(el, host); } },
+        });
+      }
+      return;
+    }
+
     const nhoConTro = ghiConTro(host);
     host.innerHTML =
       (d.stale ? '<div class="conn-guide" style="border-left:3px solid var(--warn,#e0a33e);padding-left:10px;margin-bottom:12px">' + tw("store.stale") + '</div>' : "")
@@ -918,15 +975,7 @@
       // The Store's own navbar: kind tabs on the left, Refresh and Install from .zip on the right,
       // one row that stays pinned while the cards scroll (owner, 2026-10-28). On phones the six
       // tabs need the whole row, so the two buttons move next to the search box as icons.
-      + '<div class="kho-thanh">'
-      + '<div class="kho-tabs">' + tabLoai + '</div>'
-      + '<select class="js-input kho-chon-loai" id="pkLoai" aria-label="' + esc(tw("store.kind_label")) + '">'
-      + chonLoai + '</select>'
-      + '<select class="js-input kho-chon-nhom" id="pkNhom" aria-label="' + esc(tw("studio.groups")) + '">'
-      + chonNhom + '</select>'
-      + '<div class="kho-hd">'
-      + nutHd
-      + '</div></div>'
+      + storeNavbar(chonNhom)
       + '<div class="kho-than">'
       + '<div class="kho-chinh">'
       + '<div class="cat-tools kho-loc">'
@@ -984,21 +1033,9 @@
     traConTro(host, nhoConTro);
 
     const lai = () => veLuoi(el, host);
-    const doiLoai = (k, keepSearch) => {
-      _kho.loai = k; _kho.nhom = "Tất cả"; _kho.trang = 1;
-      if (keepSearch !== true) _kho.tim = "";
-      lai();
-    };
-    host.querySelectorAll("[data-kho-loai]").forEach(b => b.onclick = () => doiLoai(b.dataset.khoLoai));
-    const sl = host.querySelector ? host.querySelector("#pkLoai") : null;
-    if (sl) sl.onchange = () => doiLoai(sl.value);
+    const doiLoai = bindNavbar(el, host);
     host.querySelectorAll("[data-kho-nhom]").forEach(b => b.onclick = () => {
       _kho.nhom = b.dataset.khoNhom; _kho.trang = 1; lai();
-    });
-    // Chip trên băng báo: nhảy sang tab đó VÀ lọc sẵn còn mỗi gói có bản mới.
-    host.querySelectorAll("[data-kho-moi]").forEach(b => b.onclick = () => {
-      _kho.loai = b.dataset.khoMoi; _kho.nhom = "Có bản mới";
-      _kho.trang = 1; _kho.tim = ""; lai();
     });
     // Same typed words, on the All tab.
     host.querySelectorAll("[data-kho-search-all]").forEach(b => b.onclick = () => doiLoai("all", true));
@@ -1022,8 +1059,6 @@
       o.oninput = (ev) => { if (!(ev && ev.isComposing)) loc(); };
       o.oncompositionend = loc;
     }
-    host.querySelectorAll("[data-kho-lammoi]").forEach(b => b.onclick = () => veKho(el, host, true, _kho.loai));
-    host.querySelectorAll("[data-kho-zip]").forEach(b => b.onclick = () => manHinhChon(el, _maxMb));
     // The active tab in view: on a narrow phone the tab strip can scroll sideways.
     // Sets scrollLeft by hand: scrollIntoView would also move the page vertically.
     // One frame later: the page is drawn off screen first and has no width yet.
