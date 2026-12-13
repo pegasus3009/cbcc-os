@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.705.2] - 2026-12-13
+### Fixed
+- **The Repo Library is easier to find.** On a phone the Civi Store tabs fold into one dropdown, so the Repo Library was easy to miss, all the more because it read "(0)" until opened. Its real count now shows as soon as the Store opens, and the Connections and Skills pages get a Repo Library button next to Civi Store.
+
 ## [0.705.1] - 2026-12-13
 ### Fixed
 - **Self-learning can no longer break silently after a sync.** Version 0.704.1 called a removed method, so every 30 seconds it logged `'LearnFeature' object has no attribute 'tick'` and self-learning stopped. Version 0.704.2 fixed the call; a test now keeps it from coming back with the next sync.
