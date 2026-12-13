@@ -8,6 +8,13 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.705.3] - 2026-12-14
+### Improved
+- The Attach MCP button now runs Python MCP servers too (through `uvx`, already in the image), including packages with extras such as `docling-mcp[local]`.
+- An attach recipe may carry a few settings of the package itself (for example a local mode), and the confirm card shows them before attaching.
+### Security
+- An attach recipe now accepts only the package name and a few known options (`-y`, `--from`, `--python`, `--torch-backend`). Options that change where packages come from or add other packages (`--index-url`, `--with`, `--registry`, git paths or URLs) are refused, and running through `docker` is gone.
+
 ## [0.705.2] - 2026-12-13
 ### Fixed
 - **The Repo Library is easier to find.** On a phone the Civi Store tabs fold into one dropdown, so the Repo Library was easy to miss, all the more because it read "(0)" until opened. Its real count now shows as soon as the Store opens, and the Connections and Skills pages get a Repo Library button next to Civi Store.

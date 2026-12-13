@@ -6,6 +6,13 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.705.3] - 2026-12-14
+### Cải thiện
+- Nút Gắn MCP nay chạy được cả MCP viết bằng Python (qua `uvx`, có sẵn trong image), kể cả gói có phần mở rộng như `docling-mcp[local]`.
+- Công thức gắn được mang vài cài đặt riêng của chính gói đó (ví dụ chế độ chạy tại máy), và thẻ xác nhận hiện đủ các cài đặt này trước khi gắn.
+### Bảo mật
+- Công thức gắn chỉ còn nhận đúng tên gói và vài tuỳ chọn biết trước (`-y`, `--from`, `--python`, `--torch-backend`). Tuỳ chọn đổi nguồn tải gói hay chèn thêm gói (`--index-url`, `--with`, `--registry`, đường dẫn git hay URL) bị từ chối, và bỏ hẳn cách chạy bằng `docker`.
+
 ## [0.705.2] - 2026-12-13
 ### Sửa lỗi
 - **Thư viện Repo dễ tìm hơn.** Trên điện thoại, các tab của Civi Store gộp thành một ô chọn, nên Thư viện Repo dễ bị bỏ qua, nhất là khi nó hiện "(0)" cho tới lúc được mở. Nay số repo hiện đúng ngay khi vào Store, và trang Kết nối cùng trang Kỹ năng có thêm nút Thư viện Repo cạnh nút Civi Store.
