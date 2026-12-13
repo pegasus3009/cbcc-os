@@ -8,6 +8,11 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.705.0] - 2026-12-13
+### Added
+- **Repo Library in Civi Store.** A new tab lists GitHub repos curated for CBCC OS and FINE AI, each with its description, license, fit score, Admin note and README. Filter by project and group, search, and sort by score, stars or last update.
+- **Four ways to pull a repo.** Save it to "Mine" with a private note, download the source ZIP, copy the `git clone` command, and for repos that are an MCP server or a skill, attach it to Civi directly. What gets attached always arrives off (MCP as read-only) until the user turns it on.
+
 ## [0.704.2] - 2026-12-13
 ### Fixed
 - **The Javis OS 0.704.1 core update is complete.** 0.704.1 lacked the new code in 13 files (main page, server, chatbot, Gate bridge, translations), so changing effort through Gate, picking a group as a chatbot exception, the Google API key messages and the separate sign-in fields did not work. They are now merged in, with CBCC's public-service changes kept.
