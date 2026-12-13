@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.704.2] - 2026-12-13
+### Fixed
+- **The Javis OS 0.704.1 core update is complete.** 0.704.1 lacked the new code in 13 files (main page, server, chatbot, Gate bridge, translations), so changing effort through Gate, picking a group as a chatbot exception, the Google API key messages and the separate sign-in fields did not work. They are now merged in, with CBCC's public-service changes kept.
+
 ## [0.704.1] - 2026-12-07
 ### Improved
 - **Core updates from Javis OS 0.697.2 to 0.704.1**, reviewed and approved. Javis releases included:

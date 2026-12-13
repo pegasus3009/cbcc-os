@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.704.2] - 2026-12-13
+### Sửa lỗi
+- **Hoàn tất cập nhật lõi Javis OS 0.704.1.** Bản 0.704.1 thiếu phần mới ở 13 tệp (trang chính, máy chủ, chatbot, cầu nối Gate, bản dịch), nên đổi effort qua Gate, chọn nhóm làm ngoại lệ chatbot, báo lỗi API key Google và ô đăng nhập riêng chưa chạy. Nay đã ghép đủ, giữ nguyên các thay đổi công vụ của CBCC.
+
 ## [0.704.1] - 2026-12-07
 ### Cải thiện
 - **Cập nhật lõi từ Javis OS 0.697.2 lên 0.704.1**, đã qua duyệt. Các bản Javis đi kèm:
