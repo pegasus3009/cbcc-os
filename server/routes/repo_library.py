@@ -105,13 +105,13 @@ def _make_router() -> APIRouter:
     router = APIRouter()
 
     @router.get("/repo-library")
-    async def library(request: Request, refresh: int = 0):
+    async def repo_library_list(request: Request, refresh: int = 0):
         if not _DEPS.has_session(request):
             return _deny()
         return await repo_library.get(refresh=bool(refresh))
 
     @router.get("/repo-library/readme")
-    async def readme(request: Request, id: str = ""):
+    async def repo_library_readme(request: Request, id: str = ""):
         if not _DEPS.has_session(request):
             return _deny()
         try:
@@ -123,7 +123,7 @@ def _make_router() -> APIRouter:
         return {"ok": True, "id": id, "text": text}
 
     @router.post("/repo-library/save")
-    async def save(request: Request):
+    async def repo_library_save(request: Request):
         if not _DEPS.has_session(request):
             return _deny()
         d = await request.json()
@@ -134,7 +134,7 @@ def _make_router() -> APIRouter:
         return {"ok": True, "saved": saved}
 
     @router.post("/repo-library/attach")
-    async def attach(request: Request):
+    async def repo_library_attach(request: Request):
         if not _DEPS.has_session(request):
             return _deny()
         d = await request.json()
