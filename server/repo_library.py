@@ -44,7 +44,16 @@ MAX_NOTE = 2000
 SAFE_BRANCH = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}(/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}){0,5}$")
 # No part may start with a dot, so "..", "./x" never reach a path or a URL built from the id.
 REPO_ID = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$")
-SAFE_ARG = re.compile(r"^[A-Za-z0-9@/._:=+-]{1,200}$")
+# `[`, `]` and `,` name a Python package's extras (`docling-mcp[local]`, `pkg[a,b]`). Safe: the command runs from an
+# argv list, never through a shell.
+SAFE_ARG = re.compile(r"^[A-Za-z0-9@/._:=+,\[\]-]{1,200}$")
+# Environment for an attached MCP: plain settings only. Names that steer how a program loads code, where it
+# downloads packages from or which proxy and certificates it trusts are refused, whatever the library file says.
+ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
+ENV_VALUE = re.compile(r"^[A-Za-z0-9@/._:=+,-]{0,200}$")
+ENV_BLOCKED = ("PATH", "HOME", "SHELL", "ENV", "BASH_ENV", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+               "REQUESTS_CA_BUNDLE")
+ENV_BLOCKED_PREFIX = ("LD_", "DYLD_", "PYTHON", "NODE_", "NPM_", "UV_", "PIP_", "SSL_", "CURL_", "GIT_", "JAVIS_")
 MCP_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 PROJECTS = ("fine", "cbcc")
 SCORE_PARTS = ("giay_phep", "do_moi", "pho_bien", "hop_bo_may", "tieng_viet")
@@ -72,6 +81,23 @@ def _https(v, host: str = "") -> str:
     return s
 
 
+def clean_env(e) -> dict | None:
+    """The recipe's environment, or None when any entry is unsafe (the whole recipe is then dropped: running it
+    without a setting it needs would only fail later, in a less readable way)."""
+    if e is None:
+        return {}
+    if not isinstance(e, dict) or len(e) > 10:
+        return None
+    out = {}
+    for k, v in e.items():
+        if not (isinstance(k, str) and ENV_NAME.match(k) and isinstance(v, str) and ENV_VALUE.match(v)):
+            return None
+        if k in ENV_BLOCKED or k.startswith(ENV_BLOCKED_PREFIX):
+            return None
+        out[k] = v
+    return out
+
+
 def clean_attach(a) -> dict | None:
     """The Admin's attach recipe, re-checked here: a library file is not trusted to be valid."""
     if not isinstance(a, dict):
@@ -85,6 +111,11 @@ def clean_attach(a) -> dict | None:
         if cmd in ("npx", "uvx", "docker") and isinstance(args, list) and len(args) <= 20 \
                 and all(isinstance(x, str) and SAFE_ARG.match(x) for x in args):
             out.update(lenh=cmd, doi_so=list(args))
+            env = clean_env(a.get("env"))
+            if env is None:
+                return None
+            if env:
+                out["env"] = env
         url = _https(a.get("url"))
         if url:
             out["url"] = url

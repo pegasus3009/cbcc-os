@@ -171,7 +171,7 @@ def _attach_mcp(repo: dict, how: dict):
         return _bad(f"Đã có kết nối tên {name}", f"A connection named {name} already exists", 409)
     if how.get("lenh"):
         data = {"name": name, "transport": "stdio", "command": how["lenh"], "args": list(how["doi_so"]),
-                "auth": "env", "env": {}, "url": "", "perm": "readonly"}
+                "auth": "env", "env": dict(how.get("env") or {}), "url": "", "perm": "readonly"}
     else:
         data = {"name": name, "url": how["url"], "auth": "header", "headers": {}, "perm": "readonly"}
     sid = _DEPS.add_mcp(data)
