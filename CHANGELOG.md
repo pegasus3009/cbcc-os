@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.705.4] - 2026-12-14
+### Thêm mới
+- Image CBCC OS có sẵn Tesseract (kèm dữ liệu tiếng Việt) và Ghostscript, để kết nối OCR văn bản scan trong Civi Store chạy được ngay, không phải cài thêm gì. Tăng khoảng 40 MB; bỏ ra được bằng `--build-arg WITH_OCR_TOOLS=0`.
+
 ## [0.705.3] - 2026-12-14
 ### Cải thiện
 - Nút Gắn MCP nay chạy được cả MCP viết bằng Python (qua `uvx`, có sẵn trong image), kể cả gói có phần mở rộng như `docling-mcp[local]`.
