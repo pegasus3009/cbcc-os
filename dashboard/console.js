@@ -839,7 +839,11 @@
     // hệt như "tab hỏng" chứ không giống "ai đó cướp handler".
     row.innerHTML = ds.map((x, i) =>
         `<button class="tab-kho${x.chon ? " on" : ""}" data-tab-cb="${i}">${esc(x.nhan)}</button>`).join("")
-      + `<button class="tab-kho" data-mo-kho="${kind}">${ic("package")} Civi Store</button>`;
+      + `<button class="tab-kho" data-mo-kho="${kind}">${ic("package")} Civi Store</button>`
+      // MCP servers and skills are what the Repo Library can attach, so these two pages also open it directly:
+      // on a phone the Store's tabs fold into a dropdown and the library was easy to miss there.
+      + (kind === "connector" || kind === "skill"
+        ? `<button class="tab-kho" data-mo-thu-vien="1">${ic("folder-git")} ${esc(window.t("store.kind.library"))}</button>` : "");
     row.querySelectorAll("[data-tab-cb]").forEach(b => b.onclick = () => {
       const f = ds[Number(b.dataset.tabCb)];
       if (f && f.bam) f.bam();
@@ -852,6 +856,12 @@
       if (window.JavisPacks && window.JavisPacks.moKho) {
         window.JavisPacks.moKho(kind, id, VIEW_META[id] ? VIEW_META[id].label : id);
       } else { const s = window.Alpine && Alpine.store("nav"); if (s && s.go) s.go("packs"); }
+    });
+    const lib = row.querySelector("[data-mo-thu-vien]");
+    if (lib) lib.onclick = () => _goiNhom("packs", () => {
+      if (window.JavisPacks && window.JavisPacks.moKho) {
+        window.JavisPacks.moKho("library", id, VIEW_META[id] ? VIEW_META[id].label : id);
+      }
     });
     return row;
   }
