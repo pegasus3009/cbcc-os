@@ -20,6 +20,8 @@ Nothing is ever overwritten: an existing connection name or skill folder is an e
 from __future__ import annotations
 
 import io
+import shutil
+import tempfile
 import re
 import zipfile
 from dataclasses import dataclass
@@ -86,19 +88,31 @@ def extract_skill(zip_bytes: bytes, skill_path: str, dest: Path) -> int:
                                            "No SKILL.md at the path the library gives"))
         if len(picked) > MAX_SKILL_FILES or sum(i.file_size for i in picked) > MAX_SKILL_BYTES:
             raise ValueError(localefmt.chu("Skill quá lớn để gắn tự động", "Skill too large to attach"))
-        dest.mkdir(parents=True)
-        root = dest.resolve()
-        for i in picked:
-            rel = i.filename[len(prefix):]
-            parts = rel.split("/")
-            if not rel or rel.startswith("/") or ".." in parts or "\\" in rel or (i.external_attr >> 28) == 0xA:
-                continue  # unsafe name or a symlink: skip it
-            out = (dest / rel).resolve()
-            if root not in out.parents:
-                continue
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(zf.read(i))
+        # Written next to `dest` first and moved into place at the end, so a corrupt entry or a
+        # file name this disk refuses leaves nothing half-copied behind to block the next try.
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix=".attach-", dir=dest.parent))
+        try:
+            _copy_picked(zf, picked, prefix, work)
+            work.rename(dest)
+        except BaseException:
+            shutil.rmtree(work, ignore_errors=True)
+            raise
         return len(picked)
+
+
+def _copy_picked(zf: zipfile.ZipFile, picked: list, prefix: str, dest: Path) -> None:
+    root = dest.resolve()
+    for i in picked:
+        rel = i.filename[len(prefix):]
+        parts = rel.split("/")
+        if not rel or rel.startswith("/") or ".." in parts or "\\" in rel or (i.external_attr >> 28) == 0xA:
+            continue  # unsafe name or a symlink: skip it
+        out = (dest / rel).resolve()
+        if root not in out.parents:
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(zf.read(i))
 
 
 def _make_router() -> APIRouter:

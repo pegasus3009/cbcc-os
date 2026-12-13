@@ -874,14 +874,14 @@
     // The same kinds as a <select> for phones (owner, 2026-10-28: a dropdown fits a phone better
     // than six squeezed buttons). Each option keeps its count and its "N new" badge as text.
     const libCount = () => (window.JavisRepoLibrary ? window.JavisRepoLibrary.count() : 0);
-    const soTab = (k, trong) => k === "library" ? libCount() : trong.length;
+    const tabCount = (k, items) => k === "library" ? libCount() : items.length;
     const chonLoai = dsLoai.map(k => {
       const trong = ds.filter(g => trongTab(g, k));
       const nMoi = trong.filter(coBanMoi).length;
       // On a phone this select sits beside the group select, whose first option is also "All": two boxes reading
       // the same word. So here the All tab is spelled out as "All kinds".
       return '<option value="' + k + '"' + (k === _kho.loai ? " selected" : "") + '>'
-        + esc(tw(k === "all" ? "store.kind.all_kinds" : LOAI[k].nhan)) + ' (' + soTab(k, trong) + ')'
+        + esc(tw(k === "all" ? "store.kind.all_kinds" : LOAI[k].nhan)) + ' (' + tabCount(k, trong) + ')'
         + (nMoi ? ' · ' + esc(tw("store.tab_new_count", { count: nMoi })) : "") + '</option>';
     }).join("");
     const tabLoai = dsLoai.map(k => {
@@ -890,7 +890,7 @@
       const nMoi = trong.filter(coBanMoi).length;
       return '<button class="kho-tab' + (on ? " on" : "") + '" data-kho-loai="' + k + '">'
         + esc(tw(LOAI[k].nhan))
-        + ' <span class="kho-dem">' + soTab(k, trong) + '</span>'
+        + ' <span class="kho-dem">' + tabCount(k, trong) + '</span>'
         // Huy hiệu ngay trên TAB, không chỉ trong lưới: mục đích là thấy được bản mới nằm ở
         // tab nào mà không phải bấm thử từng tab một.
         + (nMoi ? ' <span class="kho-dem moi">' + tw("store.tab_new_count", { count: nMoi })
@@ -939,12 +939,12 @@
       + ic("upload-cloud") + '<span>' + tw("store.from_zip") + '</span></button>';
 
     // The Store's navbar. The Repo Library tab draws no group select: its filters live in its own body.
-    const storeNavbar = (nhomHtml) => '<div class="kho-thanh">'
+    const storeNavbar = (groupOptionsHtml) => '<div class="kho-thanh">'
       + '<div class="kho-tabs">' + tabLoai + '</div>'
       + '<select class="js-input kho-chon-loai" id="pkLoai" aria-label="' + esc(tw("store.kind_label")) + '">'
       + chonLoai + '</select>'
-      + (nhomHtml ? '<select class="js-input kho-chon-nhom" id="pkNhom" aria-label="' + esc(tw("studio.groups")) + '">'
-         + nhomHtml + '</select>' : "")
+      + (groupOptionsHtml ? '<select class="js-input kho-chon-nhom" id="pkNhom" aria-label="' + esc(tw("studio.groups")) + '">'
+         + groupOptionsHtml + '</select>' : "")
       + '<div class="kho-hd">'
       + nutHd
       + '</div></div>';
@@ -952,7 +952,9 @@
     if (_kho.loai === "library") {
       host.innerHTML = (d.stale ? '<div class="conn-guide" style="border-left:3px solid var(--warn,#e0a33e);padding-left:10px;margin-bottom:12px">' + tw("store.stale") + '</div>' : "")
         + bangMoi + storeNavbar("")
-        + '<div class="kho-than"><div class="kho-chinh rl-host" id="rlHost"></div></div>';
+        // A phone hides the navbar's Refresh and Install from .zip; this copy brings them back, as the pack grid does.
+        + '<div class="kho-than"><div class="kho-chinh"><span class="kho-hd kho-hd-dt rl-hd">' + nutHd + '</span>'
+        + '<div class="rl-host" id="rlHost"></div></div></div>';
       bindNavbar(el, host);
       const rl = host.querySelector ? host.querySelector("#rlHost") : null;
       if (rl && window.JavisRepoLibrary) {

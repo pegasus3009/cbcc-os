@@ -102,6 +102,7 @@ const order = () => [...host.innerHTML.matchAll(/class="rl-name"[^>]*>([^<]+)</g
   check("tab name in both languages", vi["store.kind.library"] === "Thư viện Repo" && en["store.kind.library"] === "Repo Library");
   const packs = fs.readFileSync(path.join(ROOT, "dashboard", "packs.js"), "utf8");
   check("Store lists the library tab", /library:\s*\{\s*nhan:\s*"store\.kind\.library"/.test(packs));
+  check("phone gets Refresh and Install from .zip on this tab", /kho-hd kho-hd-dt rl-hd">' \+ nutHd/.test(packs));
   const index = fs.readFileSync(path.join(ROOT, "dashboard", "index.html"), "utf8");
   check("page loads the module before packs.js",
     index.indexOf("/static/repo-library.js") !== -1 && index.indexOf("/static/repo-library.js") < index.indexOf("/static/packs.js"));
