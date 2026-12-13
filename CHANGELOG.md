@@ -6,6 +6,11 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.705.0] - 2026-12-13
+### Thêm mới
+- **Thư viện Repo trong Civi Store.** Tab mới liệt kê các repo GitHub đã được chọn lọc cho CBCC OS và FINE AI, mỗi repo kèm mô tả, giấy phép, điểm phù hợp, ghi chú của Admin và README. Lọc theo dự án, nhóm, tìm kiếm, sắp xếp theo điểm, sao hoặc ngày cập nhật.
+- **Kéo repo về theo bốn cách.** Lưu vào danh sách "Của tôi" kèm ghi chú riêng, tải ZIP mã nguồn, chép lệnh `git clone`, và với repo là MCP server hoặc skill thì gắn thẳng vào Civi. Thứ được gắn luôn ở trạng thái tắt (MCP quyền chỉ đọc), người dùng tự bật khi đã tin.
+
 ## [0.704.2] - 2026-12-13
 ### Sửa lỗi
 - **Hoàn tất cập nhật lõi Javis OS 0.704.1.** Bản 0.704.1 thiếu phần mới ở 13 tệp (trang chính, máy chủ, chatbot, cầu nối Gate, bản dịch), nên đổi effort qua Gate, chọn nhóm làm ngoại lệ chatbot, báo lỗi API key Google và ô đăng nhập riêng chưa chạy. Nay đã ghép đủ, giữ nguyên các thay đổi công vụ của CBCC.
