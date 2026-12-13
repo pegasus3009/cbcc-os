@@ -45,13 +45,18 @@ LIB = {
         {"id": "e/branch", "nhanh": "../../../../../evil/repo/zip/refs/heads/main"},
         {"id": "f/branch", "nhanh": "release/v2.1"},
         {"id": "d/bad", "gan": {"kieu": "mcp", "ten": "d", "lenh": "bash", "doi_so": ["-c", "x"]}},
+        {"id": "g/py", "gan": {"kieu": "mcp", "ten": "e-py", "lenh": "uvx",
+                               "doi_so": ["--torch-backend", "cpu", "--from", "e-mcp[local,ocr]", "e-mcp"],
+                               "env": {"E_PY_MODE": "local"}}},
+        {"id": "h/env", "gan": {"kieu": "mcp", "ten": "f", "lenh": "uvx", "doi_so": ["f"],
+                                "env": {"LD_PRELOAD": "/tmp/x.so"}}},
         {"id": "not a repo"},
     ],
 }
 
 lib = repo_library.parse(json.dumps(LIB).encode())
 by = {r["id"]: r for r in lib["repos"]}
-check("invalid id dropped", set(by) == {"a/mcp", "b/remote", "c/skill", "d/bad", "e/branch", "f/branch"}, list(by))
+check("invalid id dropped", set(by) == {"a/mcp", "b/remote", "c/skill", "d/bad", "e/branch", "f/branch", "g/py", "h/env"}, list(by))
 a = by["a/mcp"]
 check("unknown project dropped", a["du_an"] == ["fine", "cbcc"], a["du_an"])
 check("score capped at 100", a["diem"] == 100)
@@ -68,6 +73,34 @@ check("branch with .. cannot point the ZIP at another repo",
       by["e/branch"]["zip"] == "https://codeload.github.com/e/branch/zip/refs/heads/main", by["e/branch"]["zip"])
 check("normal branch with a slash kept", by["f/branch"]["zip"].endswith("/refs/heads/release/v2.1"))
 check("dangerous MCP command dropped", by["d/bad"]["gan"] is None)
+check("Python extras and env kept", by["g/py"]["gan"] == {
+    "kieu": "mcp", "ten": "e-py", "lenh": "uvx", "doi_so": ["--torch-backend", "cpu", "--from", "e-mcp[local,ocr]",
+                                                            "e-mcp"], "env": {"E_PY_MODE": "local"}})
+check("recipe with a loader env dropped", by["h/env"]["gan"] is None)
+for bad in ({"PATH": "/x"}, {"UV_INDEX_URL": "https://evil"}, {"PYTHONPATH": "/x"}, {"HF_ENDPOINT": "x"},
+            {"E_PY_X": "https://evil"}, {"e_py_x": "x"}, {"E_PY_X": "a b"}, {"E_PY_X": "$(id)"}, {"E_PY_X": 1},
+            ["E_PY_X"], {f"E_PY_{i}": "v" for i in range(11)}):
+    check(f"unsafe env refused: {str(bad)[:40]}", repo_library.clean_env(bad, "e-py") is None)
+check("env outside the recipe's own prefix refused", repo_library.clean_env({"PATH": "x"}, "path") is None
+      and repo_library.clean_env({"HF_HOME": "x"}, "hf") is None)
+check("tool-steering env refused", repo_library.clean_env({"JAVA_TOOL_OPTIONS": "x"}, "java-tool") is None
+      and repo_library.clean_env({"TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD": "1"}, "torch") is None
+      and repo_library.clean_env({"SOCKS_PROXY": "x"}, "socks") is None)
+check("no env is fine", repo_library.clean_env(None, "e-py") == {})
+for cmd, argv in (("uvx", ["--index-url", "https://evil/simple", "pkg"]), ("uvx", ["--index-url=https://evil", "pkg"]),
+                  ("uvx", ["--with", "evil", "pkg"]), ("uvx", ["--from", "git+https://evil/x", "pkg"]),
+                  ("uvx", ["--from=pkg", "pkg"]), ("uvx", ["--torch-backend", "evil", "pkg"]),
+                  ("uvx", ["pkg @ https://evil/x.whl"]), ("uvx", ["--from", "pkg"]), ("uvx", []),
+                  ("npx", ["--registry=https://evil", "pkg"]), ("npx", ["--call=id"]), ("npx", ["-p", "evil", "pkg"]),
+                  ("npx", ["-y", "https://evil/x.tgz"]), ("docker", ["run", "--privileged", "img"]),
+                  ("bash", ["-c", "id"]), ("npx", ["-y", "evil.tgz"]), ("uvx", ["evil-1.0-py3-none-any.whl"]),
+                  ("uvx", ["--from", "x.tar.gz", "x"])):
+    check(f"launcher option refused: {cmd} {argv}", repo_library.clean_launch(cmd, argv) is None)
+check("package's own flags allowed after it", repo_library.clean_launch(
+    "uvx", ["--from", "docling-mcp[local]==3.5.1", "docling-mcp-server", "--transport", "stdio"]) is not None
+    and repo_library.clean_launch("npx", ["-y", "@upstash/context7-mcp@1.0", "--x"]) is not None)
+check("shell text still refused in args", repo_library.clean_attach(
+    {"kieu": "mcp", "ten": "x", "lenh": "uvx", "doi_so": ["a;rm"]}) is None)
 check("bad group key dropped, unknown project dropped",
       list(lib["groups"]) == ["mcp"] and lib["groups"]["mcp"]["du_an"] == ["fine"], lib["groups"])
 for bad, label in ((b'{"format": "javis-pack-index"}', "wrong format refused"),
@@ -96,7 +129,7 @@ packs_fetch.tai = fake_tai
 got = asyncio.run(repo_library.get())
 check("library URL sits next to the Store index",
       calls[0] == "https://raw.githubusercontent.com/pegasus3009/cbcc-store/main/thu-vien-repo/index.json", calls)
-check("fresh load ok", got["ok"] and not got["stale"] and len(got["repos"]) == 6)
+check("fresh load ok", got["ok"] and not got["stale"] and len(got["repos"]) == 8)
 asyncio.run(repo_library.get())
 check("second load comes from cache", len(calls) == 1, calls)
 fake_tai.fail = True
@@ -166,6 +199,10 @@ check("same MCP twice refused", cl.post("/repo-library/attach", json={"id": "a/m
 r = cl.post("/repo-library/attach", json={"id": "b/remote"}).json()
 check("remote MCP attached by URL", r.get("ok") and mcp["servers"][1]["url"] == "https://b.dev/mcp"
       and mcp["servers"][1]["enabled"] is False)
+r = cl.post("/repo-library/attach", json={"id": "g/py"}).json()
+srv = next(x for x in mcp["servers"] if x["name"] == "repo-e-py")
+check("env reaches the attached MCP", r.get("ok") and srv["env"] == {"E_PY_MODE": "local"}
+      and srv["args"][3] == "e-mcp[local,ocr]" and srv["enabled"] is False, r)
 check("repo without recipe refused", cl.post("/repo-library/attach", json={"id": "d/bad"}).status_code == 400)
 check("unknown repo refused", cl.post("/repo-library/attach", json={"id": "z/z"}).status_code == 404)
 

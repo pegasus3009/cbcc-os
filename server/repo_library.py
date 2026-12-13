@@ -44,7 +44,29 @@ MAX_NOTE = 2000
 SAFE_BRANCH = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}(/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}){0,5}$")
 # No part may start with a dot, so "..", "./x" never reach a path or a URL built from the id.
 REPO_ID = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$")
-SAFE_ARG = re.compile(r"^[A-Za-z0-9@/._:=+-]{1,200}$")
+# Arguments handed to the MCP server itself, after the package (`--transport stdio`). The command runs from an argv
+# list, never through a shell; `[`, `]` and `,` appear in Python extras.
+SAFE_ARG = re.compile(r"^[A-Za-z0-9@/._:=+,\[\]-]{1,200}$")
+# What runs is decided by the launcher's own options and the package name, so those are checked by shape, not by
+# characters: a flag such as `--index-url`, `--with`, `--from git+...` or `--registry` would fetch other code than the
+# package the card names. Only the options below may come before the package.
+# A name ending like a file (`x.whl`, `x.tgz`) makes uvx / npx read a local file instead of the registry.
+_NOT_FILE = r"(?!.*\.(whl|tgz|tar|tar\.gz|tar\.bz2|zip|egg)$)"
+PY_PKG = re.compile(r"^" + _NOT_FILE + r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}(\[[a-z0-9_-]{1,30}(,[a-z0-9_-]{1,30}){0,5}\])?"
+                    r"((==|@)[A-Za-z0-9._+-]{1,40})?$")
+NPM_PKG = re.compile(r"^" + _NOT_FILE + r"(@[a-z0-9][a-z0-9._-]{0,99}/)?[a-z0-9][a-z0-9._-]{0,99}(@[A-Za-z0-9._+-]{1,40})?$")
+EXE_NAME = re.compile(r"^" + _NOT_FILE + r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+UVX_OPTIONS = {"--torch-backend": re.compile(r"^(cpu|auto|cu[0-9]{2,3}|rocm[0-9.]{1,5})$"),
+               "--python": re.compile(r"^3\.[0-9]{1,2}$"),
+               "--from": PY_PKG}
+# Environment for an attached MCP: only the package's own settings, named after the recipe (`DOCLING_...` for
+# `docling`), with a plain value. The list below is a second fence for a recipe named like a system variable.
+ENV_VALUE = re.compile(r"^[A-Za-z0-9._-]{0,64}$")
+ENV_BLOCKED = ("PATH", "HOME", "SHELL", "ENV", "BASH_ENV", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+               "REQUESTS_CA_BUNDLE")
+ENV_BLOCKED_PREFIX = ("LD_", "DYLD_", "PYTHON", "NODE_", "NPM_", "UV_", "PIP_", "SSL_", "CURL_", "GIT_", "JAVIS_",
+                      "DOCKER_", "HF_", "OPENSSL_", "XDG_", "JAVA_", "TORCH_", "GCONV", "MALLOC_", "GLIBC_")
+ENV_BLOCKED_PART = ("PRELOAD", "OPTIONS", "_PROXY")
 MCP_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 PROJECTS = ("fine", "cbcc")
 SCORE_PARTS = ("giay_phep", "do_moi", "pho_bien", "hop_bo_may", "tieng_viet")
@@ -72,6 +94,52 @@ def _https(v, host: str = "") -> str:
     return s
 
 
+def clean_env(e, name: str) -> dict | None:
+    """The recipe's environment, or None when any entry is unsafe (the whole recipe is then dropped: running it
+    without a setting it needs would only fail later, in a less readable way)."""
+    if e is None:
+        return {}
+    if not isinstance(e, dict) or len(e) > 10:
+        return None
+    prefix = re.sub(r"[^A-Z0-9]", "_", name.upper()) + "_"
+    out = {}
+    for k, v in e.items():
+        if not (isinstance(k, str) and re.match(r"^[A-Z0-9_]{1,64}$", k) and k.startswith(prefix)
+                and isinstance(v, str) and ENV_VALUE.match(v)):
+            return None
+        if k in ENV_BLOCKED or k.startswith(ENV_BLOCKED_PREFIX) or any(x in k for x in ENV_BLOCKED_PART):
+            return None
+        out[k] = v
+    return out
+
+
+def clean_launch(cmd, args) -> list | None:
+    """The argv after `npx` / `uvx`, or None when it could run anything but the package it names."""
+    if not isinstance(args, list) or not 1 <= len(args) <= 20 or not all(isinstance(x, str) for x in args):
+        return None
+    i = 0
+    if cmd == "npx":
+        while i < len(args) and args[i] in ("-y", "--yes"):
+            i += 1
+        if i >= len(args) or not NPM_PKG.match(args[i]):
+            return None
+    elif cmd == "uvx":
+        has_from = False
+        while i < len(args) and args[i].startswith("-"):
+            check = UVX_OPTIONS.get(args[i])
+            if not check or i + 1 >= len(args) or not check.match(args[i + 1]):
+                return None
+            has_from = has_from or args[i] == "--from"
+            i += 2
+        if i >= len(args) or not (EXE_NAME if has_from else PY_PKG).match(args[i]):
+            return None
+    else:
+        return None
+    if not all(SAFE_ARG.match(x) for x in args[i + 1:]):
+        return None
+    return list(args)
+
+
 def clean_attach(a) -> dict | None:
     """The Admin's attach recipe, re-checked here: a library file is not trusted to be valid."""
     if not isinstance(a, dict):
@@ -82,9 +150,14 @@ def clean_attach(a) -> dict | None:
             return None
         out = {"kieu": "mcp", "ten": name}
         cmd, args = a.get("lenh"), a.get("doi_so")
-        if cmd in ("npx", "uvx", "docker") and isinstance(args, list) and len(args) <= 20 \
-                and all(isinstance(x, str) and SAFE_ARG.match(x) for x in args):
-            out.update(lenh=cmd, doi_so=list(args))
+        argv = clean_launch(cmd, args)
+        if argv:
+            out.update(lenh=cmd, doi_so=argv)
+            env = clean_env(a.get("env"), name)
+            if env is None:
+                return None
+            if env:
+                out["env"] = env
         url = _https(a.get("url"))
         if url:
             out["url"] = url
