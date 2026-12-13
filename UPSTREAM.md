@@ -37,6 +37,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `dashboard/logo.png`, `favicon.png`, `icon-192.png`, `icon-512.png` | Logo CBCC OS | Thương hiệu |
 | `.gitignore` | Bỏ qua `server/cbcc-mac-dinh.json` (dấu đã áp mặc định CBCC) | Như `core-off.json` |
 | `tests/python/test_cloudflare_mac_dinh.py` | Chạy trên sổ gỡ trống riêng | Plugin `cbcc-mac-dinh` gỡ Cloudflare trên STATE_DIR dùng chung |
+| `tests/js/test_startup_bundle_single_page.js` | Trần JS lúc khởi động 3261 KB (Javis: 3260 KB) | Phần CBCC trong các tệp khởi động thêm khoảng 300 byte; đồng bộ Javis 0.704.1 vượt trần 247 byte |
 | `.github/workflows/ci.yml` | Lấy các commit cũ cho test quay về từ `blogminhquy/javis-os` thay vì `origin` | Repo CBCC không có lịch sử Javis |
 | `packaging/windows/*`, `packaging/macos/bootstrap.sh`, `.github/workflows/desktop-installers.yml` | Repo `pegasus3009/cbcc-os`, thư mục `CBCCOS`, AppId và tên CBCC OS | Bộ cài riêng |
 | `tests/python/test_update_diagnose.py`, `test_desktop_installer.py`, `tests/js/test_linh_vat.js` | Đi theo các thay đổi trên | |
