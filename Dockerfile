@@ -68,6 +68,16 @@ RUN if [ "$WITH_BROWSER_DEPS" = "1" ]; then \
         && rm -rf /var/lib/apt/lists/* /root/.npm; \
     fi
 
+# OCR tools (Tesseract with Vietnamese data, Ghostscript) for the Civi Store OCR connector `cbcc-ocr-pdf`, which adds
+# a searchable text layer to scanned PDFs through OCRmyPDF. Same reason as the browser libraries above: the container
+# runs as a non-root user, so a button cannot apt-get them later. About 40 MB. Its own layer, so `docker history`
+# measures it and `--build-arg WITH_OCR_TOOLS=0` leaves it out.
+ARG WITH_OCR_TOOLS=1
+RUN if [ "$WITH_OCR_TOOLS" = "1" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie ghostscript \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 WORKDIR /app
 
 # Layer-cached Python deps (copy requirements first so app changes don't re-pip). They sit BEFORE the Claude Code and
