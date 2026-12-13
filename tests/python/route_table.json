@@ -911,7 +911,7 @@
   "order": 91,
   "type": "APIRoute",
   "path": "/repo-library",
-  "name": "library",
+  "name": "repo_library_list",
   "methods": [
    "GET"
   ],
@@ -921,7 +921,7 @@
   "order": 92,
   "type": "APIRoute",
   "path": "/repo-library/readme",
-  "name": "readme",
+  "name": "repo_library_readme",
   "methods": [
    "GET"
   ],
@@ -931,7 +931,7 @@
   "order": 93,
   "type": "APIRoute",
   "path": "/repo-library/save",
-  "name": "save",
+  "name": "repo_library_save",
   "methods": [
    "POST"
   ],
@@ -941,7 +941,7 @@
   "order": 94,
   "type": "APIRoute",
   "path": "/repo-library/attach",
-  "name": "attach",
+  "name": "repo_library_attach",
   "methods": [
    "POST"
   ],
