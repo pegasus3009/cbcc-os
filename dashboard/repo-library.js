@@ -241,11 +241,25 @@
     if (ctx.onCount) ctx.onCount(count());
   }
 
+  // Reads the library once without drawing it, so the Store can show the real count on the tab
+  // before anyone opens it ("Repo Library (0)" looked empty and got skipped).
+  let preloading = null;
+  function preload() {
+    if (state.data) return Promise.resolve(count());
+    if (!preloading) {
+      preloading = fetch("/repo-library").then((r) => r.json()).then((d) => {
+        if (!state.data && d && Array.isArray(d.repos)) state.data = d;
+        return count();
+      }).catch(() => 0);
+    }
+    return preloading;
+  }
+
   function mount(host, options) {
     ctx = Object.assign({ brain: () => "" }, options || {});
     if (state.data) draw(host);
     load(host, false);
   }
 
-  window.JavisRepoLibrary = { mount: mount, refresh: (host) => load(host, true), count: count, _state: state, _filtered: filtered, _card: card };
+  window.JavisRepoLibrary = { mount: mount, preload: preload, refresh: (host) => load(host, true), count: count, _state: state, _filtered: filtered, _card: card };
 })();
