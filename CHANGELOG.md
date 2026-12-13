@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.705.2] - 2026-12-13
+### Sửa lỗi
+- **Thư viện Repo dễ tìm hơn.** Trên điện thoại, các tab của Civi Store gộp thành một ô chọn, nên Thư viện Repo dễ bị bỏ qua, nhất là khi nó hiện "(0)" cho tới lúc được mở. Nay số repo hiện đúng ngay khi vào Store, và trang Kết nối cùng trang Kỹ năng có thêm nút Thư viện Repo cạnh nút Civi Store.
+
 ## [0.705.1] - 2026-12-13
 ### Sửa lỗi
 - **Tự học không còn có thể hỏng âm thầm sau một lần đồng bộ.** Bản 0.704.1 gọi một hàm đã bị xoá, nên cứ 30 giây lại báo lỗi `'LearnFeature' object has no attribute 'tick'` và tính năng tự học ngừng chạy. Bản 0.704.2 đã sửa lời gọi; nay thêm một test chặn lỗi này quay lại ở lần đồng bộ sau.
