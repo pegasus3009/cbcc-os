@@ -797,6 +797,17 @@
     } catch (e) { /* no layout (node tests): nothing to scroll */ }
   }
 
+  // Writes the Repo Library count into whatever Store page is on screen now. Only the two labels
+  // change: a full redraw would break a Vietnamese word being typed in the search box, close an
+  // open dropdown, and could land on a Store page the user already left.
+  function showLibCount(n) {
+    if (!n || typeof document.querySelectorAll !== "function") return;
+    document.querySelectorAll('[data-kho-loai="library"] .kho-dem').forEach((s) => { s.textContent = String(n); });
+    document.querySelectorAll('#pkLoai option[value="library"]').forEach((o) => {
+      o.textContent = o.textContent.replace(/\(\d+\)/, "(" + n + ")");
+    });
+  }
+
   // The navbar and the updates strip, wired the same way on every tab, the Repo Library included:
   // kind tabs and the phone dropdown, the "has updates" chips, Refresh and Install from .zip.
   // Returns the kind switcher so the pack grid can reuse it for "search every kind".
@@ -875,10 +886,10 @@
     // The same kinds as a <select> for phones (owner, 2026-10-28: a dropdown fits a phone better
     // than six squeezed buttons). Each option keeps its count and its "N new" badge as text.
     const libCount = () => (window.JavisRepoLibrary ? window.JavisRepoLibrary.count() : 0);
-    // The library loads on its own tab; ask for it once here so its tab shows the real count, then redraw.
+    // The library loads on its own tab; ask for it once here so its tab shows the real count.
     if (window.JavisRepoLibrary && window.JavisRepoLibrary.preload && !libCount() && !_libAsked) {
       _libAsked = true;
-      window.JavisRepoLibrary.preload().then((n) => { if (n && _kho.loai !== "library") veLuoi(el, host); });
+      window.JavisRepoLibrary.preload().then(showLibCount);
     }
     const tabCount = (k, items) => k === "library" ? libCount() : items.length;
     const chonLoai = dsLoai.map(k => {

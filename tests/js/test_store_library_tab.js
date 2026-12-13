@@ -101,7 +101,16 @@ const order = () => [...host.innerHTML.matchAll(/class="rl-name"[^>]*>([^<]+)</g
     await R.preload().then((c) => c === 3) && fetched.filter((u) => u === "/repo-library").length === 1);
   const packsSrc = fs.readFileSync(path.join(ROOT, "dashboard", "packs.js"), "utf8");
   check("the Store asks for the library count once so the tab is not stuck at 0",
-    /_libAsked = true;\s*window\.JavisRepoLibrary\.preload\(\)/.test(packsSrc));
+    /_libAsked = true;\s*window\.JavisRepoLibrary\.preload\(\)\.then\(showLibCount\)/.test(packsSrc));
+  // Behaviour of the count writer: run the real function against a fake live page.
+  const fnSrc = packsSrc.slice(packsSrc.indexOf("function showLibCount"), packsSrc.indexOf("// The navbar and the updates strip"));
+  const badge = { textContent: "0" }, option = { textContent: "Thư viện Repo (0)" };
+  const fakeDoc = { querySelectorAll: (sel) => sel.includes(".kho-dem") ? [badge] : sel.includes("#pkLoai") ? [option] : [] };
+  new Function("document", fnSrc + "\nshowLibCount(20); showLibCount(0);")(fakeDoc);
+  check("the count is written into the live tab and dropdown, without a redraw",
+    badge.textContent === "20" && option.textContent === "Thư viện Repo (20)");
+  check("a failed preload is not kept, so opening the tab loads again",
+    /d && d\.ok && Array\.isArray\(d\.repos\)/.test(fs.readFileSync(path.join(ROOT, "dashboard", "repo-library.js"), "utf8")));
   const consoleSrc = fs.readFileSync(path.join(ROOT, "dashboard", "console.js"), "utf8");
   check("Connections and Skills pages open the library directly",
     /kind === "connector" \|\| kind === "skill"/.test(consoleSrc) && /moKho\("library"/.test(consoleSrc));

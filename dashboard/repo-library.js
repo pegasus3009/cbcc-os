@@ -248,7 +248,7 @@
     if (state.data) return Promise.resolve(count());
     if (!preloading) {
       preloading = fetch("/repo-library").then((r) => r.json()).then((d) => {
-        if (!state.data && d && Array.isArray(d.repos)) state.data = d;
+        if (!state.data && d && d.ok && Array.isArray(d.repos)) state.data = d;   // a failure stays out: the tab retries
         return count();
       }).catch(() => 0);
     }
