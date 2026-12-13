@@ -47,7 +47,7 @@ LIB = {
         {"id": "d/bad", "gan": {"kieu": "mcp", "ten": "d", "lenh": "bash", "doi_so": ["-c", "x"]}},
         {"id": "g/py", "gan": {"kieu": "mcp", "ten": "e-py", "lenh": "uvx",
                                "doi_so": ["--torch-backend", "cpu", "--from", "e-mcp[local,ocr]", "e-mcp"],
-                               "env": {"E_MCP_MODE": "local"}}},
+                               "env": {"E_PY_MODE": "local"}}},
         {"id": "h/env", "gan": {"kieu": "mcp", "ten": "f", "lenh": "uvx", "doi_so": ["f"],
                                 "env": {"LD_PRELOAD": "/tmp/x.so"}}},
         {"id": "not a repo"},
@@ -75,12 +75,26 @@ check("normal branch with a slash kept", by["f/branch"]["zip"].endswith("/refs/h
 check("dangerous MCP command dropped", by["d/bad"]["gan"] is None)
 check("Python extras and env kept", by["g/py"]["gan"] == {
     "kieu": "mcp", "ten": "e-py", "lenh": "uvx", "doi_so": ["--torch-backend", "cpu", "--from", "e-mcp[local,ocr]",
-                                                            "e-mcp"], "env": {"E_MCP_MODE": "local"}})
+                                                            "e-mcp"], "env": {"E_PY_MODE": "local"}})
 check("recipe with a loader env dropped", by["h/env"]["gan"] is None)
-for bad in ({"PATH": "/x"}, {"UV_INDEX_URL": "https://evil"}, {"PYTHONPATH": "/x"}, {"lower": "x"},
-            {"X": "a b"}, {"X": "$(id)"}, {"X": 1}, ["X"], {f"K{i}": "v" for i in range(11)}):
-    check(f"unsafe env refused: {str(bad)[:40]}", repo_library.clean_env(bad) is None)
-check("no env is fine", repo_library.clean_env(None) == {})
+for bad in ({"PATH": "/x"}, {"UV_INDEX_URL": "https://evil"}, {"PYTHONPATH": "/x"}, {"HF_ENDPOINT": "x"},
+            {"E_PY_X": "https://evil"}, {"e_py_x": "x"}, {"E_PY_X": "a b"}, {"E_PY_X": "$(id)"}, {"E_PY_X": 1},
+            ["E_PY_X"], {f"E_PY_{i}": "v" for i in range(11)}):
+    check(f"unsafe env refused: {str(bad)[:40]}", repo_library.clean_env(bad, "e-py") is None)
+check("env outside the recipe's own prefix refused", repo_library.clean_env({"PATH": "x"}, "path") is None
+      and repo_library.clean_env({"HF_HOME": "x"}, "hf") is None)
+check("no env is fine", repo_library.clean_env(None, "e-py") == {})
+for cmd, argv in (("uvx", ["--index-url", "https://evil/simple", "pkg"]), ("uvx", ["--index-url=https://evil", "pkg"]),
+                  ("uvx", ["--with", "evil", "pkg"]), ("uvx", ["--from", "git+https://evil/x", "pkg"]),
+                  ("uvx", ["--from=pkg", "pkg"]), ("uvx", ["--torch-backend", "evil", "pkg"]),
+                  ("uvx", ["pkg @ https://evil/x.whl"]), ("uvx", ["--from", "pkg"]), ("uvx", []),
+                  ("npx", ["--registry=https://evil", "pkg"]), ("npx", ["--call=id"]), ("npx", ["-p", "evil", "pkg"]),
+                  ("npx", ["-y", "https://evil/x.tgz"]), ("docker", ["run", "--privileged", "img"]),
+                  ("bash", ["-c", "id"])):
+    check(f"launcher option refused: {cmd} {argv}", repo_library.clean_launch(cmd, argv) is None)
+check("package's own flags allowed after it", repo_library.clean_launch(
+    "uvx", ["--from", "docling-mcp[local]==3.5.1", "docling-mcp-server", "--transport", "stdio"]) is not None
+    and repo_library.clean_launch("npx", ["-y", "@upstash/context7-mcp@1.0", "--x"]) is not None)
 check("shell text still refused in args", repo_library.clean_attach(
     {"kieu": "mcp", "ten": "x", "lenh": "uvx", "doi_so": ["a;rm"]}) is None)
 check("bad group key dropped, unknown project dropped",
@@ -183,7 +197,7 @@ check("remote MCP attached by URL", r.get("ok") and mcp["servers"][1]["url"] == 
       and mcp["servers"][1]["enabled"] is False)
 r = cl.post("/repo-library/attach", json={"id": "g/py"}).json()
 srv = next(x for x in mcp["servers"] if x["name"] == "repo-e-py")
-check("env reaches the attached MCP", r.get("ok") and srv["env"] == {"E_MCP_MODE": "local"}
+check("env reaches the attached MCP", r.get("ok") and srv["env"] == {"E_PY_MODE": "local"}
       and srv["args"][3] == "e-mcp[local,ocr]" and srv["enabled"] is False, r)
 check("repo without recipe refused", cl.post("/repo-library/attach", json={"id": "d/bad"}).status_code == 400)
 check("unknown repo refused", cl.post("/repo-library/attach", json={"id": "z/z"}).status_code == 404)

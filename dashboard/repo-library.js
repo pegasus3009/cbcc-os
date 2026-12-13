@@ -160,7 +160,8 @@
   function openAttach(r) {
     const g = r.gan || {};
     const how = g.kieu === "mcp"
-      ? (g.lenh ? '<pre class="rl-pre">' + esc([g.lenh].concat(g.doi_so || []).join(" ")) + '</pre>'
+      ? (g.lenh ? '<pre class="rl-pre">' + esc(Object.keys(g.env || {}).map(k => k + "=" + g.env[k])
+                  .concat([g.lenh], g.doi_so || []).join(" ")) + '</pre>'
                 : '<pre class="rl-pre">' + esc(g.url) + '</pre>')
       : '<pre class="rl-pre">' + esc(r.id + "/" + g.duong_dan + "/SKILL.md") + '</pre>';
     const m = modal(tw(g.kieu === "mcp" ? "rlib.attach_mcp" : "rlib.attach_skill"),
