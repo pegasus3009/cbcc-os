@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.705.1] - 2026-12-13
+### Fixed
+- **Self-learning can no longer break silently after a sync.** Version 0.704.1 called a removed method, so every 30 seconds it logged `'LearnFeature' object has no attribute 'tick'` and self-learning stopped. Version 0.704.2 fixed the call; a test now keeps it from coming back with the next sync.
+
 ## [0.705.0] - 2026-12-13
 ### Added
 - **Repo Library in Civi Store.** A new tab lists GitHub repos curated for CBCC OS and FINE AI, each with its description, license, fit score, Admin note and README. Filter by project and group, search, and sort by score, stars or last update.

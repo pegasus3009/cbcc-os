@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.705.1] - 2026-12-13
+### Sửa lỗi
+- **Tự học không còn có thể hỏng âm thầm sau một lần đồng bộ.** Bản 0.704.1 gọi một hàm đã bị xoá, nên cứ 30 giây lại báo lỗi `'LearnFeature' object has no attribute 'tick'` và tính năng tự học ngừng chạy. Bản 0.704.2 đã sửa lời gọi; nay thêm một test chặn lỗi này quay lại ở lần đồng bộ sau.
+
 ## [0.705.0] - 2026-12-13
 ### Thêm mới
 - **Thư viện Repo trong Civi Store.** Tab mới liệt kê các repo GitHub đã được chọn lọc cho CBCC OS và FINE AI, mỗi repo kèm mô tả, giấy phép, điểm phù hợp, ghi chú của Admin và README. Lọc theo dự án, nhóm, tìm kiếm, sắp xếp theo điểm, sao hoặc ngày cập nhật.
