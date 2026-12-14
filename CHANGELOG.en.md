@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.706.0] - 2026-12-14
+### Added
+- **UBND chairs and vice-chairs now get the "UBND leader assistant" suggested in their civil-service profile.** The signing-review agent and the land and construction signing skills appear in the toolkit with their install status. Needs the CBCC OS basics pack 0.4.0 from Civi Store.
+
 ## [0.705.4] - 2026-12-14
 ### Added
 - The CBCC OS image ships Tesseract (with Vietnamese data) and Ghostscript, so the Civi Store OCR connector for scanned documents works right away. About 40 MB more; leave it out with `--build-arg WITH_OCR_TOOLS=0`.
