@@ -58,7 +58,14 @@ _SLUG_CAM = re.compile(r"[/\\\x00-\x1f\x7f]")           # tách đường dẫn 
 # Zalo Bot group ids carry a "zgr-" prefix (e.g. "zgr-72749471121efb40a20f", #875, 0.379.0).
 # Without it here "Allow this group" returned OK while the id was silently dropped.
 # A WeChat follower is an OpenID: "o" then 27 letters, digits, "-" or "_" (e.g. "o6_bmjrPTlm6_2sgVt7hMZOPfL2M").
-_CHAT_ID_RE = re.compile(r"^(-?\d{1,20}|(?:zgr-)?[0-9a-fA-F]{8,40}|[CGDUW][A-Z0-9]{6,20}|o[0-9A-Za-z_-]{20,40})$")
+# A Pancake chat (Store pack javis.pancake-chat, #2256) is "<page id>_<customer id>": a Facebook page is digits
+# ("1234567890_24987361234567890"); other networks put a prefix from Pancake's page id table before the page
+# ("ttm_<page>_<base64 with + / =>" for TikTok). Only those prefixes pass, so a pasted name like "shop_ha_noi" does not,
+# and ".." never does, so an id can never climb out of a folder if one is ever used in a path.
+_PANCAKE_PREFIX = "waba|igo|tlb|ttm|tts|spo|lzd|pzl|web|ggl|th|wa|zl|tl|ln|yt|tt|tk|ml|ab|bk|em"
+_CHAT_ID_RE = re.compile(r"^(-?\d{1,20}|(?:zgr-)?[0-9a-fA-F]{8,40}|[CGDUW][A-Z0-9]{6,20}|o[0-9A-Za-z_-]{20,40}"
+                         r"|\d{5,25}_\d{5,25}"
+                         r"|(?!.*\.\.)(?:" + _PANCAKE_PREFIX + r")_[0-9A-Za-z.-][0-9A-Za-z_.-]{0,79}_[0-9A-Za-z+/=_.-]{6,110})$")
 
 # Kênh nhắn tin của bot. Trường này có từ 0.20.0 nhưng ghim cứng "telegram"; 0.26.5 cho nó
 # thành lựa chọn thật; 0.61.0 đọc từ SỔ ĐĂNG KÝ KÊNH (`channels`) thay vì chép ở đây: kênh nào
@@ -435,10 +442,14 @@ def turn_kind(meta: Optional[dict]) -> str:
     return "private" if ct == "private" else "group" if ct in GROUP_CHAT_TYPES else ""
 
 
+# Longest platform id an exception keeps. 64 was too short for a Pancake TikTok chat (about 80 chars, #2256).
+CHAT_ID_MAX = 200
+
+
 def _clean_ma(v: Any) -> str:
-    """A platform id (chat or channel account): trimmed, no whitespace, at most 64 chars; "" when unusable."""
+    """A platform id (chat or channel account): trimmed, no whitespace, at most CHAT_ID_MAX chars; "" when unusable."""
     s = str(v or "").strip()
-    return s if s and len(s) <= 64 and not any(c.isspace() for c in s) else ""
+    return s if s and len(s) <= CHAT_ID_MAX and not any(c.isspace() for c in s) else ""
 
 
 def parse_ngoai_le(v: Any) -> tuple[Optional[list], str]:
@@ -753,9 +764,11 @@ def skips_by_label(bot: dict, labels: Any) -> str:
 
 
 def parse_gio_truc(v: Any) -> tuple[Optional[dict], str]:
-    """Validate an active-hours value. Returns ({} for all day | {"tu", "den"}, "") or (None, error).
+    """Validate an active-hours value. Returns ({} for all day | {"tu", "den"[, "tz"]}, "") or (None, error).
 
-    Accepts a dict, a JSON string (what the dashboard form sends) or "08:00-02:00"."""
+    Accepts a dict, a JSON string (what the dashboard form sends) or "08:00-02:00". `tz` (owner, 2026-12-14) is the IANA
+    timezone the hours are read in, for a bot whose customers live elsewhere; absent or empty = the system timezone in
+    Settings, so a bot left on the default follows the owner when they change it there."""
     if isinstance(v, str):
         s = v.strip()
         if s.startswith("{"):
@@ -782,18 +795,29 @@ def parse_gio_truc(v: Any) -> tuple[Optional[dict], str]:
     if tu == den:
         return None, localefmt.chu("Giờ bắt đầu và giờ kết thúc trùng nhau. Để trống cả hai nếu bot trực cả ngày",
                                    "Start and end are the same. Leave both empty for a bot that answers all day")
-    return {"tu": tu, "den": den}, ""
+    out = {"tu": tu, "den": den}
+    tz_raw = str(v.get("tz") or "").strip()
+    if tz_raw:
+        zone = localefmt.valid_tz(tz_raw)
+        if not zone:
+            return None, localefmt.chu(f"Múi giờ {tz_raw} không có trong máy chủ", f"Timezone {tz_raw} is unknown to this server")
+        out["tz"] = zone
+    return out, ""
 
 
 def trong_gio_truc(gio: Any, luc=None) -> bool:
-    """Is `luc` (a datetime, default now in the configured timezone) inside the active hours `gio`?
+    """Is `luc` (a datetime, default now) inside the active hours `gio`, read in the bot's own timezone?
 
     No hours, or a stored value that no longer parses, means all day: that is how every bot behaved before
-    this field existed, and a broken record must not silence a bot the owner believes is running."""
+    this field existed, and a broken record must not silence a bot the owner believes is running. Hours without
+    a `tz` are read in the system timezone (Settings), as before that field existed."""
     g, loi = parse_gio_truc(gio)
     if loi or not g:
         return True
+    zone = localefmt.tz_of(g.get("tz") or "")
     luc = luc or localefmt.now()
+    if luc.tzinfo is not None:
+        luc = luc.astimezone(zone)
     phut = luc.hour * 60 + luc.minute
     tu = int(g["tu"][:2]) * 60 + int(g["tu"][3:])
     den = int(g["den"][:2]) * 60 + int(g["den"][3:])

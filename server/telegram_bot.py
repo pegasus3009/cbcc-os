@@ -30,6 +30,8 @@ Audit of 2026-11-20 (parity with Slack, WhatsApp and Messenger):
     through `meta["video_path"]` (frames, plus speech with a key), like Zalo and Messenger videos.
   - HTTP 429 waits the `retry_after` Telegram asks for and sends again; long answers split at paragraph breaks;
     an .mp4 goes out as a playable video.
+  - A Javis voice note (attachments/voice/*.mp3) goes out as a real voice message: re-encoded to Ogg Opus
+    and sent with sendVoice, so Telegram draws the waveform and the speed button (2026-12-08).
 """
 import asyncio
 import re
@@ -42,6 +44,7 @@ import httpx
 import bot_split
 import stt
 import localefmt
+import voice_note
 from bot_gateway import HangLuot, dong_vet, ten_tool, trace_wanted
 
 
@@ -61,6 +64,7 @@ def parse_chat_ids(raw):
 
 
 TG_API = "https://api.telegram.org/bot{token}/{method}"
+TG_TEXT_MAX = 4096   # Telegram's limit for one message text
 
 # Lệnh hiện trong menu Telegram (gõ "/" hoặc nút Menu). Tên chỉ a-z0-9_ (skill có dấu "-" gõ tay).
 BOT_COMMANDS = [
@@ -86,7 +90,8 @@ BOT_COMMANDS = [
 ]
 
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
-# 0.202.0: audio (voice notes) goes as sendAudio so Telegram shows a player instead of a file.
+# 0.202.0: audio goes as sendAudio so Telegram shows a player instead of a file. Javis's own voice notes go as
+# voice messages first (sendVoice, see TelegramBot._send_voice) and fall back to sendAudio.
 AUDIO_EXTS = {".mp3", ".m4a"}
 MAX_DOC_MB = 50     # trần sendDocument của bot API
 MAX_PHOTO_MB = 10   # trần sendPhoto
@@ -466,9 +471,10 @@ class TelegramBot(HangLuot):
         return True, ""
 
     async def send_file(self, path, caption="", chat=None, thread_id=None):
-        """Gửi 1 file tới chat (mặc định ID ĐẦU TIÊN trong whitelist - chủ bot).
-        Ảnh nhỏ → sendPhoto (có preview), còn lại / ảnh bị từ chối → sendDocument.
-        Trả (ok, error)."""
+        """Send one file to the chat (default: the FIRST id of the whitelist, the bot's owner). Returns (ok, error).
+
+        A small image goes with sendPhoto, a video with sendVideo, a Javis voice note as a voice message (sendVoice),
+        other audio with sendAudio; anything else, or anything Telegram refused above, with sendDocument."""
         chat = chat or (self.chat_ids[0] if self.chat_ids else "")
         if not chat:
             return False, "Chưa cấu hình chat_id"
@@ -511,6 +517,8 @@ class TelegramBot(HangLuot):
                     except Exception:
                         pass
                 elif p.suffix.lower() in AUDIO_EXTS:
+                    if voice_note.is_voice_note(p) and await self._send_voice(client, data, p):
+                        return True, ""
                     r = await client.post(self._url("sendAudio"), data=data, files={"audio": (p.name, content)})
                     try:
                         if r.json().get("ok"):
@@ -529,6 +537,33 @@ class TelegramBot(HangLuot):
                 return False, str(d.get("description") or f"sendDocument HTTP {r.status_code}")
             except Exception as e:
                 return False, f"{type(e).__name__}: {e}"
+
+    async def _send_voice(self, client, data, path) -> bool:
+        """Send a Javis voice note as a Telegram voice message. True when Telegram took it.
+
+        Telegram draws the waveform and the playback speed button only for Ogg Opus sent through sendVoice; an mp3
+        arrives as a music track. False (the caller then sends the mp3 with sendAudio, as before) when ffmpeg cannot
+        make the Opus file, or Telegram refuses it, for example a Premium user who turned voice messages off."""
+        try:
+            opus = await voice_note.as_opus(path)
+        except Exception as e:  # noqa: BLE001 - never lose the note over the Opus copy
+            print(f"[telegram] voice message not made, sending the mp3: {type(e).__name__}: {e}", file=sys.stderr)
+            return False
+        if not opus:
+            return False
+        form = dict(data)
+        seconds = voice_note.opus_seconds(opus)
+        if seconds:
+            form["duration"] = str(seconds)
+        try:
+            r = await self._post(client, "sendVoice", data=form,
+                                 files={"voice": (Path(path).with_suffix(".ogg").name, opus, "audio/ogg")})
+            if r.json().get("ok"):
+                return True
+            print(f"[telegram] voice message refused, sending the mp3: {r.json().get('description')}", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 - the mp3 still goes out
+            print(f"[telegram] voice message failed, sending the mp3: {type(e).__name__}: {e}", file=sys.stderr)
+        return False
 
     async def _typing(self, client, chat, thread_id=None):
         try:
@@ -946,8 +981,10 @@ class TelegramBot(HangLuot):
                 reply = (_im_khi_hong() if self.giau_trang_thai
                          else f"⚠ Lỗi: {type(e).__name__}: {e}")
             im_lang = False
+            keys = None
             if isinstance(reply, dict):
                 files = reply.get("files") or []
+                keys = reply.get("reply_markup")   # tap buttons of the answer (#2184), on its last message
                 # Im lặng CÓ CHỦ Ý (bot không được phép mở miệng ở nhóm này) khác hẳn câu trả lời
                 # rỗng vì hỏng. Không phân biệt thì cả hai cùng ra "(không có nội dung)" - vừa lộ
                 # với người ngoài, vừa che mất lượt hỏng thật.
@@ -964,7 +1001,8 @@ class TelegramBot(HangLuot):
             # Topic and quote go only when there is one: older callers and tests replace `_send` / `send_file`
             # with the signatures they had before 2026-11-20.
             where = {"thread_id": thread} if thread else {}
-            ans_where = dict(where, **({"reply_to": quote} if quote and self.giau_trang_thai else {}))
+            ans_where = dict(where, **({"reply_to": quote} if quote and self.giau_trang_thai else {}),
+                             **({"reply_markup": keys} if keys else {}))
             if str(reply or "").strip() or not files:
                 # The owner's status message already quotes the question; the answer quotes it in human mode.
                 await self._send(client, chat, reply, **ans_where)
@@ -1132,6 +1170,15 @@ class TelegramBot(HangLuot):
                               json={"callback_query_id": cq_id, "text": (res or {}).get("alert", "")})
         except Exception as e:
             print(f"[telegram answerCallback] {e}", file=sys.stderr)
+        if res and "chosen" in res:
+            await self._close_reply_buttons(client, msg, res.get("chosen") or "")
+            said = str(res.get("as_message") or "").strip()
+            if said:
+                # The tap is the person sending this reply here (#2184): the same path as a typed message.
+                meta = self._build_meta(dict(msg, **{"from": cq.get("from") or {}}))
+                meta["reply_to_bot"] = True
+                await self._dispatch(client, chat, said, meta)
+            return
         if not res or "text" not in res:
             return
         payload = {"chat_id": chat, "message_id": mid, "text": res["text"]}
@@ -1142,6 +1189,30 @@ class TelegramBot(HangLuot):
             await client.post(self._url("editMessageText"), json=payload)
         except Exception as e:
             print(f"[telegram editMessage] {e}", file=sys.stderr)
+
+    async def _close_reply_buttons(self, client, msg, chosen):
+        """Take the keyboard off a message whose button was tapped, and add which one it was (#2184).
+
+        The text is sent back with its own entities, so bold and links stay; the new line goes at the end, where it
+        moves no entity offset. When that edit is refused (too long, a caption), the message only loses its keyboard."""
+        chat, mid = (msg.get("chat") or {}).get("id"), msg.get("message_id")
+        text = msg.get("text") or ""
+        line = localefmt.chu("✓ Đã chọn: ", "✓ Chosen: ") + chosen if chosen else ""
+        try:
+            if line and text and len(text) + len(line) + 2 <= TG_TEXT_MAX:
+                payload = {"chat_id": chat, "message_id": mid, "text": text + "\n\n" + line}
+                if msg.get("entities"):
+                    payload["entities"] = msg["entities"]
+                r = await client.post(self._url("editMessageText"), json=payload)
+                try:
+                    if r.json().get("ok"):
+                        return
+                except Exception:
+                    pass
+            await client.post(self._url("editMessageReplyMarkup"),
+                              json={"chat_id": chat, "message_id": mid, "reply_markup": {"inline_keyboard": []}})
+        except Exception as e:
+            print(f"[telegram reply buttons] {e}", file=sys.stderr)
 
     def start(self):
         self._stop = False

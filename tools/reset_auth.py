@@ -122,8 +122,15 @@ def main(argv=None) -> int:
                 f"Could not remove the old password from {env} ({e}). Delete the JAVIS_ADMIN_PASSWORD line by hand.")
     say("Xong, mật khẩu cũ đã bị xoá. Mọi thiết bị đang đăng nhập bị đăng xuất.",
         "Done, the old password is gone. Every signed-in device is signed out.")
+<<<<<<< ours
     say("Mở lại Civi rồi đặt mật khẩu mới trong vòng 24 giờ.",
         "Open Civi again and set a new password within 24 hours.")
+=======
+    say("Mở lại Javis rồi đặt mật khẩu mới trong vòng 24 giờ.",
+        "Open Javis again and set a new password within 24 hours.")
+    say("Thiết bị nào mở Javis trước trong 24 giờ đó cũng đặt được mật khẩu, nên hãy làm ngay.",
+        "Any device that opens Javis first within those 24 hours can set it, so do it now.")
+>>>>>>> theirs
     return 0
 
 

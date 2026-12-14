@@ -485,19 +485,32 @@ def register(app, deps: ConversationsDeps):
             self.bots, self.running, self.pending = {}, {}, {}
             self.no_bot = conversations.no_bot_accounts()
 
+        def _load(self, bid: str) -> None:
+            if not bid or bid in self.bots:
+                return
+            self.bots[bid] = chatbot_store.get_bot(bid)
+            try:
+                self.running[bid] = bool((_DEPS.bot_status(bid) or {}).get("running"))
+            except Exception:      # noqa: BLE001
+                self.running[bid] = False
+            try:
+                self.pending[bid] = {str(x.get("chat_id")): int(x.get("lan") or 0)
+                                     for x in (_DEPS.pending(bid) if _DEPS.pending else []) if int(x.get("lan") or 0) > 0}
+            except Exception:      # noqa: BLE001
+                self.pending[bid] = {}
+
+        def called_chats(self):
+            """The chat ids someone called a bot in (any bot of the inbox), for `state_rows(maybe_you=...)`; None when
+            there are too many to hand to one query, and the caller then reads every row."""
+            ids = set()
+            for bid in conversations.inbox_bot_ids():
+                self._load(bid)
+                ids.update(self.pending.get(bid) or {})
+            return sorted(ids) if len(ids) <= conversations.MAX_CALLED_CHATS else None
+
         def of(self, row: dict) -> dict:
             bid = str(row.get("bot_id") or "")
-            if bid and bid not in self.bots:
-                self.bots[bid] = chatbot_store.get_bot(bid)
-                try:
-                    self.running[bid] = bool((_DEPS.bot_status(bid) or {}).get("running"))
-                except Exception:      # noqa: BLE001
-                    self.running[bid] = False
-                try:
-                    self.pending[bid] = {str(x.get("chat_id")): int(x.get("lan") or 0)
-                                         for x in (_DEPS.pending(bid) if _DEPS.pending else []) if int(x.get("lan") or 0) > 0}
-                except Exception:      # noqa: BLE001
-                    self.pending[bid] = {}
+            self._load(bid)
             bot = self.bots.get(bid) if bid else None
             return inbox_state.state(row, bot, self.running.get(bid, False), self.pending.get(bid, {}),
                                      conversations.khach_dang_cho(row, self.hesitant),
@@ -508,8 +521,16 @@ def register(app, deps: ConversationsDeps):
             st = ctx.of(it)
             bot = ctx.bots.get(str(it.get("bot_id") or "")) or {}
             yield_min = bot.get("nhuong_tay_phut")
+            # A group may carry its own "speak when" (2026-12-08): `reply_when` is what applies here, `reply_when_bot`
+            # the bot's own, `reply_when_own` this group's pick ("" = follows the bot).
+            own = ""
+            if bot and it.get("chat_type") == "group":
+                p = conversations.chat_reply_when(it)
+                if p and str(p.get("bot_id") or "") == str(bot.get("id") or ""):
+                    own = str(p.get("value") or "")
+            bot_rw = str(bot.get("reply_when") or "")
             it.update(who=st["who"], who_code=st["who_code"], ai_allowed=st["ai_allowed"], ai_pending=st["pending"],
-                      draft=st["draft"], reply_when=str(bot.get("reply_when") or ""),
+                      draft=st["draft"], reply_when=own or bot_rw, reply_when_bot=bot_rw, reply_when_own=own,
                       yield_min=yield_min if isinstance(yield_min, int) else None)
 
     def _day_range(date_from: str, date_to: str) -> tuple:
@@ -637,8 +658,11 @@ def register(app, deps: ConversationsDeps):
             narrowed = bool(channel or bot_id or account_id or q or status or chat_type or tag or has_contact
                             or base["account_ids"] or base["tags_any"] or base["tags_none"] or since or until
                             or base["last_by"] or pinned or base["network"])
+            # Only "you" is counted from this second read, so it asks for the rows that can be "you" (a few unread
+            # chats) instead of every row of the inbox (performance, 2026-12-14: it was half of a filtered page).
             every = ([(r, ctx.of(r)["who"]) for r in conversations.state_rows(
-                         hesitant=hesitant, hidden="exclude", exclude_account_ids=base["exclude_account_ids"])]
+                         hesitant=hesitant, hidden="exclude", exclude_account_ids=base["exclude_account_ids"],
+                         maybe_you=ctx.called_chats())]
                      if narrowed else pairs)
             by_acc, you_total = {}, 0
             for r, w in every:
@@ -654,6 +678,15 @@ def register(app, deps: ConversationsDeps):
             items = conversations.danh_sach(channel=channel, bot_id=bot_id, account_id=account_id, q=q, mode=mode,
                                             limit=len(page) or 1, offset=0, status=status, chat_type=chat_type,
                                             hesitant=hesitant, ids=page, **extra)
+        elif offset == 0 and not mode and not kind and not (account_id and extra["account_ids"]):
+            # The first page is the head of the rows just read for the state (same filters, same order), so it is
+            # fetched by id instead of running the filter a second time: a search or "needs reply" reads the whole
+            # inbox, and did it twice per page (performance, 2026-12-14). Not with `mode`, `kind` or an account given
+            # both ways: the state read does not apply those exactly as the list does.
+            page = [i for i, _ in states][:max(1, min(int(limit or 50), conversations.MAX_DANH_SACH))]
+            items = conversations.danh_sach(channel=channel, bot_id=bot_id, account_id=account_id, q=q, limit=len(page) or 1,
+                                            offset=0, status=status, chat_type=chat_type, hesitant=hesitant, ids=page,
+                                            **extra)
         else:
             items = conversations.danh_sach(channel=channel, bot_id=bot_id, account_id=account_id,
                                             q=q, mode=mode, limit=limit, offset=offset,
@@ -1309,6 +1342,28 @@ def register(app, deps: ConversationsDeps):
                 _DEPS.drop_pending(bot_id, chat_id)
             except Exception:      # noqa: BLE001
                 pass
+        return {"ok": True, "conversation": _detail_with_state(conv_id)}
+
+    @router.post("/conversations/{conv_id}/reply-when")
+    async def conversations_reply_when(conv_id: int, value: str = Form("")):
+        """When the A.I. speaks in THIS group (2026-12-08, inbox Info panel): `mention`, `auto` or `always` for this
+        group alone; empty hands it back to the bot's own setting, which every other group keeps following. Only a
+        group with a bot on duty."""
+        c = conversations.chi_tiet(conv_id)
+        if not c:
+            return _404()
+        bot_id = str(c.get("bot_id") or "")
+        if not bot_id or not chatbot_store.get_bot(bot_id):
+            return JSONResponse({"ok": False, "code": "no_bot", "error": localefmt.chu(
+                "Cuộc chat này chưa có bot nào trực", "No bot is on duty in this chat")}, status_code=400)
+        if str(c.get("chat_type") or "") != "group":
+            return JSONResponse({"ok": False, "code": "not_group", "error": localefmt.chu(
+                "Chỉ nhóm mới có cài đặt này", "Only a group has this setting")}, status_code=400)
+        v = str(value or "").strip().lower()
+        if v and v not in conversations.CHAT_REPLY_WHEN_VALUES:
+            return JSONResponse({"ok": False, "error": localefmt.chu(
+                "Lựa chọn không hợp lệ", "Not a valid choice")}, status_code=400)
+        conversations.set_chat_reply_when(conv_id, v, bot_id)
         return {"ok": True, "conversation": _detail_with_state(conv_id)}
 
     @router.post("/conversations/{conv_id}/note")

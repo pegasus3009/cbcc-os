@@ -311,22 +311,38 @@ _PERM_RE = re.compile(r"(returned error: 403|returned error: 404|Permission to \
 
 
 def auth_message() -> str:
+<<<<<<< ours
     return _c("GitHub không nhận đăng nhập của Civi khi đẩy code: chưa kết nối, hoặc token đã hết hạn hay bị thu hồi. "
               "Vào trang Kết nối, đăng nhập lại GitHub. Kết nối xong Civi tự đẩy lại ngay, không cần nhắn gì, code "
               "đã commit trên máy không mất.",
               "GitHub did not accept Civi's sign-in when pushing: not connected, or the token expired or was revoked. "
               "Sign in to GitHub again on the Connections page. Once connected Civi pushes again on its own, no "
+=======
+    return _c("GitHub không nhận đăng nhập của Javis khi đẩy code: chưa kết nối, hoặc token đã hết hạn hay bị thu hồi. "
+              "Vào trang Ứng dụng, đăng nhập lại GitHub. Kết nối xong Javis tự đẩy lại ngay, không cần nhắn gì, code "
+              "đã commit trên máy không mất.",
+              "GitHub did not accept Javis's sign-in when pushing: not connected, or the token expired or was revoked. "
+              "Sign in to GitHub again on the Apps page. Once connected Javis pushes again on its own, no "
+>>>>>>> theirs
               "message needed; the committed code on this machine is safe.")
 
 
 def _perm_message(full_name: str) -> str:
     login = (github_repos.status().get("login") or "?") if github_repos.token() else "?"
     return _c(f"Tài khoản GitHub {login} không có quyền ghi vào {full_name}. Đăng nhập bằng nút Đăng nhập với GitHub thì "
+<<<<<<< ours
               "cài app Civi cho repository này (trang Kết nối, phần chọn repository); dùng token thì token cần quyền ghi Contents "
               "(token cổ điển: quyền repository). Sửa xong Civi tự đẩy lại.",
               f"GitHub account {login} cannot write to {full_name}. With Sign in with GitHub, install the Civi app on "
               "this repository (Connections page, repository picker); with a token, it needs Contents write (classic token: the "
               "repository scope). Once fixed Civi pushes again on its own.")
+=======
+              "cài app Javis cho repository này (trang Ứng dụng, phần chọn repository); dùng token thì token cần quyền ghi Contents "
+              "(token cổ điển: quyền repository). Sửa xong Javis tự đẩy lại.",
+              f"GitHub account {login} cannot write to {full_name}. With Sign in with GitHub, install the Javis app on "
+              "this repository (Apps page, repository picker); with a token, it needs Contents write (classic token: the "
+              "repository scope). Once fixed Javis pushes again on its own.")
+>>>>>>> theirs
 
 
 def push_error(stderr: str, branch: str, full_name: str) -> PushError:
@@ -828,8 +844,13 @@ def _ci_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
 
 # Why a red job came with no log. The fix turn used to get only a link, and the engine went looking for a bug in code
 # that builds fine (owner, 23/11/2026: javisos-blog PR #58, a private repo whose job left no log at all).
+<<<<<<< ours
 NO_LOG_DENIED = ("GitHub từ chối cho đọc log của job này (GitHub {status}): token GitHub của Civi thiếu quyền Actions "
                  "(Read). Người dùng cấp thêm ở thẻ GitHub trên trang Kết nối. Không có log thì đừng đoán lỗi trong code.")
+=======
+NO_LOG_DENIED = ("GitHub từ chối cho đọc log của job này (GitHub {status}): token GitHub của Javis thiếu quyền Actions "
+                 "(Read). Người dùng cấp thêm ở thẻ GitHub trên trang Ứng dụng. Không có log thì đừng đoán lỗi trong code.")
+>>>>>>> theirs
 NO_LOG_NEVER_RAN = ("GitHub không có log cho job này: job gần như chắc chưa hề chạy (repo private hết phút GitHub "
                     "Actions, chạm hạn mức chi tiêu, hoặc máy chạy CI lỗi). Nếu đúng commit này "
                     "chạy xanh ở máy thì lỗi không nằm ở code: nói rõ vậy, không sửa gì, và chỉ người dùng "
@@ -1011,7 +1032,7 @@ async def merge_now(row: Dict[str, Any], pr: Dict[str, Any], by_person: bool = F
     lock = _MERGE_LOCKS.setdefault(fn.lower(), asyncio.Lock())
     async with lock:
         # A person pressing Merge again after a failure is a new decision; the automatic attempt happens once per head.
-        key = f"merge:{fn}:{head}" + (f":person:{time.time():.0f}" if by_person else "")
+        key = f"merge:{fn}:{head}" + (f":person:{time.time_ns()}" if by_person else "")
         if not st().mark_step(key):
             return st().get(sid, fn) or row
         gh = github_repos.client()
@@ -1025,6 +1046,13 @@ async def merge_now(row: Dict[str, Any], pr: Dict[str, Any], by_person: bool = F
             return st().get(sid, fn) or row
         if fresh.get("mergeable") is False:
             return await _conflict(row)
+        if by_person and fresh.get("draft") and row.get("pr_node_id"):
+            # Javis opens drafts and marks them ready only on green CI (on_green). Without CI, a person's Merge on
+            # this same head is that go-ahead; otherwise GitHub refuses the merge of a draft.
+            try:
+                await asyncio.to_thread(gh.mark_ready, fn, row["pr_node_id"])
+            except (GitHubError, github_repos.RepoError):
+                pass
         rec = github_repos.find(row.get("brain") or "", fn) or {}
         last_err = ""
         for method in rec.get("merge_methods") or ["squash", "merge", "rebase"]:
@@ -1573,24 +1601,34 @@ async def review_fix(sid: str, full_name: str) -> Dict[str, Any]:
 
 
 async def review_skip(sid: str, full_name: str, merge: bool = True) -> Dict[str, Any]:
-    """"Skip and merge": the findings stop holding the PR, and it merges now when CI is green."""
+    """"Skip and merge": the findings stop holding the PR, and it merges now when CI is green.
+
+    "merge_failed" counts too: a person asking again after a refused merge (a draft since marked ready) is a new
+    decision. merge_now reads the PR again first, so a moved head goes back to CI instead of merging."""
     row = _review_row(sid, full_name)
     gate = dict(row.get("gate") or {})
     if gate.get("review_open"):
         gate["review_dismissed"] = gate.pop("review_open")
         row = st().update(sid, full_name, gate=gate)
-    await _say(sid, _c(f"**{full_name}**: đã bỏ qua các phát hiện của review chéo theo lựa chọn của bạn.",
-                       f"**{full_name}**: the cross-review findings were skipped, as you chose."), True)
-    if merge and row.get("integ") == "ready" and row.get("ci") in ("green", "no_ci"):
+        await _say(sid, _c(f"**{full_name}**: đã bỏ qua các phát hiện của review chéo theo lựa chọn của bạn.",
+                           f"**{full_name}**: the cross-review findings were skipped, as you chose."), True)
+    if merge and row.get("integ") in ("ready", "merge_failed") and row.get("ci") in ("green", "no_ci"):
         return await merge_by_person(sid, full_name)
     return {"row": _row_view(row)}
 
 
 def _rerun_denied(status: int) -> str:
+<<<<<<< ours
     return _c(f"GitHub không cho chạy lại (GitHub {status}): token GitHub của Civi cần quyền Actions là Read and "
               "write. Cấp thêm ở thẻ GitHub trên trang Kết nối rồi thử lại.",
               f"GitHub refused the rerun (GitHub {status}): Civi's GitHub token needs Actions set to Read and write. "
               "Grant it on the GitHub card of the Connections page, then try again.")
+=======
+    return _c(f"GitHub không cho chạy lại (GitHub {status}): token GitHub của Javis cần quyền Actions là Read and "
+              "write. Cấp thêm ở thẻ GitHub trên trang Ứng dụng rồi thử lại.",
+              f"GitHub refused the rerun (GitHub {status}): Javis's GitHub token needs Actions set to Read and write. "
+              "Grant it on the GitHub card of the Apps page, then try again.")
+>>>>>>> theirs
 
 
 async def rerun_ci(sid: str, full_name: str) -> Dict[str, Any]:

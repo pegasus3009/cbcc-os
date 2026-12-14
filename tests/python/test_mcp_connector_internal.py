@@ -4,8 +4,13 @@
 
 Không cần pytest, KHÔNG chạm mạng (`list_tools` của hai module này trả danh sách tĩnh).
 
+<<<<<<< ours
 Bệnh (Civi tự chẩn ra 2026-08-08, đã kiểm lại bằng mã): kết nối Substack bật, quyền full,
 token còn sống, trang Kết nối hiện "Đã kết nối" - mà KHÔNG bộ não nào gọi được tool nào của
+=======
+Bệnh (Javis tự chẩn ra 2026-08-08, đã kiểm lại bằng mã): kết nối Substack bật, quyền full,
+token còn sống, trang Ứng dụng hiện "Đã kết nối" - mà KHÔNG bộ não nào gọi được tool nào của
+>>>>>>> theirs
 nó, và không có một dòng lỗi ở đâu cả.
 
 Nguyên nhân: ba chỗ cùng hỏi một câu "connection này có server để dial không", và cả ba đều

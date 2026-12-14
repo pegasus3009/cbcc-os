@@ -38,7 +38,7 @@ Javis also reads a `cookies.txt` file and a `name=value; ...` string (then also 
 ## Where Javis uses a sign-in
 
 - **In chat:** every engine has the `javis_login` tool. Say "check my Shopee orders page" with the link, and Javis opens the page with the stored sign-in and reads it. When the sign-in has expired Javis says so plainly and asks you to update it, instead of retrying.
-- **Page watch:** the form on the Page watch tab (Recurring work page) has a **Sign-in** field. Pick one and Javis can watch a page that needs a sign-in. When the session expires the watch pauses itself and tells you once.
+- **Page watch:** when you ask Javis to watch a page that needs a sign-in, name the stored sign-in (for example "watch this orders page with the Shopee sign-in") and Javis can watch it. When the session expires the watch pauses itself and tells you once.
 - **Clicking and filling forms:** say "open my Shopee seller page and fill in the reply to this review". Javis puts the sign-in into the browser, opens the page and works on it like a user.
 
 Reading (the first two) only downloads the page and takes its text, so a page built entirely in JavaScript may give little. When something has to be clicked or typed, or the page is JavaScript-heavy, Javis uses the browser.
@@ -47,7 +47,7 @@ Reading (the first two) only downloads the page and takes its text, so a page bu
 
 Three things are needed:
 
-1. The **Playwright connection** on the Connections page (the browser Javis drives). Without it Javis says plainly that it is missing.
+1. The **Playwright connection** on the Apps page (the browser Javis drives). Without it Javis says plainly that it is missing.
 2. The **Let Javis click and fill forms** switch on that sign-in's card. A newly added sign-in has it on. A sign-in stored before this feature has it **off**, because Javis could only read when you stored it: Javis asks you once when you turn it on.
 3. A run at the **Full access** level. Background work set to a lighter level (read only, drafts only) cannot open the signed-in browser.
 

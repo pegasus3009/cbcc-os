@@ -26,6 +26,7 @@
   --text: #f3f3fb;
   --text2: #c0c0da;
   --text3: #9a9ab6;
+  --scene-glow: #503752;   /* the haze under the empty-chat scene (console.css), one per theme */
   --green: #34d36b;
   --red: #f4565a;
   --yellow: #f0c020;
@@ -98,9 +99,6 @@
   --btn-fill: rgba(255, 255, 255, 0.07);
   --btn-fill-hover: rgba(255, 255, 255, 0.12);
   --ctl-h: 40px;
-  /* Violet solid button (.s-btn). White on #7c3aed is 5.7:1; the old dark text on #8b5cf6 was 4.3:1. */
-  --accent2-solid: #7c3aed;
-  --on-accent2: #ffffff;
   /* Text and wash for destructive buttons. Many rules already read var(--danger-ink, #b3261e), whose
      fallback is 2.4:1 on the dark theme; declaring the token makes them readable there. */
   --danger-ink: #ff8a8a;
@@ -157,6 +155,7 @@
   --text: #1c1a24;
   --text2: #55505f;
   --text3: #6e6878;
+  --scene-glow: #ffe3bf;
   --green: #15803d;
   --red: #d11f1f;
   --yellow: #96590a;
@@ -2464,7 +2463,11 @@ textarea.sug-ghosted::placeholder { color: transparent; }
 .pb-actions { display: flex; gap: 8px; }
 /* Primary and secondary button pair. Both carry a 1px border (transparent on the solid one) and the same
    line-height, so a .s-btn and a .s-btn-ghost side by side are the same height. */
-.s-btn { background: var(--accent2-solid); color: var(--on-accent2); border: 1px solid transparent; padding: 7px 16px; border-radius: 8px; font-size: 16px; font-weight: 600; line-height: 1.25; cursor: pointer; }
+/* The app's main button is the brand's solid orange (2026-12-13, owner). It was violet, so the one button that says
+   "do this" disagreed with every other main button (the bell's Open, a task's Run, the composer). --accent-solid with
+   --on-accent passes AA in both themes: white on #c2410c is 5.2:1 (light), dark text on #ff7a3c (dark). Violet stays
+   what it already means elsewhere: AI in the inbox (--ib-ai) and news from Javis (--accent2). */
+.s-btn { background: var(--accent-solid); color: var(--on-accent); border: 1px solid transparent; padding: 7px 16px; border-radius: 8px; font-size: 16px; font-weight: 600; line-height: 1.25; cursor: pointer; }
 .s-btn:hover { opacity: 0.88; }
 .s-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Orange solid variants take the dark-on-orange ink: white on the dark theme's orange is only 2.6:1. */
@@ -3062,6 +3065,27 @@ textarea.sug-ghosted::placeholder { color: transparent; }
 .lim-het-o { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--warn-ink); }
 .lim-at, .lim-none { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--text3); }
 .lim-none { color: var(--text2); }
+/* Models page (2026-12-14): the same meters on each plan card. One line per window (name, reset time, percent) over a
+   thin bar, as in the phone sheet, so two windows take little height on any screen. */
+.lim-card { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.lim-card[hidden] { display: none; }
+.lim-card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lim-card-t { font-size: 16px; font-weight: 600; color: var(--text2); }
+.lim-card-at { font-size: 14px; color: var(--text3); white-space: nowrap; }
+.lim-card .lim-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline;
+  margin-top: 8px; }
+.lim-card .lim-row-h { display: contents; }
+.lim-card .lim-name { font-size: 16px; white-space: nowrap; }
+.lim-card .lim-reset { grid-row: 1; grid-column: 2; text-align: right; line-height: 1.3; font-size: 14px; }
+.lim-card .lim-pct { grid-row: 1; grid-column: 3; min-width: 44px; text-align: right; font-size: 16px; }
+.lim-card .lim-bar { grid-row: 2; grid-column: 1 / -1; height: 6px; margin: 5px 0 0; }
+.lim-card .lim-het { margin-top: 8px; }
+.lim-card .lim-het-o { margin-top: 8px; }
+.lim-card .lim-none { margin: 4px 0 0; font-size: 16px; }
+.lim-card.quiet { margin-top: 10px; padding: 0; border: 0; }
+/* Narrow phones: the reset time is side text in a tight row (13px, as in the phone sheet), so it stays on one line. */
+@media (max-width: 420px) { .lim-card .lim-reset { font-size: 13px; } }
+.lim-card.quiet .lim-none { margin: 0; color: var(--text3); }
 .eff-lbl { color: var(--text2); }
 .eff-val { color: var(--accent-ink); font-weight: 600; }
 .eff-ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--text2); margin: 12px 0 6px; }
@@ -3133,6 +3157,8 @@ textarea.sug-ghosted::placeholder { color: transparent; }
 .msg-javis .bubble .task-item { list-style: none; margin-left: -16px; }
 .msg-javis .bubble .task-item input { margin-right: 6px; vertical-align: middle; }
 .chat-img { max-width: min(100%, 440px); border-radius: 8px; display: block; margin: 6px 0; cursor: zoom-in; }
+/* A video file linked in chat plays in place (#2241): never wider than the bubble, a portrait one never taller than the screen. */
+.jv-video { display: block; max-width: min(100%, 440px); max-height: 70vh; border-radius: 8px; margin: 6px 0; background: #000; }
 /* Anh da bi don khoi vung cache (media_gc) hoac bi xoa tay. Vien dut de nhin ra ngay day la
    cho trong chu khong phai mot the anh that. */
 .chat-img-gone { display: inline-block; margin: 6px 0; padding: 10px 14px; border-radius: 8px;
@@ -3289,6 +3315,7 @@ a.jv-fcode { text-decoration: none; }
 a.jv-flocal:not(.jv-fcode) { cursor: pointer; }
 a.jv-fcode code { cursor: pointer; transition: color .12s; }
 a.jv-fcode:hover code { color: var(--accent); text-decoration: underline; }
+code.jv-appcode { cursor: help; }   /* Javis app code (/app/...): not a Brain file, the note sits in the tooltip */
 
 /* The artifact trong luong chat */
 .jv-art { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px;
@@ -4074,7 +4101,7 @@ body.ni-dragging, body.ni-dragging * { cursor: ew-resize !important; user-select
   border-radius: 50%; background: var(--bg2); box-shadow: 0 0 0 2px var(--bg2); }
 .cb-kenh-chip { display: inline-flex; align-items: center; gap: 4px; }
 /* Chip kênh trên thẻ bot (0.65.9): viên thuốc có viền. Chip Telegram/Zalo Bot bấm được (sửa hoặc xoá kênh đó), chip "Thêm kênh"
-   viền đứt và mở form Sửa ở bước chọn kênh. Chip Zalo cá nhân chỉ để đọc (nó là một kết nối ở trang Kết nối). */
+   viền đứt và mở form Sửa ở bước chọn kênh. Chip Zalo cá nhân chỉ để đọc (nó là một kết nối ở trang Ứng dụng). */
 .cb-meta .cb-kenh-chip { border: 1px solid var(--hairline); border-radius: 999px; padding: 2px 8px; background: var(--bg3); }
 .cb-meta button.cb-kenh-chip { font: inherit; color: var(--text2); cursor: pointer; }
 .cb-meta button.cb-kenh-chip:hover { border-color: var(--info-line); color: var(--text); }
@@ -4302,7 +4329,8 @@ div.cb-quyen > svg { flex: none; margin-top: 2px; }
 .cb-gio-truc label { flex: 1; min-width: 0; }
 /* Per-chat exceptions (rebuilt 2026-11-28): saved rows on top (only the X removes), then "Add a chat" opening a search
    with a result list where one tap on a row adds it. Read and tapped on a phone: 16px text, 44px targets. */
-.cb-nl-list { display: grid; gap: 8px; margin-bottom: 10px; }
+.cb-nl-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
+/* minmax(0, 1fr): a long name in a saved row ends in an ellipsis instead of widening the form past a phone screen. */
 .cb-nl-row { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-1); padding: 10px 12px; }
 .cb-nl-row.is-new { border-color: var(--accent); background: var(--info-wash); }
 .cb-nl-top { display: flex; align-items: center; gap: 10px; }
@@ -4310,6 +4338,9 @@ div.cb-quyen > svg { flex: none; margin-top: 2px; }
 .cb-nl-name { font-size: 16px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; }
 .cb-nl-who small { font-size: 13px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The chat's id under its name (2026-12-09): never cut, so two people with the same display name can be told apart.
+   13px keeps a 19-digit Zalo id on one line in a 390px phone row; a narrower screen wraps it rather than cut it. */
+.cb-nl-who .cb-nl-id { font-size: 13px; color: var(--text2); white-space: normal; overflow-wrap: anywhere; }
 .cb-nl-x, .cb-nl-close { flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; margin: -6px -8px -6px 0; border: 0; border-radius: 50%; background: none;
   color: var(--text3); cursor: pointer; }
@@ -4409,7 +4440,13 @@ div.cb-quyen > svg { flex: none; margin-top: 2px; }
   cursor: pointer; }
 .cb-pk-li:first-child { border-top: 0; }
 .cb-pk-li:hover { background: var(--surface-3); }
+.cb-pk-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cb-pk-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-pk-id { font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+/* On a phone the "waiting for you" badge wraps onto two short lines, leaving the id room to stay on one line. */
+@media (max-width: 420px) {
+  .cb-pk-li .cb-bd { white-space: normal; max-width: 72px; text-align: center; line-height: 1.3; }
+}
 .cb-pk-li small { color: var(--text3); font-size: 12px; flex: none; }
 .cb-bd { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--warn-wash);
   color: var(--warn-ink); border: 1px solid var(--warn-line); flex: none; }
@@ -4894,25 +4931,6 @@ div.cb-quyen > svg { flex: none; margin-top: 2px; }
 .msg-viec.viec-cancelled .bubble { border-left-color: var(--hairline); }
 .msg-viec.viec-hoi .bubble { border-left-color: var(--link-ink); }
 .viec-hoi .viec-head .viec-ico { color: var(--link-ink); }
-/* Tab Theo doi trang (0.239.0, web-watch.js) */
-.ww-head { display: flex; align-items: center; gap: 8px; margin: 22px 0 8px; font-size: 16px; color: var(--text);
-  font-weight: 600; border-bottom: 1px solid var(--hairline); padding-bottom: 6px; }
-.ww-form { margin: 10px 0 18px; padding: 14px; border: 1px solid var(--hairline); border-radius: 10px;
-  background: var(--surface-1); display: flex; flex-direction: column; gap: 10px; }
-.ww-form input:not([type=checkbox]) { font-size: 16px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--hairline);
-  background: var(--bg2); color: var(--text); width: 100%; box-sizing: border-box; }
-.ww-row { gap: 12px; flex-wrap: wrap; }
-.ww-row .si-field { flex: 1 1 200px; }
-.ww-check { display: flex; gap: 8px; align-items: center; font-size: 15px; }
-.ww-msg { font-size: 14px; color: var(--warn-ink); margin-left: 10px; }
-.ww-warn { margin: 6px 0 10px; padding: 10px 12px; border: 1px solid rgba(224,102,74,.5); border-radius: 8px;
-  background: rgba(224,102,74,.08); font-size: 14px; line-height: 1.5; }
-.ww-card .ww-url { font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
-.ww-card .ww-meta { font-size: 13px; color: var(--text3); margin-top: 4px; }
-.ww-card .ww-alert { font-size: 14px; margin-top: 6px; white-space: pre-wrap; }
-.ww-card .ww-err { font-size: 13px; color: var(--warn-ink); margin-top: 4px; }
-.ww-card .ww-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-.ww-card .ww-del { color: var(--red); }
 /* Cookies page, once Kho dang nhap / Login vault (0.252.0, login-vault.js). Text is 16px or larger: the owner reads it on a phone. */
 .lv-page { max-width: 760px; }
 .lv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
@@ -5474,12 +5492,41 @@ div.cb-quyen > svg { flex: none; margin-top: 2px; }
 .rs-details { margin-top: 8px; font-size: 13px; color: var(--text2); }
 .rs-details summary { cursor: pointer; }
 .rs-note { margin-top: 8px; font-size: 13px; color: var(--text2); }
-.rs-card.rs-old { padding: 8px 12px; opacity: .8; }
+/* 2026-12-14: in chat the card is ONE status line (chat-resonance.js lineHtml); an older card of the same goal is
+   hidden. The state drops under the text only when the row is too narrow (phone), the chevron stays at the right. */
+.rs-card.rs-old { display: none; }
+.rs-card.rs-one { padding: 2px 4px 2px 12px; font-size: 16px; }
+.rs-row { display: flex; align-items: center; gap: 6px; }
+.rs-row-body { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.rs-row-main { flex: 1 1 14em; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.rs-row-ic { display: inline-flex; flex: none; color: var(--text3); }
+.rs-row-ic svg { width: 18px; height: 18px; }
+.rs-card.rs-done .rs-row-ic { color: var(--green); }
+.rs-row-name { flex: none; font-weight: 600; color: var(--text); }
+.rs-row-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+.rs-row .rs-state { flex: none; max-width: 100%; margin-left: 0; font-size: 14px; }
+.rs-tog.rs-row-tog {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  margin-left: 0; padding: 0; border-radius: 8px; color: var(--text3); text-decoration: none;
+}
+.rs-tog.rs-row-tog:hover { color: var(--accent); background: var(--surface-2); }
+.rs-row-tog svg { width: 20px; height: 20px; }
+.rs-row-warn .rs-row-ic { color: var(--warn-ink, var(--warning, #b7791f)); }
+/* A narrow card (phone, or a chat column next to a side panel): the card measures ITSELF, not the window. The text gets
+   the whole first row, and the block name moves down next to the state. */
+.rs-card.rs-one { container-type: inline-size; }
+@container (max-width: 520px) {
+  .rs-row-body { gap: 0 8px; padding: 6px 0; }
+  .rs-row-main { display: contents; }
+  .rs-row-ic { order: 1; }
+  .rs-row-text { order: 2; flex: 1 1 calc(100% - 30px); }
+  .rs-row-name { order: 3; font-size: 14px; }
+  .rs-row .rs-state { order: 4; }
+}
 .rs-dir .rs-drop { margin-left: 6px; padding: 2px 8px; }
 /* 0.175.0: bản GỌN của thẻ khi không còn gì chờ chủ quyết. Cách hiểu tối đa hai dòng, một dòng nhịp làm tiếp, nút Xem chi tiết. */
 .rs-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 4px; }
 .rs-gon-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.rs-fit-ok { font-size: 13px; color: var(--green); }
 .rs-tog {
   font: inherit; font-size: 13px; padding: 4px 0; margin-left: auto; border: 0; background: none; cursor: pointer;
   color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
@@ -5645,9 +5692,26 @@ div.info-body > * { margin: 0; font-size: inherit; }
    with the phone's own callout. Beats the no-selection rule above (html.mp-holding *) on specificity. */
 .mp-layer.is-free .mp-lift { pointer-events: auto; }
 .mp-layer.is-free .mp-lift, .mp-layer.is-free .mp-lift * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+/* 2026-12-14: as wide as its words, up to the screen less a margin (560px on a wide screen). A box placed at left: 50% is otherwise never wider than
+   half the screen, so a sentence wrapped into a narrow column and the round corners cut its first and last lines. One
+   line is still a pill (20px is half its height); more lines get the same corners. */
 .mp-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  z-index: 3300; padding: 8px 16px; border-radius: 999px; background: rgba(20, 20, 20, .86); color: #fff; font-size: 15px;
+  z-index: 3300; box-sizing: border-box; width: max-content; max-width: min(calc(100vw - 32px), 560px); padding: 8px 16px;
+  border-radius: 20px; background: rgba(20, 20, 20, .92); color: #fff; font-size: 15px; line-height: 1.4; text-align: center;
+  text-wrap: balance; border: 1px solid rgba(255, 255, 255, .12);   /* the hairline keeps its edge on a dark page */
   pointer-events: none; animation: mp-fade .15s ease; }
+/* 2026-12-14 (owner: the solid red block was hard on the eye): an error keeps the dark notice and says "error" with a
+   warning mark. The sentence reads from the left, and the notice can be closed. */
+.mp-toast.is-error { display: flex; align-items: center; gap: 10px; max-width: min(calc(100vw - 32px), 460px); min-height: 48px;
+  padding: 4px 4px 4px 14px; border-radius: 14px; background: rgba(28, 26, 24, .96); text-align: left; text-wrap: pretty;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28); pointer-events: auto; }
+.mp-toast-ico { flex: none; display: grid; place-items: center; color: #ffb169; }
+.mp-toast-ico .ic { width: 20px; height: 20px; color: inherit; }
+.mp-toast-text { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.mp-toast-x { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px;
+  background: none; color: #fff; opacity: .7; cursor: pointer; }
+.mp-toast-x:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
+.mp-toast-x .ic { width: 18px; height: 18px; }
 @keyframes mp-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mp-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes mp-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
@@ -5668,9 +5732,12 @@ select option, select optgroup { background-color: var(--bg2); color: var(--text
 /* 0.206.0: a message sent while Javis works shows where it is (read by the running turn, or waiting to run next). */
 .msg-user .steer-note { font-size: 12px; color: var(--text3); text-align: right; margin: 3px 4px 0; }
 
-/* Facebook Messenger card on the Connections page (0.311.0) */
+/* Facebook Messenger card on the Apps page (0.311.0) */
 .msc .msc-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 12px; max-width: 760px; }
 .msc .msc-new { max-width: 760px; margin-bottom: 12px; }
+/* Search in the connected Pages dialog: fixed above the scrolling list; 16px so a phone does not zoom in. */
+.msc-q { flex: none; font-size: 16px; min-width: 0; box-sizing: border-box; }
+.msc-acc[hidden], .msc-none[hidden] { display: none; }
 .msc-form-head { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-bottom: 8px; }
 .msc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .msc-field label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text2); margin-bottom: 4px; }
@@ -5767,7 +5834,7 @@ select option, select optgroup { background-color: var(--bg2); color: var(--text
 .step-row:not(.open) .step-header .agent-picker { display: none; }
 .st-verify .agent-picker { flex: 1; min-width: 160px; }
 
-/* GitHub inside chat (0.362.0, github-connect.js): the built-in card on Connections and the repo chip. */
+/* GitHub inside chat (0.362.0, github-connect.js): the built-in card on the Apps page and the repo chip. */
 .gh-card .gh-local { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 /* Same 32px as the logos of the other connection cards (.ico-img), not the 18px menu icon (0.438.1). */
 .gh-card .conn-ico.gh-logo { display: inline-flex; align-items: center; justify-content: center; }
@@ -6135,6 +6202,9 @@ a.cp-mi.gh-more-conn { text-decoration: none; color: inherit; }
 .msc-app { display: inline-flex; line-height: 0; }
 .msc-app.soon { opacity: .38; filter: grayscale(.6); }
 .msc-acc .lv-actions .msc-del { color: var(--danger-ink, #b3261e); border-color: color-mix(in srgb, var(--danger-ink, #b3261e) 40%, transparent); }
+/* Card actions as icon buttons: 44px squares, the name in the tooltip. */
+.msc-acts .msc-ib { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 20px; }
+.msc-acts .msc-ib .ic { width: 20px; height: 20px; }
 /* Instagram on the Meta card (0.447.0) */
 /* Owner 29/11/2026: the Instagram and insights ticks became one line saying both ride on every login. */
 .msc-scopes-note { margin: 4px 0 12px; font-size: 15px; }
