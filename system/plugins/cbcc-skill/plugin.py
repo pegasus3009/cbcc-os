@@ -317,9 +317,89 @@ def khoi_hoi(goi: list) -> str:
 
 
 # ---------------- tạo, sửa, phiên bản ----------------
-def tao(root, loai: str, ten: str = "", slug: str = "") -> dict:
+def _tthc(root, ma: str) -> dict | None:
+    """Một dòng của danh mục TTHC (plugin cbcc-tthc cạnh đây), hoặc None."""
+    import importlib.util
+    tep = GOC.parent / "cbcc-tthc" / "plugin.py"
+    if not tep.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("cbcc_tthc_cho_xuong", tep)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    kq = m.tra(root, str(ma).strip())
+    if not kq:
+        return None
+    x = dict(kq[0])
+    x["ket_luan_cap"] = m.ket_luan_cap(x)
+    x["ten_cap"] = ", ".join(m.TEN_CAP[c] for c in x["cap"])
+    x["cap_nhat_den"] = m.nap_du_lieu(root).get("_meta", {}).get("cap_nhat_den", "")
+    return x
+
+
+# Khung NN&MT được dùng lại cho thủ tục lĩnh vực khác: các mục chỉ đúng cho đất đai thay bằng bản chung.
+VAI_TRO_CHUNG = ("Bạn là CHUYÊN VIÊN THẨM ĐỊNH HỒ SƠ thủ tục hành chính của UBND cấp xã, hoạt động theo mô hình chính "
+                 "quyền địa phương 2 cấp (từ 01/7/2025).\nBạn chỉ RÀ SOÁT và ĐỀ XUẤT. Quyết định cuối cùng thuộc người có "
+                 "thẩm quyền (Chủ tịch/UBND xã).\nĐơn vị, địa bàn, tên người ký: đọc từ hồ sơ công vụ của người dùng "
+                 "(`cbcc_ho_so` op=xem), không ghi cứng.")
+RUI_RO_CHUNG = ("- Thông tin không khớp giữa đơn, tờ khai và giấy tờ kèm theo (họ tên, ngày tháng, số liệu)\n"
+                "- Hồ sơ không thuộc thẩm quyền cấp xã hoặc thuộc nơi cư trú, nơi có đất, nơi đặt trụ sở khác\n"
+                "- Giấy tờ hết hiệu lực, bản sao chưa chứng thực khi quy định yêu cầu\n"
+                "- Quá thời hạn giải quyết hoặc hồ sơ chuyển tiếp từ cấp huyện cũ (trước 01/7/2025)\n"
+                "- [CẦN BỔ SUNG: rủi ro riêng của thủ tục này, rút từ hồ sơ thật]")
+
+
+def _cat_tu(s: str, n: int) -> str:
+    """Cắt chuỗi tối đa n ký tự tại ranh giới từ, bỏ dấu câu treo ở cuối."""
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    if len(s) <= n:
+        return s
+    return s[:n].rsplit(" ", 1)[0].rstrip(" ,;:(/-")
+
+
+def _dien_tu_tthc(fm: str, cac: list, x: dict, dat_dai: bool) -> tuple[str, list]:
+    qd = x.get("quyet_dinh_cong_bo") or "[CẦN BỔ SUNG: quyết định công bố]"
+    fm = dat_fm(fm, "description", json.dumps(
+        _cat_tu(f"Thẩm định hồ sơ thủ tục mã {x['ma']} ({x['linh_vuc']}) cấp xã: thẩm quyền, thành phần, điều kiện, rủi ro. "
+                "Bản khung cần hoàn thiện.", MO_TA_TOI_DA), ensure_ascii=False))
+    fm = dat_fm(fm, "ma_tthc", json.dumps(x["ma"]))
+    fm = dat_fm(fm, "linh_vuc_tthc", json.dumps(x["linh_vuc"], ensure_ascii=False))
+    fm = dat_fm(fm, "cap_thuc_hien", json.dumps(x["ten_cap"], ensure_ascii=False))
+    fm = dat_fm(fm, "quyet_dinh_cong_bo", json.dumps(qd, ensure_ascii=False))
+    nguon_dm = f"danh mục TTHC của tỉnh/thành (cập nhật đến {x.get('cap_nhat_den') or '?'}, tool `cbcc_tthc`)"
+    moi = []
+    for t, n in cac:
+        if t == "Khi nào dùng":
+            n = (f"- Người dùng gửi hồ sơ thủ tục \"{x['ten'][:160]}\" (mã {x['ma']}, lĩnh vực {x['linh_vuc']}) và nói: "
+                 "\"thẩm định hồ sơ này\".\n- Không dùng cho biến thể khác của thủ tục (có yếu tố nước ngoài, đăng ký lại, lưu "
+                 "động...) nếu biến thể đó có mã riêng: tra `cbcc_tthc` op=tra.")
+        elif t == "Vai trò và thẩm quyền":
+            n = ((n if dat_dai else VAI_TRO_CHUNG) + f"\n\nCấp thực hiện theo {nguon_dm}: **{x['ten_cap']}** => "
+                 f"{x['ket_luan_cap']}. Quyết định công bố: {qd}. Trước mỗi lần thẩm định, tra lại `cbcc_tthc` op=tra "
+                 f"q={x['ma']} vì danh mục có thể đã đổi.\n[CẦN BỔ SUNG: điều, khoản giao thẩm quyền cho xã]")
+        elif t == "Căn cứ pháp lý":
+            n = n.replace("| [CẦN BỔ SUNG: quyết định phân cấp và quyết định công bố TTHC của tỉnh/thành phố] | | | | |",
+                          f"| {qd} | Quyết định công bố TTHC mã {x['ma']} (theo {nguon_dm}) | [CẦN BỔ SUNG] | | [CẦN BỔ SUNG: tệp trong kho] |\n"
+                          "| [CẦN BỔ SUNG: quyết định phân cấp, ủy quyền của tỉnh/thành phố nếu có] | | | | |")
+        elif t == "Thành phần hồ sơ":
+            n = (f"Chép đúng danh mục giấy tờ của thủ tục mã {x['ma']} trong quyết định công bố {qd} (hoặc tra mã trên "
+                 "Cổng dịch vụ công quốc gia). Không điền từ trí nhớ.\n\n" + n.split("\n\n", 1)[-1])
+        elif t == "Rủi ro thường gặp" and not dat_dai:
+            n = RUI_RO_CHUNG
+        moi.append((t, n))
+    return fm, moi
+
+
+def tao(root, loai: str, ten: str = "", slug: str = "", ma_tthc: str = "") -> dict:
     if not root:
         return {"ok": False, "loi": "Không xác định được brain"}
+    x = None
+    if str(ma_tthc or "").strip():
+        x = _tthc(root, ma_tthc)
+        if not x:
+            return {"ok": False, "loi": f"Không thấy mã {ma_tthc} trong danh mục TTHC (tool cbcc_tthc op=tra)"}
+        loai = str(loai or "").strip() or "khac"
+        ten = ten or _cat_tu(x["ten"], 70)
+        slug = slug or (TIEN_TO + _cat_tu(tao_slug(x["ten"]).replace("-", " "), 38).replace(" ", "-") + "-" + x["ma"].replace(".", "-"))
     loai = str(loai or "").strip()
     goc_slug = LOAI_KHUNG.get(loai) or LOAI_KHUNG["chuyen-muc-dich"]
     if loai not in LOAI_KHUNG and loai != "khac":
@@ -346,6 +426,8 @@ def tao(root, loai: str, ten: str = "", slug: str = "") -> dict:
         dau = re.sub(r"(?m)^# .*$", lambda _m: "# " + ten_day, dau, count=1)
         cac = [(t, "- Người dùng gửi hồ sơ " + str(ten).strip() + " và nói: \"thẩm định hồ sơ này\".\n- [CẦN BỔ SUNG: trường hợp KHÔNG dùng skill này]")
                if t == "Khi nào dùng" else (t, n) for t, n in cac]
+    if x:
+        fm, cac = _dien_tu_tthc(fm, cac, x, dat_dai=(x.get("skill") == "dv-trinh-ky-dat-dai"))
     _ghi(dich, ghep(fm, dau, cac))
     sk = doc_skill(root, slug)
     return {"ok": True, "slug": slug, "tom_tat": tom_tat(sk)}
@@ -575,7 +657,7 @@ def _tool(args, ctx) -> str:
         return ("Đạt Hiến chương." if not kt["loi"] else "Lỗi: " + "; ".join(kt["loi"])) + (
             "\nCảnh báo: " + "; ".join(kt["canh_bao"]) if kt["canh_bao"] else "")
     if op == "tao":
-        kq = tao(root, a.get("loai"), a.get("ten") or "", a.get("slug_moi") or "")
+        kq = tao(root, a.get("loai"), a.get("ten") or "", a.get("slug_moi") or "", a.get("ma_tthc") or "")
         if not kq["ok"]:
             return "ERROR: " + kq["loi"]
         return (f"Đã tạo {kq['slug']} từ khung (hoàn thiện {kq['tom_tat']['phan_tram']}%). Hoàn thiện từng mục ở /ext/cbcc-skill/ "
@@ -653,7 +735,7 @@ async def _api_xem(request, ctx):
 
 async def _api_tao(request, ctx):
     d = await _json(request)
-    return tao(_root_trang(), d.get("loai"), d.get("ten") or "", d.get("slug") or "")
+    return tao(_root_trang(), d.get("loai"), d.get("ten") or "", d.get("slug") or "", d.get("ma_tthc") or "")
 
 
 async def _api_luu_muc(request, ctx):
@@ -683,7 +765,8 @@ def register(ctx):
         "Xưởng skill thẩm định hồ sơ (CBCC OS). TRƯỚC KHI THẨM ĐỊNH một hồ sơ: op=goi_y mo_ta=<tên tệp, trích yếu, đoạn đầu> "
         "rồi HỎI người dùng chọn skill (khối JAVIS_ASK đi kèm kết quả), sau đó javis_use_skill. op=danh_sach | xem slug | "
         "kiem_tra slug | lich_su slug. Ghi (chỉ khi người dùng đã đồng ý bản xem trước, kèm xac_nhan=true; thiếu thì chỉ "
-        "xem trước): op=tao loai=gcn-lan-dau|chuyen-muc-dich|chuyen-vi-tri-dat-o|dat-da-muc-dich|khac ten; op=sua_muc slug "
+        "xem trước): op=tao loai=gcn-lan-dau|chuyen-muc-dich|chuyen-vi-tri-dat-o|dat-da-muc-dich|khac ten, hoặc op=tao ma_tthc=<mã> "
+        "(dựng từ danh mục TTHC, xem cbcc_tthc op=uu_tien); op=sua_muc slug "
         "muc=vai_tro|can_cu|thanh_phan|dieu_kien|rui_ro|dau_ra|loi_thuong_gap|... noi_dung ly_do cach=thay|them (người dùng "
         "sửa kết luận thẩm định thì đề xuất bản vá loi_thuong_gap hoặc mục liên quan); op=khoi_phuc slug phien_ban; "
         "op=de_xuat slug (đóng gói đề xuất Civi Store, không tự gửi). Trang: /ext/cbcc-skill/.",
@@ -698,6 +781,7 @@ def register(ctx):
                 "loai": {"type": "string", "description": "op=tao"},
                 "ten": {"type": "string", "description": "op=tao loai=khac: tên thủ tục"},
                 "slug_moi": {"type": "string", "description": "op=tao: slug tùy chọn, bắt đầu bằng dv-"},
+                "ma_tthc": {"type": "string", "description": "op=tao: mã thủ tục trong danh mục (vd 1.001193); tự điền tên, cấp thực hiện, quyết định công bố"},
                 "muc": {"type": "string", "description": "op=sua_muc: khóa mục"},
                 "noi_dung": {"type": "string"},
                 "ly_do": {"type": "string"},
