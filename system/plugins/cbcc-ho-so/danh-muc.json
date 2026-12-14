@@ -377,6 +377,22 @@
   },
   {
    "khi": {
+    "chuc_vu": [
+     "chu-tich-ubnd",
+     "pho-chu-tich-ubnd"
+    ]
+   },
+   "agents": [
+    "tro-ly-lanh-dao-ubnd"
+   ],
+   "skills": [
+    "dv-trinh-ky-dat-dai",
+    "dv-trinh-ky-xay-dung"
+   ],
+   "ly_do": "Đọc văn bản trình ký nhiều lĩnh vực cho lãnh đạo UBND (gói CBCC OS cơ bản 0.4.0 trở lên)"
+  },
+  {
+   "khi": {
     "linh_vuc": [
      "Đất đai, địa chính",
      "Nông nghiệp và môi trường"
