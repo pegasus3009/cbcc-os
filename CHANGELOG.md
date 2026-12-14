@@ -6,6 +6,51 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.732.0] - 2026-12-14
+### Cải thiện
+- **Cập nhật lõi từ Javis OS 0.704.1 lên 0.732.0**, đã qua duyệt. Các bản Javis đi kèm:
+  - Javis 0.732.0 (2026-12-14): Thẻ gói ở trang Models hiện luôn hạn mức.; Grok Build và Antigravity không báo số %, thẻ ghi rõ điều đó và chuyển đỏ khi gói từ chối một lượt vì hết hạn mức.; Thẻ gọn hơn trên điện thoại:
+  - Javis 0.731.13 (2026-12-14): Kết nối đang có mặc định chỉ chủ máy dùng.; Mức cấp cho người không bao giờ vượt mức của chính kết nối.; Thu hồi là có hiệu lực ngay ở lần gọi kế tiếp
+  - Javis 0.731.12 (2026-12-14): Kết nối từ plugin của Claude Code hiện đủ trên trang Ứng dụng.; Javis Gate ghi vào brain có ngôi sao.; AI bên ngoài không hỏi chọn brain mỗi lần ghi nữa.
+  - Javis 0.731.11 (2026-12-14): Ngay sau khi khởi động lại hay cập nhật, tài khoản phụ đăng nhập đúng mật khẩu không còn bị báo "đang tạm dừng": Javis nạp plugin quản lý người dùng trước khi kết luận là chưa có.; Tắt, gỡ hay cập nhật gói quản lý người dùng sang bản bị từ chối thì gói đó thôi trả lời câu hỏi quyền ngay lần hỏi kế tiếp, không đợi khởi động lại.; Một plugin ghi `requires_api: .inf` không còn làm hỏng trang Plugin và việc nạp plugin.
+  - Javis 0.731.10 (2026-12-14): Bot trả lời khách lại chạy được trên Antigravity CLI, trong một phiên riêng chỉ có quyền của bot.
+  - Javis 0.731.9 (2026-12-14): Đếm lần đăng nhập sai theo từng tên gõ vào: một tài khoản đăng nhập đúng chỉ xoá phần sai của chính nó, không xoá lần đoán mật khẩu của người khác từ cùng địa chỉ.; Phiên của tài khoản khác lưu luôn tên tài khoản cùng phiên, nên đổi hay mất tệp phụ không biến phiên đó thành phiên của chủ.; Tên tài khoản không hợp lệ bị từ chối khi tạo phiên hay khoá API, và một phiên hay khoá đã lưu với tên hỏng không còn dùng được.
+  - Javis 0.731.8 (2026-12-14): Tin gửi qua Javis Gate lại chạy với quyền của chủ.
+  - Javis 0.731.7 (2026-12-14): Bot trả lời khách ở mức Chỉ đọc, Đọc tài liệu hay Được ghi không còn chạy trên Antigravity CLI.; Bot Zalo nhận ra mình bị tag ngay cả sau khi khởi động lại.; Lượt Antigravity rỗng báo đúng nguyên nhân.
+  - Javis 0.731.6 (2026-12-14): Mỗi tài khoản có hộp chuông riêng. Thông báo, số chưa đọc, đánh dấu đã đọc và xoá chỉ tác động lên thông báo của chính tài khoản đang đăng nhập. Máy chỉ có một chủ thì mọi thứ vẫn như cũ.; Thông báo đẩy về điện thoại chỉ reo trên thiết bị của đúng tài khoản nhận. Thiết bị đăng ký lúc chưa bật đăng nhập vẫn là của chủ.; Kết quả việc chạy nền của một tài khoản khác chủ chỉ về lại đúng người đó: khung chat của họ, kênh ngoài họ đã hỏi, và hộp chuông của họ. Không vào Javis Core, không gửi sang Telegram của chủ.
+  - Javis 0.731.5 (2026-12-14): Tắt hoặc gỡ phần quản lý người dùng thì chỉ còn chủ máy dùng được Javis; Khoá một tài khoản thì việc đang xếp hàng của người đó cũng đứng lại
+  - Javis 0.731.4 (2026-12-14): Nền cho việc nhiều người dùng chung một máy Javis; Máy có người thứ hai thì luôn bắt đăng nhập; Khoá hoặc xoá một tài khoản là có hiệu lực ngay
+  - Javis 0.731.3 (2026-12-14): Mỗi cuộc trò chuyện, việc Kanban, thông báo và link chia sẻ giờ ghi rõ tài khoản nào tạo ra nó.; Việc chạy nền chạy dưới tên người đã giao nó.
+  - Javis 0.731.2 (2026-12-14): Phần lõi mà plugin dựa vào giờ có một con số riêng.; Sửa lõi không còn lặng lẽ làm hỏng gói đã cài.
+  - Javis 0.731.1 (2026-12-14): Mỗi đường API giờ khai rõ ai được dùng.; Một chỗ duy nhất trả lời câu hỏi "người này có được làm việc này không".
+  - Javis 0.731.0 (2026-12-14): Hệ thống → Tài nguyên máy
+  - Javis 0.730.5 (2026-12-14): Nối Cloudflare gọn trong một khối.; Nhãn "đã nối 1" không còn bị ngắt làm hai dòng
+  - Javis 0.730.4 (2026-12-14): Javis ghi lại khi một thư mục ngoài danh sách Brain được dùng làm Brain.
+  - Javis 0.730.3 (2026-12-14): Nội bộ: bài test về đối tượng bot được trả lời không còn đỏ ngẫu nhiên khi máy bận.
+  - Javis 0.730.2 (2026-12-14): Thông báo lỗi dễ nhìn hơn.; Thông báo thường gọn theo chữ.
+  - Javis 0.730.1 (2026-12-14): Javis biết rõ ai đứng sau mỗi yêu cầu và mỗi lượt chat.; Không rõ là ai thì không được coi là chủ.
+  - Javis 0.730.0 (2026-12-14): Tìm Fanpage trong hộp Fanpage đã kết nối.; Nút trên mỗi Fanpage thành biểu tượng.; Các hộp ở trang Ứng dụng không còn tràn ra ngoài màn hình điện thoại.
+  - Javis 0.729.3 (2026-12-14): Thống kê việc mở nhanh hơn khoảng 4 lần ở khoảng 7 ngày.; Số việc trên thẻ từng trợ lý tải nhanh hơn khoảng 3 lần; Tab Việc của từng trợ lý mở nhanh hơn khoảng 2 lần
+  - Javis 0.729.2 (2026-12-14): Một số thông báo ngắn trước đây không bao giờ hiện, giờ đã hiện.; Thông báo dài đọc được trên điện thoại.
+  - Javis 0.729.1 (2026-12-14): Mã phiên đăng nhập không còn nằm nguyên văn trên đĩa.; Bạn không bị đăng xuất khi cập nhật.
+  - Javis 0.729.0 (2026-12-14): Giờ trực của bot có ô Múi giờ.
+  - Javis 0.728.1 (2026-12-14): Mở app nhẹ hơn: trang Mô hình và trang Ứng dụng chỉ nạp khi cần.
+  - Javis 0.728.0 (2026-12-14): Bước đầu tiên của màn cài đặt giờ là chọn ngôn ngữ và múi giờ.; Cài mới không còn hỏi mã kích hoạt.; Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong Hostinger rồi Redeploy để lấy lại. Máy đã có chủ mà mất mật khẩu thì vẫn khoá như cũ.
+  - Javis 0.727.3 (2026-12-14): Trang Việc mở nhanh dù đã có rất nhiều việc cũ.; Thống kê "thời gian tiết kiệm" tải nhanh hơn khoảng 10 lần; Số việc đang chạy của từng trợ lý tải nhanh hơn khoảng 6 lần
+  - Javis 0.727.2 (2026-12-14): Trợ lý bật Auto không còn làm việc ngoài vai.; Việc ngoài vai chỉ được nhắc một câu khi sắp gây hại.
+  - Javis 0.727.1 (2026-12-14): Lượt trả lời đầu tiên của bot sau khi khởi động không còn làm khựng các bot và kênh khác.
+  - Javis 0.727.0 (2026-12-14): Trang Ứng dụng gọn hơn khi nối nhiều tài khoản.; Tài khoản cần xử lý luôn nằm trên cùng.; Thấy rõ quyền của từng tài khoản.
+  - Javis 0.726.3 (2026-12-14): Nút A.I. trả lời không còn báo lỗi ngay khi ChatGPT quá tải.; Bot bật "Model hết lượt hoặc quá tải" thì chuyển sang model kế tiếp; A.I. trả lời soạn nhanh hơn.
+  - Javis 0.726.2 (2026-12-14): Tải cả thư mục: có thanh phần trăm thật trong lúc nén.
+  - Javis 0.726.1 (2026-12-14): Hòm thư bot khi đang lọc nhanh hơn.; Hòm thư đang mở mà chưa có tin mới thì gần như không tốn sức máy.
+  - Javis 0.726.0 (2026-12-14): Dừng, tạm dừng, làm tiếp việc nền bằng lời nói.; Hết cảnh kẹt "Đường file sản phẩm không hợp lệ".; Thẻ mục tiêu trong chat chỉ còn một dòng.
+  - Javis 0.725.1 (2026-12-14): Tải cả thư mục giờ có báo "Đang nén" suốt thời gian chờ.
+  - Javis 0.725.0 (2026-12-14): Nút "Cập nhật tất cả" trong Javis Store.; Gói đang bật vẫn bật, gói đang tắt vẫn tắt.; Thông báo "Store có bản mới" không còn bị lọc mất.
+  - Javis 0.724.4 (2026-12-14): Hết cửa sổ "Can not find script file ... javis-watchdog.vbs" bật lên mỗi phút trên Windows.
+  - Javis 0.724.3 (2026-12-14): Cột Lịch sử mở nhanh dù kho chat lớn cỡ nào.; Chuyển qua lại giữa các cộng sự không còn chữ "Đang tải".; Trang Cộng sự mở nhanh hơn.
+  - Javis 0.724.2 (2026-12-14): Trang Tệp tin trên điện thoại hiện lại tên file.; Thanh nút của trang Tệp tin trên điện thoại gọn về một dòng.
+  - và 57 bản khác, xem CHANGELOG của Javis OS.
+
 ## [0.706.0] - 2026-12-14
 ### Thêm mới
 - **Chủ tịch, Phó Chủ tịch UBND khai báo hồ sơ công vụ là được gợi ý "Trợ lý lãnh đạo UBND".** Agent đọc văn bản trình ký và hai skill trình ký đất đai, xây dựng hiện trong Bộ công cụ, kèm trạng thái đã cài hay chưa. Cần gói CBCC OS cơ bản 0.4.0 ở Civi Store.

@@ -8,7 +8,8 @@ const ROOT = path.join(__dirname, "../..");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 const html = read("dashboard/index.html");
 const js = read("dashboard/github-connect.js");
-const consoleJs = read("dashboard/console.js");
+// 2026-12-14: the Models page moved from console.js to console-models.js and the Apps page to console-apps.js (lazy groups "models" and "apps").
+const consoleJs = read("dashboard/console-apps.js");
 const app = read("dashboard/app.js");
 const vi = JSON.parse(read("dashboard/i18n/vi.json"));
 const en = JSON.parse(read("dashboard/i18n/en.json"));
@@ -43,7 +44,7 @@ check("the chat list rows carry their session id and ask for GitHub icons",
   /item\.setAttribute\("data-sid", s\.id\)/.test(sess) && /JavisGithubRepos\.decorate\(listEl\)/.test(sess));
 check("the module loads after composer-folder.js",
   html.indexOf("/static/composer-folder.js") !== -1 && html.indexOf("/static/composer-folder.js") < html.indexOf("/static/github-connect.js"));
-check("the Connections page always mounts the GitHub card, first in the connected list",
+check("the Apps page always mounts the GitHub card, first in the connected list",
   consoleJs.indexOf('id="mcpGithub"') !== -1 && consoleJs.indexOf('id="mcpGithub"') < consoleJs.indexOf('id="connList"')
   && /JavisGithubRepos\.mount\(document\.getElementById\("mcpGithub"\)\)/.test(consoleJs));
 check("the + menu gets a GitHub repo item right after the pinned folder (order 25)", /register\(\{ id: "github", order: 25/.test(js));
@@ -159,6 +160,16 @@ check("no em dash in the module", js.indexOf("\u2014") === -1 && js.indexOf("\u2
     /canReview = !!r\.pr_number && r\.integ !== "merged" && !r\.reviewing && !r\.merging/.test(det) && det.includes("data-rv-now"));
   check("findings come with Fix them and Skip and merge, and hide the plain Merge button",
     det.includes("data-rv-fix") && det.includes("data-rv-skip") && det.includes("canMerge && !found.length"));
+  // #2143: a merge GitHub refused (a draft PR on a repo with no CI) keeps its Merge button, so a person can try again.
+  const render = new Function("esc", "tw", "CI_KEY", "INTEG_KEY", det + "; return detailHtml;")(
+    function (s) { return String(s); }, function (k) { return k; }, {}, {});
+  const row = (integ, ci) => render({ work: [{ full_name: "a/x", pr_number: 3, integ: integ, ci: ci }] });
+  check("Merge shows on a ready PR and again after a refused merge",
+    row("ready", "no_ci").includes("data-merge=") && row("merge_failed", "no_ci").includes("data-merge=") &&
+    row("merge_failed", "green").includes("data-merge="));
+  check("no Merge button while CI is not green or the PR is open or merged",
+    !row("merge_failed", "red").includes("data-merge=") && !row("pr_open", "no_ci").includes("data-merge=") &&
+    !row("merged", "green").includes("data-merge="));
   const od = js.slice(js.indexOf("function openDetail(id)"), js.indexOf("function init()"));
   check("the panel follows a running review", /r\.merging \|\| r\.reviewing/.test(od));
   check("the buttons call the review routes", od.includes('"/review"') && od.includes('"/review/fix"') && od.includes('"/review/skip"'));

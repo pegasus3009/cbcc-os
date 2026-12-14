@@ -6,11 +6,14 @@ Auth CHỈ bật khi đã đặt mật khẩu → bản local chưa đặt vẫn
 import json
 import kept
 import os
+import re
 import threading
 import time
 import hashlib
 import secrets
 from pathlib import Path
+
+from private_files import private_opener, staged_bytes, write_private_text
 
 # Mọi state Javis tự ghi (settings, auth sessions, loop config) nằm ở JAVIS_STATE_DIR.
 # Mặc định = server/ (không đổi trên máy cũ). Docker/VPS đặt = /data/state (volume ghi được,
@@ -136,6 +139,11 @@ _DEFAULT = {
         # Daily `claude update` (claude_update.py). The switch sits on the Claude Code card of the
         # Models page; env JAVIS_CLAUDE_AUTO_UPDATE=0 still forces it off over this value.
         "claude_auto_update": True,
+        # The same daily update for Codex, Grok Build and Antigravity (codex_update.py, cli_self_update.py): on by
+        # default, each with its switch on its card and its own JAVIS_*_AUTO_UPDATE=0 to force it off.
+        "codex_auto_update": True,
+        "grok_auto_update": True,
+        "agy_auto_update": True,
         "openrouter_key": "",
         "anthropic_api_key": "",               # provider Anthropic API (P2)
         "openai_api_key": "",                  # provider OpenAI (ChatGPT API)
@@ -266,7 +274,7 @@ _DEFAULT = {
     # không đòi lại dung lượng. Dùng nhiều máy chung repo thì bật trên MỌI máy (dù đã có rào
     # chống máy tắt xoá chéo ảnh của máy bật - xem git_brain._sync_mirror). Khi bật, máy dọn
     # media tự BỎ QUA attachments/ để ảnh vừa backup không bị dọn rồi lệnh xoá lan đi các máy.
-    # use_github: the sync rides on the GitHub connection (Connections page) instead of a pasted token
+    # use_github: the sync rides on the GitHub connection (Apps page) instead of a pasted token
     # (backup_github.py, 20/11/2026).
     "backup": {"enabled": False, "repo_url": "", "token": "", "branch": "main", "use_github": False,
                "interval_hours": 6, "sync_images": False,
@@ -678,7 +686,8 @@ def _doc_file_settings() -> dict:
             raw = SETTINGS_PATH.read_bytes()
             hong = SETTINGS_PATH.with_name(f"{SETTINGS_PATH.name}.bad-{hashlib.sha1(raw).hexdigest()[:8]}")
             if not hong.exists():   # cùng một bản hỏng thì chỉ giữ một lần
-                hong.write_bytes(raw)
+                with open(hong, "xb", opener=private_opener) as copy:
+                    copy.write(raw)
         except Exception:
             pass
         print(f"[config] settings.json ĐỌC HỎNG ({type(e).__name__}: {e}). Đã giữ bản hỏng ở {hong.name}; "
@@ -715,31 +724,13 @@ def _ghi_nguyen_tu(text: str) -> None:
     Ghi thẳng (write_text) mà tiến trình chết giữa chừng (container bị dừng lúc cập nhật, máy mất
     điện) là để lại file JSON cụt, và đọc cụt thì trước đây ra cấu hình mặc định. Trước khi thay,
     chép bản đang tốt sang `.bak` để còn đường lùi nếu bản mới có vấn đề."""
-    tmp = SETTINGS_PATH.with_name(f".{SETTINGS_PATH.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    try:
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-            f.flush()
-            try:
-                os.fsync(f.fileno())
-            except OSError:
-                pass
+    with staged_bytes(SETTINGS_PATH, text.encode("utf-8"), sync=True) as tmp:
         if SETTINGS_PATH.exists():
             try:
                 cu = SETTINGS_PATH.read_bytes()
                 if isinstance(json.loads(cu.decode("utf-8")), dict):   # chỉ lưu bản TỐT làm dự phòng
-                    # Ghi .bak cũng NGUYÊN TỬ: nó là đường lùi khi settings.json đọc hỏng, mà ghi thẳng
-                    # thì người đọc đúng lúc này thấy một .bak cụt, đúng lúc nó cần .bak nhất.
-                    bak_tmp = _bak_path().with_name(f".{_bak_path().name}.{os.getpid()}.{threading.get_ident()}.tmp")
-                    bak_tmp.write_bytes(cu)
-                    try:
+                    with staged_bytes(_bak_path(), cu) as bak_tmp:
                         os.replace(bak_tmp, _bak_path())
-                    except OSError:
-                        try:
-                            bak_tmp.unlink()
-                        except OSError:
-                            pass
-                os.chmod(tmp, SETTINGS_PATH.stat().st_mode & 0o777)
             except Exception:
                 pass
         # Windows: file đang bị một tiến trình khác mở đọc thì replace có thể bị từ chối thoáng qua.
@@ -752,12 +743,6 @@ def _ghi_nguyen_tu(text: str) -> None:
                     raise
                 time.sleep(0.05 * (lan + 1))
         _SETTINGS_SIG.drop()      # the next read looks at the new file, whichever thread makes it
-    finally:
-        try:
-            if tmp.exists():
-                tmp.unlink()
-        except Exception:
-            pass
 
 
 def _deep_merge(base: dict, patch: dict) -> dict:
@@ -1254,14 +1239,9 @@ def _write_stamp(parts: dict, *, owner=None) -> None:
         owner = bool(prev.get("owner")) if "owner" in prev else _owner_evidence(prev)
         owner = owner or parts.get("password") != _empty_part("password")
     p = _stamp_path()
-    tmp = p.with_name(f".{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    tmp.write_text(json.dumps({"fp": _parts_fp(parts), "parts": parts, "owner": bool(owner), "ts": time.time()}),
-                   encoding="utf-8")
-    os.replace(tmp, p)
-    try:
-        os.chmod(p, 0o600)
-    except OSError:
-        pass
+    data = {"fp": _parts_fp(parts), "parts": parts, "owner": bool(owner), "ts": time.time()}
+    with staged_bytes(p, json.dumps(data).encode("utf-8")) as tmp:
+        os.replace(tmp, p)
 
 
 def _stamp_auth(raw_auth) -> None:
@@ -1492,6 +1472,10 @@ def require_login():
             return True
     except Exception:
         pass
+    # An install with an account besides the owner's always asks for sign-in, also from the machine itself and also
+    # with JAVIS_REQUIRE_LOGIN=0: a caller that is let in unasked is let in as the owner (accounts.py).
+    if other_accounts_exist():
+        return True
     v = os.getenv("JAVIS_REQUIRE_LOGIN", "").strip().lower()
     if v in ("1", "true", "yes", "on"):
         return True
@@ -1527,7 +1511,9 @@ def verify_password(password, cfg=None):
     a = cfg.get("auth", {})
     if not a.get("password_hash") or not clean_password(password):
         return False
-    for cand in dict.fromkeys((str(password), clean_password(password))):
+    # Always two runs on a miss, even when both forms are the same: a wrong password for another account costs two
+    # (accounts.sign_in), so the owner's name must not answer faster and give itself away.
+    for cand in (str(password), clean_password(password)):
         h, _ = hash_password(cand, a.get("salt"))
         if secrets.compare_digest(h, a["password_hash"]):
             return True
@@ -1688,23 +1674,72 @@ def totp_dung_ma_khoi_phuc(ma):
     return False
 
 
-# ---- Session (lưu ra file → restart KHÔNG bị đăng xuất) ----
-# Lưu {token: created_ts} để session CÓ HẠN (chống token bất tử nếu lỡ rò).
+# ---- Sign-in sessions (kept on disk, so a restart does not sign anyone out) ----
+# The store maps a session KEY to the time the session was last renewed, so a session expires (a leaked token is not
+# valid forever). The key is the SHA-256 of the token in the cookie (2026-12-14). Before that the file held the tokens
+# themselves, so anything able to read `.sessions.json` (an engine with file access, a backup, a copied state folder)
+# could put one in a cookie and be signed in as the owner. Now the file only proves that a token is valid once
+# someone presents it; it cannot be turned back into one. A file written by an older version is converted on load.
+# Downgrading to a version from before this change signs every device out once: it looks for the raw token.
 import time as _time
 _SESS_PATH = STATE_DIR / ".sessions.json"
-_SESSION_TTL = 30 * 86400   # 30 ngày
+_SESSION_TTL = 30 * 86400   # 30 days
+_SESSION_KEY_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _session_key(token) -> str:
+    """What the store keeps for a sign-in token: its SHA-256, never the token. "" for an empty token."""
+    return hashlib.sha256(str(token).encode("utf-8")).hexdigest() if token else ""
+
+
+def _as_session_key(stored) -> str:
+    """A key read from disk. One written before 2026-12-14 is a raw token and is hashed here."""
+    stored = str(stored or "")
+    return stored if _SESSION_KEY_RE.match(stored) else _session_key(stored)
+
+
+_SESSIONS_CONVERTED = [False]   # the files held raw tokens when loaded: rewrite them once both stores are in memory
+
+# The account a session or an API token belongs to. Javis has one account, the owner, and a record without a user is
+# the owner's: that is every session and token made before the field existed. The id is kept only for another
+# account, so nothing on disk changes for a single-user install. See server/identity.py.
+OWNER_USER = "owner"
+_USER_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+
+# key -> account id, for the sessions of accounts that are not the owner's. It is kept in `.sessions.json` next to the
+# time that makes the session valid (`[time, id]` where the owner's session has just the time), and nowhere else: a
+# session whose account could be lost while the session itself survived would read as the owner's.
+SESSION_USERS = {}
 
 
 def _load_sessions():
     try:
         if _SESS_PATH.exists():
             data = json.loads(_SESS_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, list):   # the oldest format, a bare list of tokens: treat each as just created
+                data = {k: _time.time() for k in data}
             if isinstance(data, dict):
-                return {k: float(v) for k, v in data.items()}
-            if isinstance(data, list):   # tương thích định dạng cũ → coi như vừa tạo
-                return {k: _time.time() for k in data}
+                out, users = {}, {}
+                for k, v in data.items():
+                    key = _as_session_key(k)
+                    if not key:
+                        continue
+                    if key != k:
+                        _SESSIONS_CONVERTED[0] = True
+                    if isinstance(v, (list, tuple)):
+                        # A session of another account. One whose account cannot be read is nobody's: leave it out.
+                        user = str(v[1]) if len(v) == 2 and isinstance(v[1], str) else ""
+                        if user == OWNER_USER or not _USER_ID_RE.match(user):
+                            continue
+                        users[key] = user
+                        v = v[0]
+                    out[key] = float(v)
+                SESSION_USERS.clear()
+                SESSION_USERS.update(users)
+                return out
     except Exception:
         pass
+    SESSION_USERS.clear()
     return {}
 
 
@@ -1712,51 +1747,127 @@ SESSIONS = _load_sessions()
 
 
 def _save_sessions():
+    for k in list(SESSION_USERS):
+        if k not in SESSIONS:
+            SESSION_USERS.pop(k, None)
     try:
-        _SESS_PATH.write_text(json.dumps(SESSIONS), encoding="utf-8")
-    except Exception:
-        return
-    try:
-        # Raw login session tokens: owner-only, like .secret_key and .hub_token (no-op on Windows).
-        os.chmod(_SESS_PATH, 0o600)
+        write_private_text(_SESS_PATH, json.dumps(
+            {k: ([v, SESSION_USERS[k]] if k in SESSION_USERS else v) for k, v in SESSIONS.items()}))
     except Exception:
         pass
 
 
-def new_session(ip: str = "", ua: str = "", remember: bool = True):
-    """A new sign-in session. remember=False is "Keep me signed in" left unticked (see _SHORT_SESSION_IDLE)."""
+def _other_user(user) -> str:
+    """`user` as the id of an account that is not the owner's, for comparing and filtering: "" for the owner or for
+    a value that is not an id. Never use the "" as "so it is the owner": see `_given_user` and `_stored_user`."""
+    user = str(user or "").strip().lower()
+    return user if user != OWNER_USER and _USER_ID_RE.match(user) else ""
+
+
+def _given_user(user) -> str:
+    """The id to store for the `user` a caller names for a new session or token: "" for the owner (or no name).
+    A name that is given but is not an id raises: such a caller meant somebody, and that somebody is not the owner."""
+    name = str(user or "").strip().lower()
+    if not name or name == OWNER_USER:
+        return ""
+    if not _USER_ID_RE.match(name):
+        raise ValueError(f"not an account id: {str(user)[:60]!r}")
+    return name
+
+
+def _stored_user(value) -> str:
+    """The account a stored `user` value names: the owner when nothing was stored, the id when it is one, and ""
+    (nobody) when something was stored that is not an id. Whoever wrote that meant an account, not the owner."""
+    if value is None or value == "" or value == OWNER_USER:
+        return OWNER_USER
+    return value if isinstance(value, str) and _USER_ID_RE.match(value) else ""
+
+
+def other_accounts_exist() -> bool:
+    """True when the install has an account besides the owner's. A store that cannot be asked counts as having one:
+    the safe mistake is to ask for sign-in."""
+    try:
+        import accounts
+        return accounts.exist()
+    except Exception as e:  # noqa: BLE001
+        print(f"[accounts] cannot ask the account store: {type(e).__name__}: {e}", file=__import__("sys").stderr)
+        return True
+
+
+def account_usable(user) -> bool:
+    """May the account of a session or a token act right now: the owner always, another account only while it exists
+    and is active. A store that cannot be asked answers no for anyone but the owner."""
+    if not _other_user(user):
+        return str(user or "") in ("", OWNER_USER)
+    try:
+        import accounts
+        return accounts.usable(user)
+    except Exception as e:  # noqa: BLE001
+        print(f"[accounts] cannot ask the account store: {type(e).__name__}: {e}", file=__import__("sys").stderr)
+        return False
+
+
+def _key_user(key) -> str:
+    """The account of a stored session: its user, else the owner."""
+    return SESSION_USERS.get(key) or OWNER_USER
+
+
+def new_session(ip: str = "", ua: str = "", remember: bool = True, user: str = ""):
+    """A new sign-in session. Returns the token for the cookie; only its hash is stored.
+    remember=False is "Keep me signed in" left unticked (see _SHORT_SESSION_IDLE).
+    user names the account when it is not the owner's (see session_user). A name that is not an account id raises
+    ValueError: it never becomes the owner's session."""
+    user = _given_user(user)        # raises for a name that is not an id, before anything is stored
     t = secrets.token_urlsafe(32)
-    SESSIONS[t] = _time.time()
+    SESSIONS[_session_key(t)] = _time.time()
+    if user:
+        SESSION_USERS[_session_key(t)] = user
     _save_sessions()
     if ip or ua:
         note_session_device(t, ip, ua)
+    # After note_session_device, which replaces the whole record.
     if not remember:
-        SESSION_META.setdefault(t, {})["remember"] = False
+        SESSION_META.setdefault(_session_key(t), {})["remember"] = False
         _save_session_meta()
     return t
 
 
-# "Keep me signed in" left unticked (2026-11-14). The owner asked for it to sign in on someone else's device: the
-# cookie then has no max_age, so the browser drops it when it closes. A browser that restores its last session, or a
-# phone browser that never really closes, would keep it anyway, so the server also ends such a session after a few
-# hours with no request from it, and a day after sign-in at the latest. An open dashboard tab polls every few seconds,
-# so the idle limit never hits someone who is using it. The flag lives in SESSION_META (.sessions.json stays
-# {token: ts} for older versions); a session without it is a remembered one, which is every session made before this.
+def session_user(token) -> str:
+    """The account of a live session: its stored user, else the owner. "" for a session that is not valid."""
+    if not valid_session(token):
+        return ""
+    return _key_user(_session_key(token))
+
+
+# "Keep me signed in" left unticked (2026-11-14), for signing in on a device that is not one's own: the cookie then
+# has no max_age, so the browser drops it when it closes. A browser that restores its last session, or a phone browser
+# that never really closes, would keep it anyway, so the server also ends such a session after a few hours with no
+# request from it, and a day after sign-in at the latest. An open dashboard tab polls every few seconds, so the idle
+# limit never hits someone who is using it. The flag lives in SESSION_META; a session without it is a remembered one,
+# which is every session made before this.
 _SHORT_SESSION_IDLE = 4 * 3600
 _SHORT_SESSION_MAX = 24 * 3600
 
 
+def _key_remembered(key) -> bool:
+    return (SESSION_META.get(key) or {}).get("remember") is not False
+
+
 def session_remembered(token) -> bool:
-    return (SESSION_META.get(token) or {}).get("remember") is not False
+    return _key_remembered(_session_key(token))
 
 
-def _short_session_over(token, now: float) -> bool:
-    m = SESSION_META.get(token) or {}
+def _short_session_over(key, now: float) -> bool:
+    m = SESSION_META.get(key) or {}
     if m.get("remember") is not False:
         return False
-    started = float(m.get("created") or SESSIONS.get(token) or 0)
+    started = float(m.get("created") or SESSIONS.get(key) or 0)
     last = float(m.get("last") or started)
     return now - started > _SHORT_SESSION_MAX or now - last > _SHORT_SESSION_IDLE
+
+
+def _key_expired(key, now: float) -> bool:
+    return now - SESSIONS.get(key, 0) > _SESSION_TTL or _short_session_over(key, now)
 
 
 def valid_session(token):
@@ -1766,63 +1877,110 @@ def valid_session(token):
         auth_guard_check()   # an account block edited outside Javis ends every session (see auth_guard_check)
     except Exception:  # noqa: BLE001
         pass
-    if token not in SESSIONS:
+    key = _session_key(token)
+    if key not in SESSIONS:
         return False
-    if _time.time() - SESSIONS.get(token, 0) > _SESSION_TTL or _short_session_over(token, _time.time()):
-        SESSIONS.pop(token, None)
-        SESSION_META.pop(token, None)
+    if _key_expired(key, _time.time()):
+        SESSIONS.pop(key, None)
+        SESSION_META.pop(key, None)
         _save_sessions()
         _save_session_meta()
         return False
-    return True
+    # A session of an account that was locked or removed is not a session. It is not deleted here: locking already
+    # ends the sessions (accounts.set_status), and this line is what holds if the store was changed some other way.
+    return account_usable(_key_user(key))
 
 
 # Sliding expiry (2026-11-10). A session used to die exactly 30 days after login however often it was used, and the
 # browser dropped the cookie at the same moment (max_age 30 days). An open tab kept chatting over its WebSocket while
 # every HTTP call, chat images included, got 401 with no visible sign. Now a session in use stays alive: at most once
 # a day _auth_guard moves its timestamp forward and re-issues the cookie. One left unused for 30 days still expires.
-# .sessions.json stays {token: ts}, so older versions read it unchanged; the login time moves to SESSION_META.
+# The sign-in time moves to SESSION_META, so the device list keeps showing when the device first signed in.
 _SESSION_RENEW_AFTER = 86400
 
 
 def renew_session(token) -> bool:
     """Extend a live session whose timestamp is over a day old. True = renewed, the caller re-issues the cookie."""
-    ts = SESSIONS.get(token) if token else None
+    key = _session_key(token)
+    ts = SESSIONS.get(key) if key else None
     if ts is None or _time.time() - ts < _SESSION_RENEW_AFTER or _time.time() - ts > _SESSION_TTL:
         return False
-    if not session_remembered(token):
+    if not _key_remembered(key):
         return False   # never re-issued: that would hand an unticked sign-in a 30-day cookie
-    SESSION_META.setdefault(token, {}).setdefault("created", ts)
-    SESSIONS[token] = _time.time()
+    SESSION_META.setdefault(key, {}).setdefault("created", ts)
+    SESSIONS[key] = _time.time()
     _save_sessions()
     _save_session_meta()
     return True
 
 
+def _drop_key(key):
+    SESSIONS.pop(key, None)
+    SESSION_META.pop(key, None)
+    _save_sessions()
+    _save_session_meta()
+
+
 def drop_session(token):
-    SESSIONS.pop(token, None)
-    SESSION_META.pop(token, None)
+    _drop_key(_session_key(token))
+
+
+def clear_sessions(keep: str = "", user=None):
+    """End every session, or every one but `keep` (the token of the device asking "sign out my other devices").
+    With `user`, only the sessions of that account end: one account signing out its other devices must not sign
+    anyone else out."""
+    key = _session_key(keep)
+    for k in list(SESSIONS):
+        if k == key or (user is not None and _key_user(k) != (_other_user(user) or OWNER_USER)):
+            continue
+        SESSIONS.pop(k, None)
+        SESSION_META.pop(k, None)
+    for k in list(SESSION_META):
+        if k not in SESSIONS:
+            SESSION_META.pop(k, None)
     _save_sessions()
     _save_session_meta()
 
 
-def clear_sessions(keep: str = ""):
-    """End every session, or every one but `keep` (the device asking "sign out my other devices")."""
-    kept = SESSIONS.get(keep) if keep else None
-    meta = SESSION_META.get(keep) if keep else None
-    SESSIONS.clear()
-    SESSION_META.clear()
-    if kept is not None:
-        SESSIONS[keep] = kept
-        if meta:
-            SESSION_META[keep] = meta
-    _save_sessions()
-    _save_session_meta()
+def drop_user_sessions(user) -> int:
+    """End every session of one account that is not the owner's (it was locked, removed, or its password changed).
+    Returns how many ended."""
+    user = _other_user(user)
+    keys = [k for k in list(SESSIONS) if user and _key_user(k) == user]
+    for k in keys:
+        SESSIONS.pop(k, None)
+        SESSION_META.pop(k, None)
+    if keys:
+        _save_sessions()
+        _save_session_meta()
+    return len(keys)
+
+
+def other_session_count(token, user=None) -> int:
+    """How many sessions the store holds besides the one of `token` (what "sign out my other devices" would end).
+    With `user`, only the sessions of that account are counted."""
+    key = _session_key(token)
+    want = None if user is None else (_other_user(user) or OWNER_USER)
+    return sum(1 for k in list(SESSIONS) if k != key and (want is None or _key_user(k) == want))
+
+
+def live_session_keys(user=None) -> list:
+    """The store keys (SHA-256 of the token) of every session still valid. For callers that hold a hash of a sign-in
+    rather than the token, such as a push subscription: a key cannot be used to sign in. With `user`, only the
+    sessions of that account, and none when the account cannot act (locked or gone)."""
+    try:
+        auth_guard_check()
+    except Exception:  # noqa: BLE001
+        pass
+    now = _time.time()
+    want = None if user is None else (_other_user(user) or OWNER_USER)
+    return [k for k in list(SESSIONS) if not _key_expired(k, now)
+            and (want is None or _key_user(k) == want) and account_usable(_key_user(k))]
 
 
 # ---- Which device each session belongs to (2026-11-09) ----
-# Kept apart from .sessions.json on purpose: that file is {token: created_ts} and older versions read it as such, so a
-# downgrade must not log everyone out. Raw tokens never leave this module: the dashboard sees session_id(token).
+# Kept in its own file, keyed like .sessions.json. Neither a token nor a full key leaves this module towards the
+# dashboard: it sees session_id(token), the first 16 characters of the key.
 _SESS_META_PATH = STATE_DIR / ".sessions_meta.json"
 _META_SAVE_EVERY = 300.0
 _META_SAVED = [0.0]
@@ -1832,7 +1990,14 @@ def _load_session_meta():
     try:
         data = json.loads(_SESS_META_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict):
-            return {k: v for k, v in data.items() if isinstance(v, dict) and k in SESSIONS}
+            out = {}
+            for k, v in data.items():
+                key = _as_session_key(k)
+                if key != k:
+                    _SESSIONS_CONVERTED[0] = True
+                if isinstance(v, dict) and key in SESSIONS:
+                    out[key] = v
+            return out
     except Exception:  # noqa: BLE001
         pass
     return {}
@@ -1841,36 +2006,73 @@ def _load_session_meta():
 SESSION_META = _load_session_meta()
 
 
+def _adopt_meta_users() -> bool:
+    """Sessions made by 0.731.4 and 0.731.5 kept their account in the device details. Copy it next to the session.
+    One whose stored account is not an id is nobody's and ends here. True when something changed.
+
+    The copy in the device details stays: if writing the sessions file fails, the next start adopts it again
+    instead of reading the session as the owner's. It is never read for anything else."""
+    changed = False
+    for key, meta in list(SESSION_META.items()):
+        if "user" not in meta:
+            continue
+        user = _stored_user(meta.get("user"))
+        if not user:
+            SESSIONS.pop(key, None)
+            SESSION_META.pop(key, None)
+            changed = True
+        elif user != OWNER_USER and key in SESSIONS and key not in SESSION_USERS:
+            SESSION_USERS[key] = user
+            changed = True
+    return changed
+
+
+if _adopt_meta_users():
+    _SESSIONS_CONVERTED[0] = True
+
+
 def _save_session_meta():
     try:
-        _SESS_META_PATH.write_text(json.dumps({k: v for k, v in SESSION_META.items() if k in SESSIONS}),
-                                   encoding="utf-8")
-        os.chmod(_SESS_META_PATH, 0o600)
+        write_private_text(_SESS_META_PATH, json.dumps({k: v for k, v in SESSION_META.items() if k in SESSIONS}))
     except Exception:  # noqa: BLE001
         pass
     _META_SAVED[0] = _time.time()
 
 
+if _SESSIONS_CONVERTED[0]:
+    # Files from before 2026-12-14 held raw tokens: write the hashed form back now, not at the next sign-in, so the
+    # tokens stop sitting on disk as soon as this version starts.
+    _save_sessions()
+    _save_session_meta()
+
+
+def _key_id(key) -> str:
+    return str(key or "")[:16]
+
+
 def session_id(token) -> str:
-    return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()[:16]
+    """The id of a session as the dashboard sees it."""
+    return _key_id(hashlib.sha256(str(token or "").encode("utf-8")).hexdigest())
 
 
 def note_session_device(token, ip: str = "", ua: str = ""):
-    if not token or token not in SESSIONS:
+    key = _session_key(token)
+    if not key or key not in SESSIONS:
         return
     now = _time.time()
-    SESSION_META[token] = {"ip": str(ip or "")[:64], "ua": str(ua or "")[:200], "last": now,
-                           "last_ip": str(ip or "")[:64]}
+    SESSION_META[key] = {"ip": str(ip or "")[:64], "ua": str(ua or "")[:200], "last": now,
+                         "last_ip": str(ip or "")[:64]}
     _save_session_meta()
 
 
 def touch_session(token, ip: str = ""):
     """Last activity of a session. In memory on every request, on disk at most every few minutes."""
-    m = SESSION_META.get(token)
+    key = _session_key(token)
+    m = SESSION_META.get(key)
     if m is None:
-        if token not in SESSIONS:
+        if key not in SESSIONS:
             return
-        m = SESSION_META.setdefault(token, {})
+        m = SESSION_META.setdefault(key, {})
     m["last"] = _time.time()
     if ip:
         m["last_ip"] = str(ip)[:64]
@@ -1878,24 +2080,31 @@ def touch_session(token, ip: str = ""):
         _save_session_meta()
 
 
-def list_sessions(current: str = "") -> list:
+def list_sessions(current: str = "", user=None) -> list:
+    """The devices signed in. With `user`, only those of that account."""
     out = []
     now = _time.time()
-    for tok, created in SESSIONS.items():
-        if now - float(created or 0) > _SESSION_TTL or _short_session_over(tok, now):
+    cur = _session_key(current)
+    want = None if user is None else (_other_user(user) or OWNER_USER)
+    for key, created in SESSIONS.items():
+        if now - float(created or 0) > _SESSION_TTL or _short_session_over(key, now):
             continue
-        m = SESSION_META.get(tok) or {}
-        out.append({"id": session_id(tok), "created": float(m.get("created") or created or 0), "last": float(m.get("last") or created or 0),
+        if want is not None and _key_user(key) != want:
+            continue
+        m = SESSION_META.get(key) or {}
+        out.append({"id": _key_id(key), "created": float(m.get("created") or created or 0), "last": float(m.get("last") or created or 0),
                     "ip": m.get("ip", ""), "last_ip": m.get("last_ip") or m.get("ip", ""), "ua": m.get("ua", ""),
-                    "remember": session_remembered(tok), "current": bool(current) and tok == current})
+                    "remember": _key_remembered(key), "current": bool(cur) and key == cur})
     out.sort(key=lambda x: (not x["current"], -x["last"]))
     return out
 
 
-def drop_session_by_id(sid: str) -> bool:
-    for tok in list(SESSIONS):
-        if session_id(tok) == str(sid or ""):
-            drop_session(tok)
+def drop_session_by_id(sid: str, user=None) -> bool:
+    """End the session with this dashboard id. With `user`, only when it is a session of that account."""
+    want = None if user is None else (_other_user(user) or OWNER_USER)
+    for key in list(SESSIONS):
+        if _key_id(key) == str(sid or "") and (want is None or _key_user(key) == want):
+            _drop_key(key)
             return True
     return False
 
@@ -1935,11 +2144,7 @@ def _load_tokens():
 
 def _save_tokens(items):
     try:
-        _TOKENS_PATH.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
-        try:
-            os.chmod(_TOKENS_PATH, 0o600)
-        except Exception:
-            pass
+        write_private_text(_TOKENS_PATH, json.dumps(items, ensure_ascii=False, indent=2))
     except Exception as e:
         print(f"[auth] không ghi được token: {e}", file=__import__('sys').stderr)
 
@@ -1948,8 +2153,19 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
 
 
-def create_api_token(name: str, scope: str = "full") -> dict:
-    """Sinh token mới. Trả BẢN THÔ đúng một lần - về sau trên đĩa chỉ còn bản băm."""
+def token_user(entry) -> str:
+    """The account an API token acts for: its stored user, else the owner. "" when there is no token, or when the
+    stored user is not an account id (such a token is nobody's and is not valid)."""
+    if not isinstance(entry, dict):
+        return ""
+    return _stored_user(entry.get("user"))
+
+
+def create_api_token(name: str, scope: str = "full", user: str = "") -> dict:
+    """Sinh token mới. Trả BẢN THÔ đúng một lần - về sau trên đĩa chỉ còn bản băm.
+    user names the account the token acts for when it is not the owner's (see token_user). A name that is not an
+    account id raises ValueError: it never becomes the owner's token."""
+    user = _given_user(user)
     raw = TOKEN_PREFIX + secrets.token_urlsafe(32)
     item = {
         "id": "tok_" + secrets.token_hex(6),
@@ -1960,6 +2176,8 @@ def create_api_token(name: str, scope: str = "full") -> dict:
         "created_at": _time.time(),
         "last_used_at": 0.0,
     }
+    if user:
+        item["user"] = user
     items = _load_tokens()
     items.append(item)
     _save_tokens(items)
@@ -1971,6 +2189,16 @@ def create_api_token(name: str, scope: str = "full") -> dict:
 def list_api_tokens():
     """Danh sách token, KHÔNG kèm bản băm - không có lý do nào để nó ra khỏi đĩa."""
     return [{k: v for k, v in x.items() if k != "hash"} for x in _load_tokens()]
+
+
+def revoke_user_tokens(user) -> int:
+    """Delete every API token of one account that is not the owner's (the account was removed). Returns how many."""
+    user = _other_user(user)
+    items = _load_tokens()
+    left = [x for x in items if not user or _other_user(x.get("user")) != user]
+    if len(left) != len(items):
+        _save_tokens(left)
+    return len(items) - len(left)
 
 
 def revoke_api_token(token_id: str) -> bool:
@@ -1994,6 +2222,11 @@ def verify_api_token(raw: str, path: str = ""):
     h = _token_hash(raw)
     for x in _load_tokens():
         if secrets.compare_digest(str(x.get("hash") or ""), h):
+            who = token_user(x)
+            if not who or not account_usable(who):
+                # The token of an account that is locked or gone (it works again if the account reopens), or one
+                # whose stored account is not an id, which is nobody's.
+                return None
             if str(x.get("scope")) == "sync" and str(path) not in TOKEN_SCOPE_SYNC:
                 return None
             if str(x.get("scope")) == "chat" and path:
@@ -2039,9 +2272,10 @@ def note_token_failure(ip: str, thu: str = ""):
     hs.append(now)
     _AUTH_FAIL[ip] = hs[-50:]
     try:
-        with open(_AUTH_AUDIT, "a", encoding="utf-8") as f:
-            # Ghi TIỀN TỐ thôi, không ghi token thô: nhật ký là thứ hay bị gửi đi kèm báo lỗi.
-            f.write(json.dumps({"ts": now, "ip": ip, "prefix": str(thu or "")[:12],
+        # Only Javis keys have a useful prefix. Never log arbitrary bearer text or a short value in full.
+        prefix = thu[:12] if re.fullmatch(r"(?:jvs|jvc)_[A-Za-z0-9_-]{43}", thu or "") else ""
+        with open(_AUTH_AUDIT, "a", encoding="utf-8", opener=private_opener) as f:
+            f.write(json.dumps({"ts": now, "ip": ip, "prefix": prefix,
                                 "fails": len(hs)}, ensure_ascii=False) + "\n")
     except Exception:
         pass
@@ -2090,6 +2324,8 @@ def provision_admin_from_env():
     m_salt = secrets.token_hex(16)
     marker = {"username": user, "hash": hash_password(pw, m_salt)[0], "salt": m_salt}
     if not a.get("password_hash"):
+        if not cfg.get("setup_done") and not owner_known(cfg):
+            cfg["setup_step"] = 2
         h, salt = hash_password(pw)
         cfg["auth"] = {**kept_totp(cfg), "username": user, "password_hash": h, "salt": salt,
                        "env_applied": marker}

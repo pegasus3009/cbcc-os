@@ -8,6 +8,51 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.732.0] - 2026-12-14
+### Improved
+- **Core updates from Javis OS 0.704.1 to 0.732.0**, reviewed and approved. Javis releases included:
+  - Javis 0.732.0 (2026-12-14).
+  - Javis 0.731.13 (2026-12-14).
+  - Javis 0.731.12 (2026-12-14).
+  - Javis 0.731.11 (2026-12-14).
+  - Javis 0.731.10 (2026-12-14).
+  - Javis 0.731.9 (2026-12-14).
+  - Javis 0.731.8 (2026-12-14).
+  - Javis 0.731.7 (2026-12-14).
+  - Javis 0.731.6 (2026-12-14).
+  - Javis 0.731.5 (2026-12-14).
+  - Javis 0.731.4 (2026-12-14).
+  - Javis 0.731.3 (2026-12-14).
+  - Javis 0.731.2 (2026-12-14).
+  - Javis 0.731.1 (2026-12-14).
+  - Javis 0.731.0 (2026-12-14).
+  - Javis 0.730.5 (2026-12-14).
+  - Javis 0.730.4 (2026-12-14).
+  - Javis 0.730.3 (2026-12-14).
+  - Javis 0.730.2 (2026-12-14).
+  - Javis 0.730.1 (2026-12-14).
+  - Javis 0.730.0 (2026-12-14).
+  - Javis 0.729.3 (2026-12-14).
+  - Javis 0.729.2 (2026-12-14).
+  - Javis 0.729.1 (2026-12-14).
+  - Javis 0.729.0 (2026-12-14).
+  - Javis 0.728.1 (2026-12-14).
+  - Javis 0.728.0 (2026-12-14).
+  - Javis 0.727.3 (2026-12-14).
+  - Javis 0.727.2 (2026-12-14).
+  - Javis 0.727.1 (2026-12-14).
+  - Javis 0.727.0 (2026-12-14).
+  - Javis 0.726.3 (2026-12-14).
+  - Javis 0.726.2 (2026-12-14).
+  - Javis 0.726.1 (2026-12-14).
+  - Javis 0.726.0 (2026-12-14).
+  - Javis 0.725.1 (2026-12-14).
+  - Javis 0.725.0 (2026-12-14).
+  - Javis 0.724.4 (2026-12-14).
+  - Javis 0.724.3 (2026-12-14).
+  - Javis 0.724.2 (2026-12-14).
+  - and 57 more releases, see the Javis OS changelog.
+
 ## [0.706.0] - 2026-12-14
 ### Added
 - **UBND chairs and vice-chairs now get the "UBND leader assistant" suggested in their civil-service profile.** The signing-review agent and the land and construction signing skills appear in the toolkit with their install status. Needs the CBCC OS basics pack 0.4.0 from Civi Store.

@@ -99,6 +99,28 @@ thì làm bản tốt hơn PR được gửi, không merge nguyên si, và trả
 - PR ngoài đã đúng, gọn, CI xanh thì merge như thường. PR bị thay bằng bản tốt hơn thì đóng kèm lời
   cảm ơn và đường dẫn tới bản thay thế.
 
+## Lỗi quyền của một bộ não: siết quyền ngay trên bộ não đó, không đổi model (từ 2026-12-14)
+
+Chủ repo chốt 14/12/2026, sau bản sửa đầu của issue #2314 (bot khách chạy Antigravity CLI chạm được hub của chủ, bản
+sửa đó chặn Antigravity cho bot rồi cho lượt nhảy sang model kế tiếp): khi một bộ não có lỗ về quyền hay cách ly,
+cách sửa là giới hạn quyền của CHÍNH bộ não đó trên đúng đường đó, để nó vẫn chạy được với quyền đúng mức.
+
+- **Không làm:** từ chối bộ não người dùng đã chọn ("CLI này chưa dùng được cho ..."), hay tự chuyển lượt sang model
+  khác để né lỗi. Người dùng chọn model là chọn có chủ ý; đổi model sau lưng họ, hay bắt họ đổi, là lấy đi lựa chọn đó.
+- **Làm:** tìm lớp chặn có thật của chính bộ não đó và dựng rào ở đó. Thứ tự nên thử:
+  1. Cấu hình riêng cho từng lượt mà engine nhận (cờ, file cấu hình riêng, tham số phiên như `mcpServers` của
+     `agy acp`), thay vì file dùng chung của máy.
+  2. Cổng duyệt từng lần gọi công cụ do Javis trả lời (`can_use_tool` của Claude, `session/request_permission` của
+     ACP), từ chối mọi thứ ngoài mức quyền.
+  3. Thư mục làm việc trống riêng, HOME riêng, môi trường không mang bí mật.
+  4. Lưới cuối (tripwire): thấy công cụ ngoài phạm vi trong luồng sự kiện thì cắt lượt ngay, bỏ chữ đã sinh, báo
+     chủ; vẫn trên cùng model.
+- **Chỗ nào chưa đo được trên CLI thật** thì ghi rõ là chưa đo trong chú thích và mô tả PR, kèm cách chủ kiểm trên
+  máy thật, chứ không lấy đó làm lý do chặn bộ não.
+- **Không thuộc luật này:** đường dự phòng khi hết hạn mức hay nhà cung cấp quá tải mà CHỦ đã bật (ví dụ
+  `quota_fallback` của bot). Đó là lựa chọn của chủ cho chuyện hết lượt, không phải cách né một lỗ quyền.
+- `REVIEW.md` coi việc chặn bộ não hay đổi model để né lỗi quyền là lỗi `important`.
+
 ## Số phiên bản: PR KHÔNG tự chọn số (từ 2026-11-04)
 
 Trước đây mỗi PR tự đặt số, tự sửa `VERSION` và đầu `CHANGELOG.md`. Vài phiên chạy song song là
@@ -215,15 +237,18 @@ Chủ repo chốt 18/10/2026: lời giải thích gập vào nút (i), không x�
 
 ## Không lặp lại tiêu đề trang (từ 0.432.0)
 
-Chủ repo chốt 01/11/2026: không lặp lại tiêu đề trang, vì tốn chỗ mà không thêm thông tin. Đầu mỗi trang đã có thanh tiêu đề chung (`.cview-head`, chữ lấy từ `page.<id>.title` và
-`page.<id>.sub`), nên:
+Chủ repo chốt 01/11/2026: không lặp lại tiêu đề trang, vì tốn chỗ mà không thêm thông tin. Từ 14/12/2026 chủ repo bỏ luôn
+thanh tiêu đề chung (`.cview-head`: biểu tượng, tên trang, một dòng mô tả) ở MỌI trang: ai bấm vào trang từ menu đều đã biết
+mình ở đâu, và trên điện thoại thanh đó chiếm một phần bảy màn hình. Tên trang giờ chỉ nằm ở menu, nên:
 
 - **Thân trang không vẽ lại tên trang**, kể cả khi kèm một câu khẩu hiệu ("Webhook: sự kiện bên ngoài gọi Javis làm
   việc" ngay dưới tiêu đề "Webhook" là sai). Mở trang là vào thẳng thứ cần nhìn: số liệu, danh sách, nút bấm.
 - Nút (i) từng đứng cạnh cái tiêu đề thừa thì dời sang cạnh nút hành động chính, hoặc dùng `JavisInfo.pair(html, nhãn)`
   với một nhãn nói đúng nội dung bên trong ("Cách lấy cookie").
 - Tiêu đề thẻ bên trong trang phải mang thông tin mới (một con số, một trạng thái), không nhắc lại tên trang hay tên tab.
-- Trang tự ẩn `.cview-head` (Nhiệm vụ, Hội thoại, Nhóm, Chat) thì được có tiêu đề riêng, vì không còn gì để lặp.
+- Đừng thêm lại `.cview-head`, cũng đừng vẽ một dòng tiêu đề thay thế ở đầu thân trang (`tests/js/test_no_page_heading.js`).
+  Trang đã có tiêu đề riêng trong bố cục của nó (Nhiệm vụ, Hội thoại, Nhóm, Plugins) thì giữ như cũ.
+- Dòng mô tả `page.<id>.sub` vẫn ở trong từ điển vì menu của linh vật dùng nó.
 - Tiết kiệm chỗ nói chung: phần tổng quan đầu trang giữ một hàng thấp, cái gì bấm mới cần thì mở trong popup thay vì
   xổ xuống đẩy cả trang.
 
@@ -259,6 +284,38 @@ thành bốn mục cho một thứ chủ coi là một. Gói `javis.zalo` 2.0.0 
   Zalo là `full`.
 - Không thuộc luật này: phần lõi của kênh Zalo (đăng nhập QR, vòng đọc Hộp thư, bot trả lời) vẫn nằm trong
   `server/zalo_*.py` như trước. Luật chỉ nói về tool mới cho model gọi.
+
+## Thêm đường API: khai ai được dùng (từ 2026-12-14)
+
+Mỗi đường API có một loại trong `server/route_access.json`: `owner` (chỉ chủ), `admin`, `member`, `plugin` (đường
+riêng của plugin dưới `/ext`) hoặc `public` (không cần đăng nhập). Đường chưa khai thì coi là `owner`.
+
+- Thêm hoặc bỏ một đường: chạy `python tests/python/test_route_access.py --update` và commit file `.json` cùng thay
+  đổi đó. Đường mới được ghi là `owner`; chỉ đổi sang loại khác khi đường đó thật sự dành cho người không phải chủ.
+- `public` phải khớp với danh sách đường miễn đăng nhập của `_auth_guard` trong `server/main.py`; test đỏ khi lệch.
+- Không tự kiểm quyền trong từng đường. Hỏi một chỗ: `access.allowed(identity.of(request), <loại>, ...)`. Người gọi
+  không rõ là ai thì `identity.of` trả `NOBODY`, không bao giờ là chủ.
+
+## Kết nối và tài khoản không phải chủ (từ 2026-12-14)
+
+Kết nối (MCP) mặc định là của chủ. Tài khoản khác chỉ dùng được kết nối đã được cấp, hỏi qua
+`access.connection_level(user_id, connection_id)`: trả `readonly`, `safe`, `full` hoặc rỗng (chưa cấp).
+
+- Trung tâm kết nối áp trần này ở hai chỗ trong `server/mcp_hub.py`: lúc dựng danh sách tool
+  (`_discover_all_cached`) và lúc gọi (`_guard`). Thêm một đường mới cho model chạm vào kết nối thì phải đi qua
+  route đã bọc `_guard`, không gọi thẳng `mcp_client`.
+- Ai đang gọi lấy từ lượt do máy chủ gắn (`_hub_account`, đọc `turn_context`), không đọc từ header.
+- Tool chưa khai loại trong catalog thì với tài khoản không phải chủ coi là ghi. Connector mới nên khai `tool_meta`
+  đầy đủ để mức Chỉ đọc còn dùng được.
+- Plugin quản lý người dùng trả lời câu hỏi `{"need": "member", "kind": "connection", "connection", "level"}` qua
+  `ctx.register_permission_provider`. Chỉ `True` mới là được.
+- Tài khoản không phải chủ chưa có công cụ plugin nào (`plugins_host._make_call` chặn lúc gọi, hub bỏ khỏi danh
+  sách) và không có `OWNER_ONLY_TOOLS`. Lý do: nhắc lịch, vòng lặp, việc nhóm chưa ghi ai tạo, lần chạy sau sẽ mang
+  quyền của chủ. Mở một công cụ plugin cho họ chỉ khi việc nó tạo ra ghi người tạo và lần chạy được đóng dấu người đó.
+- Trần này chưa đủ khi lượt của tài khoản đó có shell hoặc engine của nó cầm khoá chung của máy (`hub_token`): khoá
+  chung không kèm lượt là quyền của chủ. Đường chat bị nhốt cho tài khoản không phải chủ (D3) phải tắt shell và đưa
+  cho engine cấu hình chỉ mang khoá riêng của lượt, không mang `hub_token`. Công cụ ghi file của tài khoản đó cũng
+  không được ghi vào `Javis/loops/`: vòng lặp là file thường và chạy trong lượt không đóng dấu, tức quyền của chủ.
 
 ## Viết CHANGELOG.md
 
@@ -336,6 +393,11 @@ GitHub Actions không còn là chốt bắt buộc: bản mới được kiểm 
 7. File cài đặt chỉ build lại khi `packaging/` đổi, rồi đẩy bằng `python tools/image/publish_download.py <file> desktop/<tên>`.
    GitHub không còn build hay đăng image và file cài khi merge (`release.yml` chỉ đánh số, `docker-publish.yml` và
    `desktop-installers.yml` trên `main` chỉ chạy tay).
+   **Riêng `JavisOS-Setup.exe` không build trên máy cloud (từ 2026-12-06):** file này ký số qua SignPath, mà SignPath chỉ
+   ký file do workflow trên GitHub build. Bộ cài Windows đổi thì bấm **Run workflow** ở *Desktop installers* trên `main`,
+   chủ repo duyệt yêu cầu ký ở SignPath trong hai tiếng, rồi chép đúng file đã ký trên release `desktop` sang link tải.
+   Lệnh ở mục "Publishing a signed installer" của `docs/code-signing-policy.md`. Đẩy một `.exe` build chỗ khác lên
+   `dl/desktop/` là thay file đã ký bằng file chưa ký.
 8. Bản dự phòng tự theo GitHub (từ 2026-12-02). `git.javisos.com` hỏi GitHub trước; GitHub không trả lời thì đọc bản sao
    trên Cloudflare R2, cuối cùng mới tới bản cũ trên GitLab. Workflow **Mirror to R2** (`.github/workflows/mirror-r2.yml`)
    chạy `tools/mirror/sync_r2.py` sau mỗi lần đẩy lên `main` và 10 phút một lần: chép javis-os, javis-store, javis-zalo

@@ -1704,7 +1704,7 @@
     var c = _conv || {}, u = _msgs[_msgs.length - 1] || {};
     return JSON.stringify([c.id, c.mode, c.bot_id, c.bot_name, c.title, c.customer_name, c.channel, c.chat_type, c.account_name,
       c.tags || [], c.contact || "", c.email || "", c.note || "", c.profile_at || 0, c.who, c.who_code, c.ai_allowed, c.ai_pending, c.draft || null, c.reply_when,
-      c.yield_min, !!(c.metadata && c.metadata.blocked), !!(c.metadata && c.metadata.left), _silence, _running, u.sender_type,
+      c.reply_when_own || "", c.reply_when_bot || "", c.yield_min, !!(c.metadata && c.metadata.blocked), !!(c.metadata && c.metadata.left), _silence, _running, u.sender_type,
       (c.metadata && c.metadata.post) || null]);
   }
 
@@ -1931,6 +1931,8 @@
       if (plus && plusIn) {
         plus.onclick = function () { plusIn.click(); };
         plusIn.onchange = function () { addFiles(c, plusIn.files); };
+        // #2158: a pasted or dropped file joins the same list as the + button.
+        wireFileDrop(c, box.querySelector(".ht-compose"));
       }
       box.querySelectorAll(".ib-file-x").forEach(function (b) {
         b.onclick = function () { dropFile(c, Number(b.getAttribute("data-i")) || 0); };
@@ -2214,6 +2216,10 @@
   }
 
   var YIELD_MIN = [0, 5, 10, 30, 60];
+  var WHEN = ["mention", "auto", "always"];
+  function whenLabel(v) {
+    return window.t(v === "auto" ? "ib.i_when_auto" : v === "always" ? "ib.i_when_always" : "ib.i_when_mention");
+  }
   function paintInfo() {
     var p = _host && _host.querySelector(".ht-info");
     if (!p) return;
@@ -2241,8 +2247,11 @@
       ai = '<div class="ib-sec"><h4>' + ic("sparkles") + ' ' + esc(t("ib.i_ai")) + '</h4>' +
         sel("who", t("ib.i_who"), [["off", t("ib.i_off")], ["ai", t("ib.m_ai")], ["draft", t("ib.m_draft")], ["human", t("ib.m_human")]],
             c.ai_allowed ? modeOf(c) : "off") +
+        // "Speak when" belongs to this group alone (2026-12-08): the first choice follows the bot, naming what it is.
         (c.chat_type === "group" && c.ai_allowed ? sel("when", t("ib.i_when"),
-            [["mention", t("ib.i_when_mention")], ["auto", t("ib.i_when_auto")], ["always", t("ib.i_when_always")]], c.reply_when || "mention") : "") +
+            [["", t("ib.i_when_bot", { mode: whenLabel(c.reply_when_bot || c.reply_when) })]].concat(WHEN.map(function (w) {
+              return [w, whenLabel(w)];
+            })), c.reply_when_own || "") : "") +
         (c.ai_allowed ? sel("yield", t("ib.i_yield"), yOpts, c.yield_min == null ? "" : String(c.yield_min)) +
           '<p class="ib-hint">' + esc(t("ib.i_botwide", { bot: bot })) + '</p>' : "") +
         '<button type="button" class="ib-link ib-open-bot">' + ic("settings") + ' ' + esc(t("ib.i_open_bot", { bot: bot })) + '</button></div>';
@@ -2421,14 +2430,20 @@
   async function onInfoSet(c, key, v) {
     if (key === "who") return setWho(c, v);
     if (!c.bot_id) return;
-    var patch = {}, prev = {};
-    if (key === "when") { patch.reply_when = v; prev.reply_when = c.reply_when || "mention"; }
-    else if (key === "yield") { patch.nhuong_tay_phut = v; prev.nhuong_tay_phut = c.yield_min == null ? "" : String(c.yield_min); }
-    else return;
-    await setBot(c.bot_id, patch, prev, key === "when" ? "ib.t_when" : "ib.t_yield");
+    if (key === "when") return setGroupWhen(c.id, v, c.reply_when_own || "");
+    if (key !== "yield") return;
+    await setBot(c.bot_id, { nhuong_tay_phut: v }, { nhuong_tay_phut: c.yield_min == null ? "" : String(c.yield_min) }, "ib.t_yield");
   }
 
-  // Bot-wide settings changed from a chat (reply_when, how long the A.I. waits after you type). Same route as the bot form.
+  // When the A.I. speaks in this one group (2026-12-08). "" = follow the bot's setting; other groups never change.
+  async function setGroupWhen(convId, v, prev, noUndo) {
+    try { await api("/conversations/" + convId + "/reply-when", { method: "POST", body: fd({ value: v }) }); }
+    catch (e) { setNote(window.t("ht.act_fail", { err: e.message }), true); refreshChat(); return; }
+    toast(window.t(v ? "ib.t_when_group" : "ib.t_when_follow"), noUndo ? null : function () { setGroupWhen(convId, prev, v, true); });
+    refreshChat();
+  }
+
+  // Bot-wide settings changed from a chat (how long the A.I. waits after you type). Same route as the bot form.
   async function setBot(botId, patch, prev, key, noUndo) {
     try { await api("/chatbots/" + encodeURIComponent(botId) + "/update", { method: "POST", body: fd(patch) }); }
     catch (e) { setNote(window.t("ht.act_fail", { err: e.message }), true); return; }
@@ -3068,6 +3083,57 @@
         '<button type="button" class="ib-file-x" data-i="' + i + '" aria-label="' + esc(window.t("ht.file_remove")) + '">' + ic("x") + '</button></span>';
     }).join("") + '</div>';
   }
+  // ───── #2158: paste and drop into the reply box, as in the main chat and Teams ─────
+  // The main chat listens for paste on the whole document and for drop on the whole window, so before this a picture
+  // pasted or dropped here went into the hidden main chat. The box is marked data-localdrop and stops the event, and the
+  // main chat now also ignores files while it is off screen (app.js mainChatOnScreen). Only where the + button is shown;
+  // a Facebook comment thread keeps pictures only, like its + button.
+  // Copy the bytes while the event runs: a phone only lets a page read a pasted or dropped file then (teams.js grabFile).
+  function grabFile(f) {
+    var read;
+    try { read = f.arrayBuffer(); } catch (e) { return Promise.resolve(f); }
+    return Promise.resolve(read).then(function (buf) {
+      return buf && buf.byteLength
+        ? new File([buf], f.name || "pasted.png", { type: f.type || "application/octet-stream", lastModified: f.lastModified || Date.now() })
+        : f;
+    }).catch(function () { return f; });
+  }
+  function takeFiles(c, list) {
+    var fm = fileMode(c, privOn(c)), skipped = [];
+    var files = Array.prototype.filter.call(list || [], function (f) {
+      var ok = fm === "any" || (fm === "image" && /^image\//.test(f.type || ""));
+      if (!ok && fm === "image") skipped.push(f.name || "file");
+      return ok;
+    });
+    if (skipped.length) alert(window.t("ht.file_img_only", { ten: skipped.join(", ") }));
+    if (files.length) Promise.all(files.map(grabFile)).then(function (got) { addFiles(c, got); });
+  }
+  function hasFiles(e) {
+    return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0);
+  }
+  function wireFileDrop(c, compose) {
+    if (!compose) return;
+    compose.setAttribute("data-localdrop", "");
+    compose.onpaste = function (e) {
+      var cd = e.clipboardData, files = [];
+      Array.prototype.forEach.call((cd && cd.items) || [], function (it) {
+        if (it.kind === "file") { var f = it.getAsFile(); if (f) files.push(f); }
+      });
+      if (!files.length) return;          // text pastes as usual
+      e.preventDefault(); e.stopPropagation();
+      takeFiles(c, files);
+    };
+    var depth = 0;
+    compose.ondragenter = function (e) { if (hasFiles(e)) { depth++; compose.classList.add("is-drop"); } };
+    compose.ondragover = function (e) { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } };
+    compose.ondragleave = function () { if (--depth <= 0) { depth = 0; compose.classList.remove("is-drop"); } };
+    compose.ondrop = function (e) {
+      depth = 0; compose.classList.remove("is-drop");
+      if (!hasFiles(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      takeFiles(c, e.dataTransfer.files);
+    };
+  }
   function addFiles(c, list) {
     var ds = _files[c.id] || (_files[c.id] = []);
     var big = [];
@@ -3288,6 +3354,8 @@
   // reply shows no line. The reasons are the codes of `conversations.ZALO_DELIVERY_REASONS`, plus "stale".
   var ZALO_RECEIPT = { sending: "ht.zalo_sending", failed: "ht.zalo_failed", unknown: "ht.zalo_unknown",
     cancelled: "ht.zalo_cancelled" };
+  // What the bot passed on to another chat with a send tool, and how it went (issue #2164, `send_receipt.take`).
+  var SEND_OUTCOME = { sent: "ht.send_sent", failed: "ht.send_failed", unknown: "ht.send_unknown" };
   var ZALO_WHY = { superseded: "ht.zalo_why.superseded", silent: "ht.zalo_why.silent",
     image_unconfirmed: "ht.zalo_why.image_unconfirmed", bot_stopped: "ht.zalo_why.bot_stopped",
     interrupted: "ht.zalo_why.interrupted", stale: "ht.zalo_why.stale" };
@@ -3366,6 +3434,14 @@
       deliveryHtml = '<div class="' + (bad ? "ht-msg-loi" : "ht-msg-h") + '">' + (bad ? ic("triangle-alert") + ' ' : '') +
         esc(window.t(ZALO_RECEIPT[delivery.state])) + (why ? ' · ' + esc(why) : '') + '</div>';
     }
+    // On the bot's reply, or on the customer's message when the turn ended without one (a silent hand-off).
+    var sends = t.metadata && t.metadata.sends;
+    (Array.isArray(sends) ? sends : []).forEach(function (s) {
+      if (!s || !SEND_OUTCOME[s.status]) return;
+      var ok = s.status === "sent", note = ok ? s.message_id : s.reason;
+      deliveryHtml += '<div class="' + (ok ? "ht-msg-h" : "ht-msg-loi") + '">' + ic(ok ? "send" : "triangle-alert") + ' ' +
+        esc(window.t(SEND_OUTCOME[s.status], { to: s.to || s.tool || "?" })) + (note ? ' · ' + esc(note) : '') + '</div>';
+    });
     if (t.metadata && t.metadata.private_reply_to) {
       // Before 2026-11-30 a private message was also written into the comment thread: now one line that opens the
       // private chat, where the message really lives.
@@ -3524,7 +3600,7 @@
           (a.kind === "bot"
             ? '<button type="button" class="s-btn-ghost ht-acc-xoa">' + esc(window.t("common.delete")) + '</button>'
             // Kênh kiểu "account" (Zalo cá nhân) không xoá ở đây được: nó là một kết nối bên
-            // trang Kết nối. Chỉ đường sang đó, đừng để thẻ câm.
+            // trang Ứng dụng. Chỉ đường sang đó, đừng để thẻ câm.
             : '<button type="button" class="s-btn-ghost ht-acc-ket-noi">' + ic("plug") + ' ' +
               esc(window.t("ht.mo_ket_noi")) + '</button>') +
         '</div>' +
@@ -3621,7 +3697,7 @@
         o += '<div class="cb-row"><select id="' + id + '"></select>' + (f.options.from.length
           ? '<button type="button" class="s-btn-ghost" data-load="' + esc(f.key) + '">' +
             esc(f.options.button || window.t("ht.form_load")) + '</button>' : "") +
-          // A list of accounts connected on the Connections page (QR sign-in, saved API key): the way there, as on the
+          // A list of accounts connected on the Apps page (QR sign-in, saved API key): the way there, as on the
           // personal Zalo card, so a missing account is added once and reused instead of pasting its secret again.
           (f.options.open_connections
             ? '<button type="button" class="s-btn-ghost" data-conn="' + esc(f.key) + '">' + ic("plug") + ' ' +
@@ -3908,7 +3984,7 @@
         noteInfo = lab.nextElementSibling;
       }
       box.querySelector("#htTokenNote").textContent = tokenForm ? "" : howTo;
-      // A channel with its own card on the Connections page (Messenger, 0.436.2): connecting there is quicker and a Page
+      // A channel with its own card on the Apps page (Messenger, 0.436.2): connecting there is quicker and a Page
       // connected there is already in the channel list, so nobody should connect the same Page twice.
       // 0.438.3 (owner, 01/11/2026): for such a channel the form stops here. No token field, webhook or Save, only the
       // way to its card, which also keeps the paste-a-token fallback.
@@ -3922,7 +3998,7 @@
       if (mo) mo.onclick = function () {
         dong();
         try { window.JavisNav.go("mcp"); } catch (e) {}
-        // 2026-11-23: messenger-connect.js loads with the lazy group "packs" (the Connections page waits for it too).
+        // 2026-11-23: messenger-connect.js loads with the lazy group "packs" (the Apps page waits for it too).
         setTimeout(function () {
           var openForm = function () { try { window.JavisMessenger && window.JavisMessenger.openForm(null); } catch (e) {} };
           try { if (window.JavisNapCham) window.JavisNapCham.goi("packs", openForm); else openForm(); } catch (e) {}
