@@ -104,21 +104,27 @@ def phan_tich(hs: dict) -> dict:
     quyen = max((c["quyen"] for c in cac), key=lambda q: THU_TU_QUYEN[q], default="soan-thao")
     cac_quyen = {c["quyen"] for c in cac} or {"soan-thao"}
     linh_vuc = set(hs.get("linh_vuc") or [])
-    bo = {}
+    cac_cv = {c["ma"] for c in cac}
+    bo, agents = {}, {}
     for luat in DANH_MUC["ban_do_nang_luc"]:
         khi = luat["khi"]
         if khi.get("quyen") and not (cac_quyen & set(khi["quyen"])):
             continue
         if khi.get("linh_vuc") and not (linh_vuc & set(khi["linh_vuc"])):
             continue
+        if khi.get("chuc_vu") and not (cac_cv & set(khi["chuc_vu"])):
+            continue
         for s in luat["skills"]:
             bo.setdefault(s, luat["ly_do"])
+        for ag in luat.get("agents") or []:
+            agents.setdefault(ag, luat["ly_do"])
     ma_vt = hs.get("vai_tro") or ("" if hs.get("bo_goi_y_vai_tro") else goi_y_vai_tro(hs))
     vt = _vai_tro(ma_vt)
     tro_ly = ({"ma": vt["ma"], "ten": vt["ten"], "agent": vt["agent"],
                "nguon": "chon" if hs.get("vai_tro") else "goi_y"} if vt else None)
     return {"vung": vung, "bac": bac, "quyen": quyen, "mo_ta_quyen": DANH_MUC["quyen"][quyen],
-            "bo_cong_cu": [{"skill": s, "ly_do": l} for s, l in bo.items()], "tro_ly": tro_ly}
+            "bo_cong_cu": [{"skill": s, "ly_do": l} for s, l in bo.items()], "tro_ly": tro_ly,
+            "agent_goi_y": [{"agent": ag, "ly_do": l} for ag, l in agents.items()]}
 
 
 def trang_thai_agent(root, tro_ly: dict | None) -> dict | None:
@@ -131,6 +137,22 @@ def trang_thai_agent(root, tro_ly: dict | None) -> dict | None:
                 da = True
                 break
     return {**tro_ly, "da_cai": da}
+
+
+def _agent_da_cai(root, slug: str) -> bool:
+    return bool(root) and any((Path(str(root)) / sub / f"{slug}.md").is_file() for sub in ("agents", "Javis/agents"))
+
+
+def trang_thai_agents(root, ds: list) -> list:
+    return [{**m, "da_cai": _agent_da_cai(root, m["agent"])} for m in ds or []]
+
+
+def _cau_agents(ds: list) -> str:
+    if not ds:
+        return ""
+    return "\nAgent gợi ý theo chức vụ: " + "; ".join(
+        f"`{m['agent']}` ({'đã cài' if m.get('da_cai') else 'chưa cài: cập nhật gói CBCC OS cơ bản ở Civi Store'})"
+        f" - {m['ly_do']}" for m in ds) + "."
 
 
 def trang_thai_skill(root, bo: list) -> list:
@@ -176,6 +198,8 @@ def viet_md(hs: dict, pt: dict, ngay: str, lich_su: list) -> str:
         dong.append(f"- Zalo tài khoản chính: {hs['zalo_chinh']}")
     if hs["ho_ten"]:
         dong.append(f"- Họ tên (để ghi người ký): {hs['ho_ten']}")
+    for m in pt.get("agent_goi_y") or []:
+        dong.append(f"- Agent gợi ý theo chức vụ: `{m['agent']}` ({m['ly_do']}). Văn bản trình ký thì gợi ý người dùng dùng agent này.")
     dong += [
         f"- Bộ công cụ: {', '.join(m['skill'] for m in pt['bo_cong_cu'])}",
         "**Áp dụng:** chọn skill dv- theo vị trí việc làm và lĩnh vực; mọi dự thảo kèm Phiếu tự kiểm tra; "
@@ -231,7 +255,8 @@ def luu(root, dau_vao: dict, ngay: str | None = None) -> dict:
     if "facts/ho-so-cong-vu.md" not in noi:
         _ghi(mem, noi.rstrip("\n") + "\n" + DONG_MEMORY + "\n")
     return {"ok": True, "ho_so": hs, "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(root, pt["bo_cong_cu"]),
-                                                   "tro_ly": trang_thai_agent(root, pt["tro_ly"])}}
+                                                   "tro_ly": trang_thai_agent(root, pt["tro_ly"]),
+                                                   "agent_goi_y": trang_thai_agents(root, pt["agent_goi_y"])}}
 
 
 # ---------------- tool ----------------
@@ -263,7 +288,8 @@ def _tool(args, ctx) -> str:
         return (f"Hồ sơ: {json.dumps(d['ho_so'], ensure_ascii=False)}\nBậc: {pt['bac'] or 'không thuộc QĐ 368'}; "
                 f"quyền: {pt['mo_ta_quyen']}\nBộ công cụ: "
                 + "; ".join(f"{m['skill']} ({'đã cài' if m['da_cai'] else 'chưa cài'})" for m in bo)
-                + "\n" + _cau_tro_ly(trang_thai_agent(root, pt["tro_ly"])))
+                + "\n" + _cau_tro_ly(trang_thai_agent(root, pt["tro_ly"]))
+                + _cau_agents(trang_thai_agents(root, pt["agent_goi_y"])))
     if op == "luu":
         kq = luu(root, a.get("ho_so") or {})
         if not kq["ok"]:
@@ -271,7 +297,7 @@ def _tool(args, ctx) -> str:
         pt = kq["phan_tich"]
         return (f"Đã lưu hồ sơ công vụ. Bậc: {pt['bac'] or 'không thuộc QĐ 368'}; quyền: {pt['mo_ta_quyen']}. "
                 "Bộ công cụ: " + "; ".join(f"{m['skill']} ({'đã cài' if m['da_cai'] else 'chưa cài'})" for m in pt["bo_cong_cu"])
-                + ". " + _cau_tro_ly(pt["tro_ly"]))
+                + ". " + _cau_tro_ly(pt["tro_ly"]) + _cau_agents(pt["agent_goi_y"]))
     return "ERROR: op phải là xem, luu hoặc danh_muc."
 
 
@@ -311,7 +337,8 @@ async def _api_xem_truoc(request, ctx):
     root = _root_trang()
     return {"loi": loi, "goi_y_vai_tro": goi_y_vai_tro(hs),    # trang dùng đúng luật gợi ý của máy chủ
             "phan_tich": {**pt, "bo_cong_cu": trang_thai_skill(root, pt["bo_cong_cu"]),
-                          "tro_ly": trang_thai_agent(root, pt["tro_ly"])}}
+                          "tro_ly": trang_thai_agent(root, pt["tro_ly"]),
+                          "agent_goi_y": trang_thai_agents(root, pt["agent_goi_y"])}}
 
 
 async def _api_luu(request, ctx):

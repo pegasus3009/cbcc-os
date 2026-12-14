@@ -199,7 +199,9 @@ td:first-child{color:var(--mo);width:38%}
         ["Trợ lý theo vị trí", pt.tro_ly ? pt.tro_ly.ten + " (" + pt.tro_ly.ma + ")" + (pt.tro_ly.nguon === "goi_y" ? ", gợi ý theo chức vụ" : "") : "chưa chọn"]];
       $("tomTat").innerHTML = dong.map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("");
       $("boCongCu").innerHTML = (pt.tro_ly ? "<tr><td><b>" + esc(pt.tro_ly.agent) + "</b></td><td>Trợ lý " + esc(pt.tro_ly.ten)
-        + ' <span class="tag">' + (pt.tro_ly.da_cai ? "đã cài" : "chưa cài") + "</span></td></tr>" : "") + (pt.bo_cong_cu || []).map(function (m) {
+        + ' <span class="tag">' + (pt.tro_ly.da_cai ? "đã cài" : "chưa cài") + "</span></td></tr>" : "") + (pt.agent_goi_y || []).map(function (m) {
+        return "<tr><td><b>" + esc(m.agent) + "</b></td><td>" + esc(m.ly_do) + ' <span class="tag">' + (m.da_cai ? "đã cài" : "chưa cài") + "</span></td></tr>";
+      }).join("") + (pt.bo_cong_cu || []).map(function (m) {
         return "<tr><td><b>" + esc(m.skill) + "</b></td><td>" + esc(m.ly_do) + ' <span class="tag">' + (m.da_cai ? "đã cài" : "chưa cài") + "</span></td></tr>";
       }).join("");
       baoLoi(k.loi || []);

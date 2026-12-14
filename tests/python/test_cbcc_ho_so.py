@@ -54,6 +54,19 @@ check("công chức: không có skill tổng hợp giao ban của lãnh đạo",
 pt = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["chu-tich-ubnd"], "linh_vuc": []})
 check("lãnh đạo: có tổng hợp giao ban, kiểm căn cứ thẩm quyền",
       {"dv-tong-hop-giao-ban", "dv-kiem-tra-can-cu-tham-quyen"} <= {m["skill"] for m in pt["bo_cong_cu"]})
+check("Chủ tịch UBND: gợi ý agent trợ lý lãnh đạo và skill trình ký",
+      [m["agent"] for m in pt["agent_goi_y"]] == ["tro-ly-lanh-dao-ubnd"]
+      and {"dv-trinh-ky-dat-dai", "dv-trinh-ky-xay-dung"} <= {m["skill"] for m in pt["bo_cong_cu"]}, str(pt))
+pt2 = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["pho-chu-tich-ubnd"], "linh_vuc": []})
+check("Phó Chủ tịch UBND: cũng được gợi ý agent trợ lý lãnh đạo",
+      [m["agent"] for m in pt2["agent_goi_y"]] == ["tro-ly-lanh-dao-ubnd"])
+pt2 = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["chu-tich-hdnd"], "linh_vuc": []})
+check("Chủ tịch HĐND (cùng quyền chủ trì): không gợi ý agent UBND",
+      not pt2["agent_goi_y"] and "dv-trinh-ky-dat-dai" not in {m["skill"] for m in pt2["bo_cong_cu"]})
+pt2 = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["cong-chuc"], "linh_vuc": ["Đất đai, địa chính"]})
+check("công chức: không gợi ý agent trợ lý lãnh đạo", not pt2["agent_goi_y"])
+check("mọi mã chức vụ trong luật bản đồ năng lực có thật",
+      all(m in {c["ma"] for c in h.DANH_MUC["chuc_vu"]} for r in h.DANH_MUC["ban_do_nang_luc"] for m in r["khi"].get("chuc_vu", [])))
 check("mọi mã chức vụ trong danh mục có quyền hợp lệ",
       all(c["quyen"] in h.DANH_MUC["quyen"] for c in h.DANH_MUC["chuc_vu"]))
 
@@ -92,6 +105,13 @@ d = h.doc(str(VAULT))
 check("lịch sử ghi đổi chức vụ", len(d["lich_su"]) == 2 and "đổi chức vụ" in d["lich_su"][1]["tom_tat"], str(d["lich_su"]))
 md = (VAULT / "memory/facts/ho-so-cong-vu.md").read_text(encoding="utf-8")
 check("memory giữ ngày tạo, cập nhật ngày mới", "created: 2026-12-01" in md and "updated: 2026-12-15" in md)
+check("memory Phó Chủ tịch ghi agent gợi ý theo chức vụ", "Agent gợi ý theo chức vụ: `tro-ly-lanh-dao-ubnd`" in md, md)
+(VAULT / "agents").mkdir(exist_ok=True)
+(VAULT / "agents/tro-ly-lanh-dao-ubnd.md").write_text("---\ntype: agent\n---\n", encoding="utf-8")
+kq2 = h.luu(str(VAULT), hs, ngay="2026-12-15")
+check("agent gợi ý đã cài được đánh dấu",
+      kq2["phan_tich"]["agent_goi_y"] == [{"agent": "tro-ly-lanh-dao-ubnd", "ly_do": kq2["phan_tich"]["agent_goi_y"][0]["ly_do"], "da_cai": True}],
+      str(kq2["phan_tich"]["agent_goi_y"]))
 
 # ---- tool ----
 
@@ -102,6 +122,7 @@ class Ctx:
 
 out = h._tool({"op": "xem"}, Ctx())
 check("tool xem: có bậc 7 (Phó Chủ tịch, TP.HCM)", "Bậc: 7" in out, out[:200])
+check("tool xem: nêu agent trợ lý lãnh đạo đã cài", "`tro-ly-lanh-dao-ubnd` (đã cài)" in out, out)
 check("tool danh_muc", "chu-tich-ubnd" in h._tool({"op": "danh_muc"}, Ctx()))
 
 
