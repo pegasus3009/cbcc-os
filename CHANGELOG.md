@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.706.0] - 2026-12-14
+### Thêm mới
+- **Chủ tịch, Phó Chủ tịch UBND khai báo hồ sơ công vụ là được gợi ý "Trợ lý lãnh đạo UBND".** Agent đọc văn bản trình ký và hai skill trình ký đất đai, xây dựng hiện trong Bộ công cụ, kèm trạng thái đã cài hay chưa. Cần gói CBCC OS cơ bản 0.4.0 ở Civi Store.
+
 ## [0.705.4] - 2026-12-14
 ### Thêm mới
 - Image CBCC OS có sẵn Tesseract (kèm dữ liệu tiếng Việt) và Ghostscript, để kết nối OCR văn bản scan trong Civi Store chạy được ngay, không phải cài thêm gì. Tăng khoảng 40 MB; bỏ ra được bằng `--build-arg WITH_OCR_TOOLS=0`.
