@@ -386,10 +386,20 @@
     "tro-ly-lanh-dao-ubnd"
    ],
    "skills": [
+    "dv-trinh-ky-van-phong",
+    "dv-trinh-ky-tu-phap-ho-tich",
+    "dv-trinh-ky-doi-ngoai",
+    "dv-trinh-ky-tai-chinh-ke-hoach",
+    "dv-trinh-ky-xay-dung",
+    "dv-trinh-ky-cong-thuong",
     "dv-trinh-ky-dat-dai",
-    "dv-trinh-ky-xay-dung"
+    "dv-trinh-ky-nong-nghiep-moi-truong",
+    "dv-trinh-ky-noi-vu",
+    "dv-trinh-ky-giao-duc",
+    "dv-trinh-ky-van-hoa-khcn-thong-tin",
+    "dv-trinh-ky-y-te"
    ],
-   "ly_do": "Đọc văn bản trình ký nhiều lĩnh vực cho lãnh đạo UBND (gói CBCC OS cơ bản 0.4.0 trở lên)"
+   "ly_do": "Đọc văn bản trình ký đủ 10 lĩnh vực theo Điều 15 NĐ 150/2025/NĐ-CP cho lãnh đạo UBND (gói CBCC OS cơ bản 0.5.0 trở lên)"
   },
   {
    "khi": {

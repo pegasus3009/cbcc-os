@@ -56,7 +56,9 @@ check("lãnh đạo: có tổng hợp giao ban, kiểm căn cứ thẩm quyền"
       {"dv-tong-hop-giao-ban", "dv-kiem-tra-can-cu-tham-quyen"} <= {m["skill"] for m in pt["bo_cong_cu"]})
 check("Chủ tịch UBND: gợi ý agent trợ lý lãnh đạo và skill trình ký",
       [m["agent"] for m in pt["agent_goi_y"]] == ["tro-ly-lanh-dao-ubnd"]
-      and {"dv-trinh-ky-dat-dai", "dv-trinh-ky-xay-dung"} <= {m["skill"] for m in pt["bo_cong_cu"]}, str(pt))
+      and {"dv-trinh-ky-dat-dai", "dv-trinh-ky-xay-dung", "dv-trinh-ky-noi-vu", "dv-trinh-ky-y-te"}
+      <= {m["skill"] for m in pt["bo_cong_cu"]}
+      and sum(1 for m in pt["bo_cong_cu"] if m["skill"].startswith("dv-trinh-ky-")) == 12, str(pt))
 pt2 = h.phan_tich({"tinh": "Hà Nội", "chuc_vu": ["pho-chu-tich-ubnd"], "linh_vuc": []})
 check("Phó Chủ tịch UBND: cũng được gợi ý agent trợ lý lãnh đạo",
       [m["agent"] for m in pt2["agent_goi_y"]] == ["tro-ly-lanh-dao-ubnd"])
