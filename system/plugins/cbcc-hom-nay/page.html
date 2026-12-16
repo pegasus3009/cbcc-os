@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hôm nay - CBCC OS</title>
+<link rel="icon" href="/brand-logo">
+<style>
+:root{--nen:#F4F6F9;--the:#FFFFFF;--vien:#DDE3EB;--ke:#EEF1F5;--chu:#1B2433;--mo:#5A6676;--chinh:#1F4E8C;--chinh-dam:#163A6A;--do:#C8102E;--do-chu:#9B1C1C;--do-nen:#FDECEC;--xanh:#1D6B3A;--xanh-nen:#E6F2EA;--vang-nen:#FFF6E5}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Be Vietnam Pro","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--nen);color:var(--chu);font-size:15px;line-height:1.5}
+header{background:#16263D;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+.logo{width:34px;height:34px;border-radius:8px;background:var(--do);display:flex;align-items:center;justify-content:center;font-weight:700}
+header nav{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+header nav a{color:#D5DDE8;text-decoration:none;font-size:14px;padding:8px 10px;border-radius:8px;min-height:40px;display:inline-flex;align-items:center}
+header nav a:hover{background:#2C4A73;color:#fff}
+main{max-width:1120px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:18px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 10px}
+.mo{color:var(--mo);font-size:14px}
+.dau{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
+.tag{display:inline-block;white-space:nowrap;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:#EEF2F8;color:var(--chinh)}
+.tag.do{background:var(--do-nen);color:var(--do-chu)}.tag.xam{background:var(--nen);color:var(--mo)}
+.so{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.the{background:var(--the);border:1px solid var(--vien);border-radius:12px;padding:18px 20px;min-width:0}
+.the .lon{font-size:32px;font-weight:700;line-height:1.2}
+.the .lon.do{color:#B4231F}
+.cot{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.cot>.the:first-child{flex:3 1 420px}.cot>.phai{flex:2 1 300px;display:flex;flex-direction:column;gap:14px;min-width:0}
+ul.ds{list-style:none;margin:0;padding:0}
+ul.ds li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--ke);align-items:flex-start}
+ul.ds li:first-child{border-top:0}
+ul.ds a{color:var(--chu);text-decoration:none;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+ul.ds a:hover{color:var(--chinh);text-decoration:underline}
+.dong-phu{font-size:13px;color:var(--mo);overflow-wrap:anywhere}
+.trong{color:var(--mo);font-size:14px;padding:6px 0}
+.nut{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+a.btn{font:inherit;font-size:14px;font-weight:600;border-radius:8px;padding:9px 14px;min-height:44px;border:1px solid var(--chinh);text-decoration:none;display:inline-flex;align-items:center;color:var(--chinh);background:#fff}
+a.btn.chinh{background:var(--chinh);color:#fff}a.btn.chinh:hover{background:var(--chinh-dam)}
+.goi-y{background:var(--vang-nen);border-radius:8px;padding:10px 12px;font-size:13px;margin-top:10px}
+.loi{color:var(--do-chu);background:var(--do-nen);border-radius:8px;padding:12px;display:none}
+@media (max-width:560px){header nav{display:none}main{padding:16px 12px 40px}.so{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.so .the{padding:12px}.so .the .mo{font-size:12px}.the .lon{font-size:26px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">CB</div>
+  <div><div style="font-weight:700">CBCC OS</div><div style="font-size:12px;color:#B8C4D6">Trợ lý công vụ</div></div>
+  <nav aria-label="Đi tới">
+    <a href="/">Trò chuyện với Civi</a>
+    <a href="/#p=tasks">Trang Việc</a>
+    <a href="/ext/cbcc-ho-so/">Hồ sơ công vụ</a>
+  </nav>
+</header>
+<main>
+  <div class="dau">
+    <div><div class="mo" id="donVi"></div><h1 id="tieuDe">Hôm nay</h1></div>
+    <span class="tag" id="chucVu" hidden></span>
+  </div>
+  <div class="loi" id="loi" role="alert">Không tải được dữ liệu. Tải lại trang hoặc kiểm tra CBCC OS còn chạy.</div>
+
+  <section class="so" aria-label="Tóm tắt">
+    <div class="the"><div class="mo">Việc đến hạn trong 3 ngày</div><div class="lon" id="soViec">-</div><div class="mo" id="soQuaHan"></div></div>
+    <div class="the"><div class="mo">Văn bản đến chờ tiếp nhận</div><div class="lon" id="soVb">-</div><div class="mo" id="soVbNhan"></div></div>
+    <div class="the"><div class="mo">Thư mới trong hòm thư</div><div class="lon" id="soThu">-</div><div class="mo">Kết quả việc nền, nhắc việc, tóm tắt</div></div>
+  </section>
+
+  <div class="cot">
+    <section class="the" aria-labelledby="hViec">
+      <h2 id="hViec">Việc của tôi</h2>
+      <ul class="ds" id="dsViec"></ul>
+      <div class="nut"><a class="btn" href="/#p=tasks">Mở trang Việc</a></div>
+    </section>
+    <div class="phai">
+      <section class="the" aria-labelledby="hVb">
+        <h2 id="hVb">Văn bản đến</h2>
+        <ul class="ds" id="dsVb"></ul>
+        <div class="goi-y" id="goiYVb">Thả tệp văn bản (PDF, Word, ảnh) vào thư mục <b id="thuMuc">sources/van-ban-den/</b> của brain, rồi nhắn Civi "tiếp nhận văn bản đến". Civi trích việc, hạn và chờ bạn xác nhận trước khi lập phiếu.</div>
+      </section>
+      <section class="the" aria-labelledby="hThu">
+        <h2 id="hThu">Thư mới</h2>
+        <ul class="ds" id="dsThu"></ul>
+        <div class="nut"><a class="btn" href="/">Mở hòm thư (chuông trên thanh trên cùng)</a></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function dm(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] : ""; }
+  function ngayCach(iso, homNay) { return Math.round((Date.parse(iso + "T00:00:00Z") - Date.parse(homNay + "T00:00:00Z")) / 86400000); }
+
+  function nhanHan(v, homNay) {
+    if (v.qua_han) return { text: "Quá hạn " + dm(v.han), cls: "tag do" };
+    var c = ngayCach(v.han, homNay), gio = v.gio ? " " + v.gio : "";
+    if (c === 0) return { text: "Hôm nay" + gio, cls: "tag do" };
+    if (c === 1) return { text: "Ngày mai" + gio, cls: "tag" };
+    return { text: dm(v.han) + gio, cls: "tag xam" };
+  }
+
+  function trong(ul, text) { var li = el("li"); li.appendChild(el("div", "trong", text)); ul.appendChild(li); }
+
+  function ve(d) {
+    var homNay = d.ngay;
+    var t = new Date(homNay + "T00:00:00Z");
+    $("tieuDe").textContent = "Hôm nay, " + THU[t.getUTCDay()] + " " + dm(homNay) + "/" + homNay.slice(0, 4);
+    var hs = d.ho_so || {};
+    $("donVi").textContent = [hs.don_vi, hs.co_quan].filter(Boolean).join(" · ") || "Chưa khai hồ sơ công vụ";
+    if (hs.chuc_vu) { $("chucVu").textContent = hs.chuc_vu; $("chucVu").hidden = false; }
+
+    $("soViec").textContent = d.so_viec;
+    $("soViec").className = "lon" + (d.so_qua_han ? " do" : "");
+    $("soQuaHan").textContent = d.so_qua_han ? "trong đó " + d.so_qua_han + " việc quá hạn" : "không có việc quá hạn";
+    var vb = d.van_ban || { cho: [], da_nhan: [], an_mat: 0 };
+    $("soVb").textContent = vb.cho.length;
+    $("soVbNhan").textContent = vb.da_nhan.length + vb.an_mat ? "đã tiếp nhận " + (vb.da_nhan.length + vb.an_mat) + " văn bản" : "";
+    if (vb.thu_muc) $("thuMuc").textContent = vb.thu_muc;
+    var thu = d.thu || { so: 0, moi: [] };
+    $("soThu").textContent = thu.so;
+
+    var ul = $("dsViec"); ul.textContent = "";
+    if (!d.viec.length) trong(ul, "Không có việc đến hạn trong 3 ngày tới.");
+    d.viec.forEach(function (v) {
+      var li = el("li"), trai = el("div");
+      trai.style.minWidth = "0";
+      var a = el("a", "", v.tieu_de);
+      a.href = v.id ? "/#task=m:" + encodeURIComponent(v.id) : "/#p=tasks";
+      trai.appendChild(a);
+      if (v.lich_hen) trai.appendChild(el("div", "dong-phu", "Lịch hẹn"));
+      var n = nhanHan(v, homNay);
+      li.appendChild(trai); li.appendChild(el("span", n.cls, n.text));
+      ul.appendChild(li);
+    });
+    if (d.so_viec > d.viec.length) trong(ul, "... và " + (d.so_viec - d.viec.length) + " việc nữa ở trang Việc.");
+
+    ul = $("dsVb"); ul.textContent = "";
+    vb.cho.forEach(function (x) {
+      var li = el("li"), trai = el("div");
+      trai.style.minWidth = "0";
+      trai.appendChild(el("div", "", x.ten)); trai.lastChild.style.fontWeight = "600"; trai.lastChild.style.fontSize = "14px";
+      trai.appendChild(el("div", "dong-phu", x.tep));
+      li.appendChild(trai); li.appendChild(el("span", "tag do", "Chờ tiếp nhận"));
+      ul.appendChild(li);
+    });
+    vb.da_nhan.slice(0, 5).forEach(function (x) {
+      var li = el("li"), trai = el("div");
+      trai.style.minWidth = "0";
+      var a = el("a", "", (x.so_ky_hieu ? x.so_ky_hieu + " - " : "") + x.trich_yeu);
+      a.href = "/#open=" + encodeURIComponent(x.tep);
+      trai.appendChild(a);
+      li.appendChild(trai); li.appendChild(el("span", "tag xam", x.ngay_den ? "Đến " + (/^\d{4}-\d{2}-\d{2}$/.test(x.ngay_den) ? dm(x.ngay_den) + "/" + x.ngay_den.slice(0, 4) : x.ngay_den) : "Đã tiếp nhận"));
+      ul.appendChild(li);
+    });
+    if (vb.an_mat) trong(ul, vb.an_mat + " văn bản không hiện vì mức mật hoặc không xác định được mức.");
+    if (!vb.cho.length && !vb.da_nhan.length && !vb.an_mat) trong(ul, "Chưa có văn bản đến nào trong kho.");
+    $("goiYVb").hidden = vb.da_nhan.length > 0 && !vb.cho.length;
+
+    ul = $("dsThu"); ul.textContent = "";
+    if (!thu.moi.length) trong(ul, "Không có thư mới.");
+    thu.moi.forEach(function (x) {
+      var li = el("li"), trai = el("div");
+      trai.style.minWidth = "0";
+      trai.appendChild(el("div", "", x.tieu_de)); trai.lastChild.style.fontWeight = "600"; trai.lastChild.style.fontSize = "14px";
+      if (x.tom_tat) trai.appendChild(el("div", "dong-phu", x.tom_tat));
+      li.appendChild(trai);
+      ul.appendChild(li);
+    });
+  }
+
+  fetch("/ext/cbcc-hom-nay/api/tong-hop", { credentials: "same-origin" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(ve)
+    .catch(function () { $("loi").style.display = "block"; });
+})();
+</script>
+</body>
+</html>

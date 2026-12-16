@@ -1,0 +1,63 @@
+/* cbcc-os-bo-mau v1 */
+/* javis-default-mode: light */
+/* Bộ màu CBCC OS: xanh hành chính #1F4E8C, nền sáng xám xanh, chữ Be Vietnam Pro.
+   Plugin cbcc-mac-dinh chép tệp này vào STATE_DIR/branding/theme.css; lõi tự nạp nó SAU mọi stylesheet.
+   Muốn tự sửa màu: sửa thẳng theme.css trên máy và XÓA dòng đầu tiên (cbcc-os-bo-mau), plugin sẽ không ghi đè nữa. */
+
+:root[data-theme="light"] {
+  --bg: #F4F6F9;
+  --bg2: #FFFFFF;
+  --bg3: #EEF1F5;
+  --border: #DDE3EB;
+  --accent: #1F4E8C;
+  --text: #1B2433;
+  --text2: #45505F;
+  --text3: #5A6676;
+  --text-hi: #0F1724;
+  --accent-ink: #1F4E8C;
+  --accent-solid: #1F4E8C;
+  --on-accent: #FFFFFF;
+  --surface-1: rgba(27, 36, 51, 0.035);
+  --surface-2: rgba(27, 36, 51, 0.062);
+  --surface-3: rgba(27, 36, 51, 0.095);
+  --hairline: rgba(27, 36, 51, 0.11);
+  --sunken: rgba(27, 36, 51, 0.045);
+  --shadow-1: 0 2px 8px rgba(22, 38, 61, 0.07);
+  --shadow-2: 0 8px 24px rgba(22, 38, 61, 0.10);
+  --shadow-3: 0 22px 58px rgba(22, 38, 61, 0.16);
+  --shadow-veil: rgba(22, 38, 61, 0.16);
+  --accent-wash: rgba(31, 78, 140, 0.075);
+  --accent-wash-2: rgba(31, 78, 140, 0.14);
+  --accent-line: rgba(31, 78, 140, 0.34);
+  --accent-ring: 0 0 0 3px rgba(31, 78, 140, 0.13);
+  --scrim: rgba(22, 38, 61, 0.34);
+  --link-ink: #1F4E8C;
+  --btn-line: rgba(27, 36, 51, 0.42);
+  --btn-fill: rgba(27, 36, 51, 0.045);
+  --btn-fill-hover: rgba(27, 36, 51, 0.09);
+  --code-bg: #F1F4F8;
+  --tok-n: #1F4E8C;
+  --brain-bg: radial-gradient(ellipse 58% 54% at 50% 43%,
+      rgba(31, 78, 140, 0.10) 0%, rgba(31, 78, 140, 0.05) 30%,
+      rgba(31, 78, 140, 0.02) 52%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(176deg, #FDFEFF 0%, #F6F8FB 46%, #ECF0F5 100%);
+  --brain-vignette: radial-gradient(ellipse 74% 74% at 50% 43%,
+    transparent 40%, rgba(203, 213, 226, 0.5) 100%);
+  --brain-glass-brd: rgba(27, 36, 51, 0.13);
+  --brain-glass-shadow: 0 6px 20px rgba(22, 38, 61, 0.11);
+  --brain-ink: #1F3A63;
+  --brain-ink2: #5A6676;
+  --brain-ink-hot: #C8102E;
+}
+
+:root:not([data-theme="light"]) {
+  --accent: #6EA0E6;
+  --accent-ink: #A9C6F0;
+  --accent-solid: #2F64AE;
+  --on-accent: #FFFFFF;
+  --accent-wash: rgba(90, 140, 220, 0.08);
+  --accent-wash-2: rgba(90, 140, 220, 0.14);
+  --accent-line: rgba(90, 140, 220, 0.32);
+  --accent-ring: 0 0 18px rgba(90, 140, 220, 0.20);
+  --link-ink: #8FB6EE;
+}
