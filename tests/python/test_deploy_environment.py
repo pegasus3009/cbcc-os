@@ -29,9 +29,10 @@ hostinger_env = set((hostinger.get("environment") or {}).keys())
 # không lấy từ `${...}`, nên nó KHÔNG đẻ thêm ô nhập trong Docker Manager. Đó là chỗ phân biệt
 # quan trọng của cả file test này: cái tốn chỗ của người cài là `${...}`, không phải khoá env.
 check(
-    "Hostinger chỉ hiện ba trường nhập có ý nghĩa",
+    "Hostinger chỉ hiện ba trường nhập có ý nghĩa + khóa VIETMAP tùy chọn",
     hostinger_env
-    == {"DOMAIN_NAME", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD", "WATCHTOWER_TOKEN"},
+    # CBCC OS (0.708.0): VIETMAP_API_KEY là khóa người cài tự nhập (tra địa điểm Zalo), mặc định rỗng.
+    == {"DOMAIN_NAME", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD", "WATCHTOWER_TOKEN", "VIETMAP_API_KEY"},
 )
 check(
     "CANARY: token Watchtower đóng cứng, không thành một ô nhập nữa",
@@ -98,10 +99,15 @@ vps_env = set((vps.get("environment") or {}).keys())
 # rồi dán vào trình duyệt. Hai biến admin là ĐẦU VÀO CỦA NGƯỜI DÙNG, cùng loại với ba trường
 # của Hostinger, không phải mặc định kỹ thuật của image - nên chúng thuộc về đây.
 check(
-    "VPS production giữ token Watchtower + hai trường tài khoản quản trị",
-    vps_env == {"WATCHTOWER_TOKEN", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD"},
+    "VPS production giữ token Watchtower + hai trường tài khoản quản trị + khóa VIETMAP tùy chọn",
+    vps_env == {"WATCHTOWER_TOKEN", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD", "VIETMAP_API_KEY"},
 )
 check("VPS production vẫn không lặp lại biến kỹ thuật của image", not (vps_env & internal))
+check(
+    "khóa VIETMAP là ô tùy chọn, mặc định rỗng ở cả hai compose",
+    all("${VIETMAP_API_KEY:-}" in (ROOT / f).read_text(encoding="utf-8")
+        for f in ("docker-compose.yml", "docker-compose.hostinger.yml")),
+)
 check(
     "và hai trường admin đọc từ .env cạnh compose, có mặc định rỗng",
     "${JAVIS_ADMIN_USER:-}" in (ROOT / "docker-compose.yml").read_text(encoding="utf-8")

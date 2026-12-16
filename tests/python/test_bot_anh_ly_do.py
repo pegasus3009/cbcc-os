@@ -9,6 +9,7 @@ server, mà bot chạy trên VPS nên không ai đọc được. Giờ lý do đ
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
+import re
 import os
 import sys
 import tempfile
@@ -73,7 +74,9 @@ finally:
 RT = (SERVER / "chatbot_runtime.py").read_text(encoding="utf-8")
 MAIN = (SERVER / "main.py").read_text(encoding="utf-8")
 check("nhật ký bot gộp lý do ảnh vào canh_bao", 'tl.get("canh_bao_link"), cfg.get("_anh_loi")) if x)' in RT)
-check("mỗi lượt xoá lý do của lượt trước", 'cfg.pop("_anh_loi", None)\n        text_engine, cfg["_anh"] = await anh_cho_bot(' in RT)
+# Không ràng thụt lề: khối này đã lồng thêm một bậc khi có nhánh tra địa điểm VIETMAP (0.708.0).
+check("mỗi lượt xoá lý do của lượt trước",
+      re.search(r'cfg\.pop\("_anh_loi", None\)\n[ \t]+text_engine, cfg\["_anh"\] = await anh_cho_bot\(', RT) is not None)
 # 0.94.0: cả hai ca giờ mượn mắt bộ não khác trước (test_bot_mat_muon.py), cảnh báo vẫn ghi khi không ai xem hộ được.
 check("bộ não không nhận ảnh: cả hai đường trả lời mượn mắt, ghi cảnh báo khi không ai xem hộ",
       MAIN.count("_anh_khong_gui_duoc(prov))") == 2)
