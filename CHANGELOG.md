@@ -6,6 +6,12 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.711.0] - 2026-12-16
+### Thêm mới
+- **Bot Zalo đọc được tệp nén.** Tệp ZIP, RAR, 7z, TAR, TAR.GZ gửi qua Zalo cá nhân được giải nén tạm, các tệp PDF, Word, Excel và tệp chữ bên trong được đọc vào một khối nội dung có giới hạn, kèm danh sách tệp nào đã đọc, bị cắt hay chưa đọc. Tệp nén có mật khẩu, có đường dẫn không an toàn, quá 500 tệp hoặc giải ra quá 200 MB thì bot báo rõ thay vì đoán.
+### Cải thiện
+- **Câu báo khi bot ở mức Chỉ đọc không còn gọi người gửi là khách.** Câu mới nói rõ cần nâng lên Được ghi trên trang Chatbot để bot mở được tệp.
+
 ## [0.710.0] - 2026-12-16
 ### Thêm mới
 - **Nạp văn bản đến ngay trên trang Hôm nay**: kéo thả hoặc chọn tệp PDF, Word, ảnh (tối đa 25 MB) để lưu vào `sources/van-ban-den/<năm>/`. Dấu mật được kiểm tra trên bản tạm ngoài brain: văn bản có dấu chỉ độ mật, hoặc không kiểm tra được, bị từ chối và không lưu. Bản scan, ảnh không đọc được dấu mật ở bước này, Civi kiểm tra lại khi tiếp nhận. Mỗi tệp chờ tiếp nhận có nút "Chép câu nhờ Civi" để dán vào ô chat; Civi trích việc, hạn và chờ bạn xác nhận trước khi lập phiếu như cũ.

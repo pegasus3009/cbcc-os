@@ -8,6 +8,12 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.711.0] - 2026-12-16
+### Added
+- **The Zalo bot reads packaged files.** ZIP, RAR, 7z, TAR and TAR.GZ files sent over personal Zalo are unpacked to a temporary folder, and the PDF, Word, Excel and text files inside are read into one bounded block, with a list of which files were read, cut or skipped. A password-protected package, an unsafe path, more than 500 files or more than 200 MB unpacked gets a clear message instead of a guess.
+### Improved
+- **The read-only notice no longer calls the sender a customer.** It now says to raise the bot to Can write on the Chatbot page so it can open files.
+
 ## [0.710.0] - 2026-12-16
 ### Added
 - **Drop incoming documents on the Today page**: drag or pick PDF, Word or image files (up to 25 MB) to store them in `sources/van-ban-den/<year>/`. The secret-mark check runs on a temporary copy outside the brain: files marked secret, or that cannot be checked, are refused and never stored. Scans and images cannot be checked at this step; Civi checks again when processing them. Each waiting file has a "copy the sentence for Civi" button to paste in chat; Civi extracts tasks and deadlines and waits for your confirmation before creating them, as before.
