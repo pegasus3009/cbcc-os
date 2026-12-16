@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.710.0] - 2026-12-16
+### Added
+- **Drop incoming documents on the Today page**: drag or pick PDF, Word or image files (up to 25 MB) to store them in `sources/van-ban-den/<year>/`. The secret-mark check runs on a temporary copy outside the brain: files marked secret, or that cannot be checked, are refused and never stored. Scans and images cannot be checked at this step; Civi checks again when processing them. Each waiting file has a "copy the sentence for Civi" button to paste in chat; Civi extracts tasks and deadlines and waits for your confirmation before creating them, as before.
+
 ## [0.709.0] - 2026-12-16
 ### Added
 - **Today page** (`/ext/cbcc-hom-nay/`, opened from the Plugins page): tasks due within 3 days and overdue, incoming documents waiting in `sources/van-ban-den/`, documents received, and new inbox items on one screen. A task opens on the Tasks page. Read-only; secret documents are only counted.

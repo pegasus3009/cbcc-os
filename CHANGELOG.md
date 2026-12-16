@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.710.0] - 2026-12-16
+### Thêm mới
+- **Nạp văn bản đến ngay trên trang Hôm nay**: kéo thả hoặc chọn tệp PDF, Word, ảnh (tối đa 25 MB) để lưu vào `sources/van-ban-den/<năm>/`. Dấu mật được kiểm tra trên bản tạm ngoài brain: văn bản có dấu chỉ độ mật, hoặc không kiểm tra được, bị từ chối và không lưu. Bản scan, ảnh không đọc được dấu mật ở bước này, Civi kiểm tra lại khi tiếp nhận. Mỗi tệp chờ tiếp nhận có nút "Chép câu nhờ Civi" để dán vào ô chat; Civi trích việc, hạn và chờ bạn xác nhận trước khi lập phiếu như cũ.
+
 ## [0.709.0] - 2026-12-16
 ### Thêm mới
 - **Trang Hôm nay** (`/ext/cbcc-hom-nay/`, mở từ trang Plugin): một màn hình gom việc đến hạn trong 3 ngày và việc quá hạn, văn bản đến chờ tiếp nhận trong `sources/van-ban-den/`, văn bản đã tiếp nhận, thư mới trong hòm thư. Bấm một việc là mở đúng việc đó ở trang Việc. Trang chỉ đọc; văn bản mật chỉ đếm, không hiện số ký hiệu, trích yếu.
