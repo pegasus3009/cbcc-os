@@ -1,6 +1,9 @@
 """CBCC OS - trang Hôm nay: việc sắp đến hạn, văn bản đến, thư mới trên một màn hình (/ext/cbcc-hom-nay/).
 
-Chỉ ĐỌC, không ghi gì. Nguồn:
+Đọc là chính. Việc GHI duy nhất: nạp tệp văn bản đến người dùng thả vào trang (`nap_van_ban`), vào
+<brain>/sources/van-ban-den/<năm>/, sau khi kiểm tra đuôi, cỡ và dấu mật (tệp mật bị xóa ngay, không giữ).
+Trang không trích việc, không lập phiếu: nó đưa câu "Tiếp nhận văn bản đến: <tệp>" để người dùng dán cho
+Civi, skill dv-tiep-nhan-van-ban-den làm tiếp và chờ người dùng xác nhận như cũ. Nguồn:
 - Việc: Việc của tôi (<brain>/Javis/my-tasks.json), cùng luật "mở trong ngày" của `my_tasks.open_on`; quá hạn
   tính như bản tin sáng (`my_tasks.agenda`): việc một lần, chưa xong, hạn trước hôm nay.
 - Văn bản đến: <brain>/sources/van-ban-den/, nơi skill dv-tiep-nhan-van-ban-den lưu. Tệp gốc (PDF, Word, ảnh)
@@ -127,7 +130,8 @@ def van_ban_den(root, phan_loai=None) -> dict:
     for p in tep_goc:
         if (p.parent, p.stem.lower()) in da_co or p.name.lower() in da_co:
             continue
-        kq["cho"].append({"ten": p.name, "tep": p.relative_to(Path(str(root))).as_posix(), "_mtime": p.stat().st_mtime})
+        tep = p.relative_to(Path(str(root))).as_posix()
+        kq["cho"].append({"ten": p.name, "tep": tep, "cau": cau_nho_civi(tep), "_mtime": p.stat().st_mtime})
     for k in ("cho", "da_nhan"):
         kq[k].sort(key=lambda x: x["_mtime"], reverse=True)
         kq[k] = [{a: b for a, b in x.items() if a != "_mtime"} for x in kq[k][:TOI_DA]]
@@ -198,6 +202,67 @@ def _api_tong_hop(request, ctx):
     return tong_hop(_root_trang(), _hom_nay())
 
 
+# ---------------- nạp văn bản ----------------
+CO_TOI_DA = 25 * 1024 * 1024
+
+
+def ten_an_toan(ten: str) -> str:
+    """Tên tệp gốc bỏ đường dẫn và ký tự lạ; giữ chữ có dấu, số, gạch, chấm. Rỗng nếu không còn gì."""
+    ten = Path(str(ten or "").replace("\\", "/")).name.strip()
+    ten = re.sub(r"[^\w.\- ]+", "", ten, flags=re.U).strip(" .")
+    ten = re.sub(r"\s+", " ", ten)
+    return ten[:120]
+
+
+def cau_nho_civi(tep: str) -> str:
+    return f"Tiếp nhận văn bản đến: {tep}"
+
+
+def nap_van_ban(root, ten: str, du_lieu: bytes, nam: int, phan_loai=None) -> dict:
+    """Ghi một tệp văn bản đến vào sources/van-ban-den/<nam>/. Trả {ok, tep, cau} hoặc {ok: False, loi}."""
+    if not root:
+        return {"ok": False, "loi": "Chưa xác định được brain để lưu."}
+    ten = ten_an_toan(ten)
+    if not ten or Path(ten).suffix.lower() not in DUOI_GOC:
+        return {"ok": False, "loi": "Chỉ nhận tệp PDF, Word, ODT, RTF hoặc ảnh (JPG, PNG, TIFF, HEIC)."}
+    if not du_lieu:
+        return {"ok": False, "loi": "Tệp rỗng."}
+    if len(du_lieu) > CO_TOI_DA:
+        return {"ok": False, "loi": "Tệp lớn hơn 25 MB."}
+    thu_muc = Path(str(root)).joinpath(*THU_MUC_VB, str(int(nam)))
+    thu_muc.mkdir(parents=True, exist_ok=True)
+    dich, i = thu_muc / ten, 2
+    while dich.exists():
+        dich = thu_muc / f"{Path(ten).stem}-{i}{Path(ten).suffix}"
+        i += 1
+    dich.write_bytes(du_lieu)
+    if phan_loai is None:
+        at = _anh_em("cbcc-an-toan")
+        phan_loai = at.phan_loai_tep if at else (lambda _p: "mat")
+    try:
+        muc = phan_loai(dich)
+    except Exception:  # noqa: BLE001 - không phân loại được thì đóng
+        muc = "mat"
+    if muc == "mat":
+        dich.unlink(missing_ok=True)
+        return {"ok": False, "loi": "Văn bản có dấu chỉ độ mật (hoặc không kiểm tra được): không nạp, đã xóa khỏi máy. "
+                                    "Xử lý theo quy định bảo vệ bí mật nhà nước."}
+    tep = dich.relative_to(Path(str(root))).as_posix()
+    return {"ok": True, "tep": tep, "cau": cau_nho_civi(tep)}
+
+
+async def _api_nap(request, ctx):
+    try:
+        if int(request.headers.get("content-length") or 0) > CO_TOI_DA:
+            return {"ok": False, "loi": "Tệp lớn hơn 25 MB."}
+    except ValueError:
+        pass
+    from urllib.parse import unquote
+    du_lieu = await request.body()
+    return nap_van_ban(_root_trang(), unquote(request.headers.get("x-ten-tep") or ""), du_lieu, _hom_nay().year)
+
+
 def register(ctx):
     ctx.register_http("", _trang)
     ctx.register_http("api/tong-hop", _api_tong_hop)
+    ctx.register_http("api/nap-van-ban", _api_nap, methods=("POST",))
