@@ -18,6 +18,7 @@ services:
       DOMAIN_NAME: ${DOMAIN_NAME:-localhost}
       JAVIS_ADMIN_USER: ${JAVIS_ADMIN_USER:-admin}
       JAVIS_ADMIN_PASSWORD: ${JAVIS_ADMIN_PASSWORD:-}
+      VIETMAP_API_KEY: ${VIETMAP_API_KEY:-}
       WATCHTOWER_TOKEN: javis-update   # same as the watchtower service
     ports:
       # With DOMAIN_NAME set: 127.0.0.1 only. Locked out? Clear DOMAIN_NAME and Redeploy.
