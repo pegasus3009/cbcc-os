@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.708.0] - 2026-12-16
+### Thêm mới
+- **Tra địa điểm trên Zalo bằng VIETMAP.** Chủ bot dùng `/gan` để tìm địa chỉ hoặc quán gần một mốc công cộng. Cài khóa Services qua biến môi trường `VIETMAP_API_KEY`.
+
 ## [0.707.0] - 2026-12-14
 ### Cải thiện
 - **Hồ sơ công vụ của Chủ tịch, Phó Chủ tịch UBND gợi ý đủ 12 skill đọc văn bản trình ký**, phủ 10 lĩnh vực theo Điều 15 Nghị định 150/2025/NĐ-CP (sửa đổi bởi Nghị định 370/2025/NĐ-CP): văn phòng, tư pháp, đối ngoại, tài chính - kế hoạch, xây dựng, công thương, đất đai, nông nghiệp - môi trường, nội vụ, giáo dục, văn hóa - khoa học - thông tin, y tế. Cần gói CBCC OS cơ bản 0.5.0.

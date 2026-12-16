@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.708.0] - 2026-12-16
+### Added
+- **Look up places in Zalo with VIETMAP.** Bot owners can use `/gan` to find places or venues near a public landmark. Set the Services key via `VIETMAP_API_KEY`.
+
 ## [0.707.0] - 2026-12-14
 ### Improved
 - **UBND chair and vice-chair profiles now suggest all 12 signing-review skills**, covering the 10 fields of Article 15 of Decree 150/2025 as amended by Decree 370/2025. Needs the CBCC OS basics pack 0.5.0.
