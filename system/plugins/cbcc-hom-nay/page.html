@@ -37,6 +37,10 @@ ul.ds a:hover{color:var(--chinh);text-decoration:underline}
 a.btn{font:inherit;font-size:14px;font-weight:600;border-radius:8px;padding:9px 14px;min-height:44px;border:1px solid var(--chinh);text-decoration:none;display:inline-flex;align-items:center;color:var(--chinh);background:#fff}
 a.btn.chinh{background:var(--chinh);color:#fff}a.btn.chinh:hover{background:var(--chinh-dam)}
 .goi-y{background:var(--vang-nen);border-radius:8px;padding:10px 12px;font-size:13px;margin-top:10px}
+.tha{display:block;border:2px dashed #B8C4D6;border-radius:10px;padding:18px 12px;text-align:center;color:var(--mo);font-size:14px;margin-bottom:10px;cursor:pointer}
+.tha.dang{border-color:var(--chinh);background:#EEF2F8}
+.ttnap{font-size:13px;margin:0 0 8px;min-height:1em}.ttnap.loi-nap{color:var(--do-chu)}.ttnap.dat{color:var(--xanh)}
+button.nho{font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 10px;min-height:36px;border:1px solid var(--chinh);background:#fff;color:var(--chinh);cursor:pointer;margin-top:6px}
 .loi{color:var(--do-chu);background:var(--do-nen);border-radius:8px;padding:12px;display:none}
 @media (max-width:560px){header nav{display:none}main{padding:16px 12px 40px}.so{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.so .the{padding:12px}.so .the .mo{font-size:12px}.the .lon{font-size:26px}}
 </style>
@@ -73,8 +77,11 @@ a.btn.chinh{background:var(--chinh);color:#fff}a.btn.chinh:hover{background:var(
     <div class="phai">
       <section class="the" aria-labelledby="hVb">
         <h2 id="hVb">Văn bản đến</h2>
+        <label class="tha" id="tha">Kéo tệp PDF, Word, ảnh tải từ QLVB vào đây hoặc bấm để chọn<br><span style="font-size:12px">Tối đa 25 MB. Văn bản có dấu chỉ độ mật bị từ chối và xóa ngay.</span>
+          <input type="file" id="chonTep" accept=".pdf,.doc,.docx,.odt,.rtf,.jpg,.jpeg,.png,.tif,.tiff,.heic" multiple hidden></label>
+        <p class="ttnap" id="ttNap" aria-live="polite"></p>
         <ul class="ds" id="dsVb"></ul>
-        <div class="goi-y" id="goiYVb">Thả tệp văn bản (PDF, Word, ảnh) vào thư mục <b id="thuMuc">sources/van-ban-den/</b> của brain, rồi nhắn Civi "tiếp nhận văn bản đến". Civi trích việc, hạn và chờ bạn xác nhận trước khi lập phiếu.</div>
+        <div class="goi-y" id="goiYVb">Tệp nạp xong nằm ở <b id="thuMuc">sources/van-ban-den/</b>. Bấm "Chép câu nhờ Civi", dán vào ô chat của Civi: Civi trích việc, hạn và chờ bạn xác nhận trước khi lập phiếu.</div>
       </section>
       <section class="the" aria-labelledby="hThu">
         <h2 id="hThu">Thư mới</h2>
@@ -142,6 +149,10 @@ a.btn.chinh{background:var(--chinh);color:#fff}a.btn.chinh:hover{background:var(
       trai.style.minWidth = "0";
       trai.appendChild(el("div", "", x.ten)); trai.lastChild.style.fontWeight = "600"; trai.lastChild.style.fontSize = "14px";
       trai.appendChild(el("div", "dong-phu", x.tep));
+      var nho = el("button", "nho", "Chép câu nhờ Civi");
+      nho.type = "button";
+      nho.addEventListener("click", function () { chep(x.cau, nho); });
+      trai.appendChild(nho);
       li.appendChild(trai); li.appendChild(el("span", "tag do", "Chờ tiếp nhận"));
       ul.appendChild(li);
     });
@@ -156,7 +167,7 @@ a.btn.chinh{background:var(--chinh);color:#fff}a.btn.chinh:hover{background:var(
     });
     if (vb.an_mat) trong(ul, vb.an_mat + " văn bản không hiện vì mức mật hoặc không xác định được mức.");
     if (!vb.cho.length && !vb.da_nhan.length && !vb.an_mat) trong(ul, "Chưa có văn bản đến nào trong kho.");
-    $("goiYVb").hidden = vb.da_nhan.length > 0 && !vb.cho.length;
+    $("goiYVb").hidden = !vb.cho.length;
 
     ul = $("dsThu"); ul.textContent = "";
     if (!thu.moi.length) trong(ul, "Không có thư mới.");
@@ -170,10 +181,49 @@ a.btn.chinh{background:var(--chinh);color:#fff}a.btn.chinh:hover{background:var(
     });
   }
 
-  fetch("/ext/cbcc-hom-nay/api/tong-hop", { credentials: "same-origin" })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(ve)
-    .catch(function () { $("loi").style.display = "block"; });
+  function chep(cau, nut) {
+    function xong() { nut.textContent = "Đã chép. Dán vào ô chat của Civi"; }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(cau).then(xong, function () { window.prompt("Chép câu này, dán cho Civi:", cau); });
+    } else {
+      window.prompt("Chép câu này, dán cho Civi:", cau);
+    }
+  }
+
+  function bao(text, cls) { var t = $("ttNap"); t.textContent = text; t.className = "ttnap" + (cls ? " " + cls : ""); }
+
+  function nap(files) {
+    var ds = Array.prototype.slice.call(files || []);
+    if (!ds.length) return;
+    var dat = 0, loi = [];
+    bao("Đang nạp " + ds.length + " tệp...");
+    ds.reduce(function (p, f) {
+      return p.then(function () {
+        return fetch("/ext/cbcc-hom-nay/api/nap-van-ban", { method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/octet-stream", "X-Ten-Tep": encodeURIComponent(f.name) }, body: f })
+          .then(function (r) { return r.json(); })
+          .then(function (k) { if (k.ok) dat++; else loi.push(f.name + ": " + k.loi); })
+          .catch(function () { loi.push(f.name + ": không gửi được"); });
+      });
+    }, Promise.resolve()).then(function () {
+      bao((dat ? "Đã nạp " + dat + " tệp. " : "") + loi.join(" "), loi.length ? "loi-nap" : "dat");
+      tai();
+    });
+  }
+
+  var tha = $("tha");
+  $("chonTep").addEventListener("change", function (e) { nap(e.target.files); e.target.value = ""; });
+  ["dragenter", "dragover"].forEach(function (k) { tha.addEventListener(k, function (e) { e.preventDefault(); tha.classList.add("dang"); }); });
+  ["dragleave", "drop"].forEach(function (k) { tha.addEventListener(k, function (e) { e.preventDefault(); tha.classList.remove("dang"); }); });
+  tha.addEventListener("drop", function (e) { nap(e.dataTransfer && e.dataTransfer.files); });
+
+  function tai() {
+    fetch("/ext/cbcc-hom-nay/api/tong-hop", { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(ve)
+      .catch(function () { $("loi").style.display = "block"; });
+  }
+  tai();
 })();
 </script>
 </body>
