@@ -1,7 +1,9 @@
 """CBCC OS - trang Hôm nay: việc sắp đến hạn, văn bản đến, thư mới trên một màn hình (/ext/cbcc-hom-nay/).
 
 Đọc là chính. Việc GHI duy nhất: nạp tệp văn bản đến người dùng thả vào trang (`nap_van_ban`), vào
-<brain>/sources/van-ban-den/<năm>/, sau khi kiểm tra đuôi, cỡ và dấu mật (tệp mật bị xóa ngay, không giữ).
+<brain>/sources/van-ban-den/<năm>/, sau khi kiểm tra đuôi, cỡ và dấu mật. Kiểm tra dấu mật chạy trên bản
+tạm NGOÀI brain: tệp mật không lúc nào nằm trong brain (đồng bộ git, lập chỉ mục không thể chạm tới nó).
+Giới hạn: bản scan, ảnh không có lớp chữ thì không đọc được dấu mật ở bước này; skill tiếp nhận kiểm tra lại.
 Trang không trích việc, không lập phiếu: nó đưa câu "Tiếp nhận văn bản đến: <tệp>" để người dùng dán cho
 Civi, skill dv-tiep-nhan-van-ban-den làm tiếp và chờ người dùng xác nhận như cũ. Nguồn:
 - Việc: Việc của tôi (<brain>/Javis/my-tasks.json), cùng luật "mở trong ngày" của `my_tasks.open_on`; quá hạn
@@ -17,6 +19,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -29,14 +32,21 @@ _NGAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _GIO = re.compile(r"^\d{2}:\d{2}$")
 
 
+_ANH_EM: dict = {}
+
+
 def _anh_em(ten: str):
-    """Nạp plugin cùng thư mục system/plugins (cbcc-an-toan, cbcc-ho-so), hoặc None."""
+    """Plugin cùng thư mục system/plugins (cbcc-an-toan, cbcc-ho-so), hoặc None. Nạp một lần rồi giữ, để
+    mỗi lần mở trang không phải nạp lại và bộ nhớ đệm phân loại tệp của cbcc-an-toan còn tác dụng."""
+    if ten in _ANH_EM:
+        return _ANH_EM[ten]
     tep = GOC.parent / ten / "plugin.py"
     if not tep.is_file():
         return None
     spec = importlib.util.spec_from_file_location(ten.replace("-", "_") + "_cho_hom_nay", tep)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
+    _ANH_EM[ten] = m
     return m
 
 
@@ -106,14 +116,18 @@ def van_ban_den(root, phan_loai=None) -> dict:
         phan_loai = at.phan_loai_tep if at else (lambda _p: "mat")
     md, tep_goc = [], []
     for p in goc.rglob("*"):
-        if not p.is_file() or any(x.startswith(".") for x in p.relative_to(goc).parts):
+        try:
+            if not p.is_file() or any(x.startswith(".") for x in p.relative_to(goc).parts):
+                continue
+            moc = p.stat().st_mtime
+        except OSError:          # tệp vừa bị xóa, đổi tên giữa lúc quét
             continue
         if p.suffix.lower() == ".md":
-            md.append(p)
+            md.append((p, moc))
         elif p.suffix.lower() in DUOI_GOC:
-            tep_goc.append(p)
+            tep_goc.append((p, moc))
     da_co = set()
-    for p in md:
+    for p, moc in md:
         da_co.add((p.parent, p.stem.lower()))
         muc = phan_loai(p)
         fm = _frontmatter(p) if muc != "mat" else {}
@@ -126,12 +140,12 @@ def van_ban_den(root, phan_loai=None) -> dict:
                               "trich_yeu": str(fm.get("trich_yeu") or "").strip() or p.stem,
                               "ngay_den": str(fm.get("ngay_den") or "").strip(),
                               "tep": p.relative_to(Path(str(root))).as_posix(),
-                              "_mtime": p.stat().st_mtime})
-    for p in tep_goc:
+                              "_mtime": moc})
+    for p, moc in tep_goc:
         if (p.parent, p.stem.lower()) in da_co or p.name.lower() in da_co:
             continue
         tep = p.relative_to(Path(str(root))).as_posix()
-        kq["cho"].append({"ten": p.name, "tep": tep, "cau": cau_nho_civi(tep), "_mtime": p.stat().st_mtime})
+        kq["cho"].append({"ten": p.name, "tep": tep, "cau": cau_nho_civi(tep), "_mtime": moc})
     for k in ("cho", "da_nhan"):
         kq[k].sort(key=lambda x: x["_mtime"], reverse=True)
         kq[k] = [{a: b for a, b in x.items() if a != "_mtime"} for x in kq[k][:TOI_DA]]
@@ -206,12 +220,21 @@ def _api_tong_hop(request, ctx):
 CO_TOI_DA = 25 * 1024 * 1024
 
 
+_TEN_CAM_WIN = {"CON", "PRN", "AUX", "NUL"} | {f"{a}{i}" for a in ("COM", "LPT") for i in range(1, 10)}
+
+
 def ten_an_toan(ten: str) -> str:
-    """Tên tệp gốc bỏ đường dẫn và ký tự lạ; giữ chữ có dấu, số, gạch, chấm. Rỗng nếu không còn gì."""
+    """Tên tệp gốc bỏ đường dẫn và ký tự lạ; giữ chữ có dấu, số, gạch, chấm. Rỗng nếu không còn gì.
+    Tên Windows dành riêng (CON, NUL, COM1...) được thêm tiền tố, vì bản cài Windows ghi thẳng ra đĩa."""
     ten = Path(str(ten or "").replace("\\", "/")).name.strip()
     ten = re.sub(r"[^\w.\- ]+", "", ten, flags=re.U).strip(" .")
     ten = re.sub(r"\s+", " ", ten)
-    return ten[:120]
+    goc, duoi = Path(ten).stem, Path(ten).suffix
+    if goc.split(".")[0].upper() in _TEN_CAM_WIN:
+        ten = "vb-" + ten
+    if len(ten) > 120:
+        ten = goc[:120 - len(duoi)].rstrip(" .") + duoi
+    return ten
 
 
 def cau_nho_civi(tep: str) -> str:
@@ -229,24 +252,31 @@ def nap_van_ban(root, ten: str, du_lieu: bytes, nam: int, phan_loai=None) -> dic
         return {"ok": False, "loi": "Tệp rỗng."}
     if len(du_lieu) > CO_TOI_DA:
         return {"ok": False, "loi": "Tệp lớn hơn 25 MB."}
-    thu_muc = Path(str(root)).joinpath(*THU_MUC_VB, str(int(nam)))
-    thu_muc.mkdir(parents=True, exist_ok=True)
-    dich, i = thu_muc / ten, 2
-    while dich.exists():
-        dich = thu_muc / f"{Path(ten).stem}-{i}{Path(ten).suffix}"
-        i += 1
-    dich.write_bytes(du_lieu)
     if phan_loai is None:
         at = _anh_em("cbcc-an-toan")
         phan_loai = at.phan_loai_tep if at else (lambda _p: "mat")
-    try:
-        muc = phan_loai(dich)
-    except Exception:  # noqa: BLE001 - không phân loại được thì đóng
-        muc = "mat"
+    # Phân loại trên bản tạm NGOÀI brain; chỉ tệp đã qua kiểm tra mới được ghi vào brain.
+    with tempfile.TemporaryDirectory(prefix="cbcc-nap-") as td:
+        tam = Path(td) / ten
+        tam.write_bytes(du_lieu)
+        try:
+            muc = phan_loai(tam)
+        except Exception:  # noqa: BLE001 - không phân loại được thì đóng
+            muc = "mat"
     if muc == "mat":
-        dich.unlink(missing_ok=True)
-        return {"ok": False, "loi": "Văn bản có dấu chỉ độ mật (hoặc không kiểm tra được): không nạp, đã xóa khỏi máy. "
+        return {"ok": False, "loi": "Văn bản có dấu chỉ độ mật (hoặc không kiểm tra được): không nạp, không lưu trên máy. "
                                     "Xử lý theo quy định bảo vệ bí mật nhà nước."}
+    thu_muc = Path(str(root)).joinpath(*THU_MUC_VB, str(int(nam)))
+    thu_muc.mkdir(parents=True, exist_ok=True)
+    dich, i = thu_muc / ten, 2
+    while True:
+        try:
+            with dich.open("xb") as f:      # "x": hai lần nạp cùng tên cùng lúc không ghi đè nhau
+                f.write(du_lieu)
+            break
+        except FileExistsError:
+            dich = thu_muc / f"{Path(ten).stem}-{i}{Path(ten).suffix}"
+            i += 1
     tep = dich.relative_to(Path(str(root))).as_posix()
     return {"ok": True, "tep": tep, "cau": cau_nho_civi(tep)}
 
@@ -258,7 +288,13 @@ async def _api_nap(request, ctx):
     except ValueError:
         pass
     from urllib.parse import unquote
-    du_lieu = await request.body()
+    phan, co = [], 0
+    async for khuc in request.stream():     # không tin content-length: dừng ngay khi vượt trần
+        co += len(khuc)
+        if co > CO_TOI_DA:
+            return {"ok": False, "loi": "Tệp lớn hơn 25 MB."}
+        phan.append(khuc)
+    du_lieu = b"".join(phan)
     return nap_van_ban(_root_trang(), unquote(request.headers.get("x-ten-tep") or ""), du_lieu, _hom_nay().year)
 
 

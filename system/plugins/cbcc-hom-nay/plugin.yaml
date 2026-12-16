@@ -6,7 +6,7 @@ description: Trang Hôm nay gom trên một màn hình việc sắp đến hạn
 description_en: "A Today page: tasks due within 3 days and overdue, incoming documents waiting or received, and new inbox items on one screen. Drop incoming files on the page to store them (secret ones are refused and deleted), then copy the sentence that asks Civi to process them. Secret documents already stored are only counted."
 author: CBCC OS
 enabled: true
-min_mode: readonly
+min_mode: safe
 page: ""
 tools: []
 hooks: []
