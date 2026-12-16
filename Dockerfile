@@ -35,9 +35,10 @@ ENV PYTHONUNBUFFERED=1 \
 
 # System deps: ca-certs (TLS), git (Claude tools), ripgrep (fast search used by
 # Claude's Grep), ffmpeg (edge-tts mp3), curl, tini (PID-1 reaper for the node
-# subprocesses Claude spawns).
+# subprocesses Claude spawns), libarchive13 (RAR/7z/TAR packages a Zalo user sends, read by
+# server/zalo_archive.py through ctypes; ZIP needs nothing extra).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl git ripgrep ffmpeg tini \
+        ca-certificates curl git ripgrep ffmpeg tini libarchive13 \
     && rm -rf /var/lib/apt/lists/*
 
 # Node 22 LTS from stage 1 (npm/npx are symlinks → recreate on PATH).

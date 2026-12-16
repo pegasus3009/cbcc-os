@@ -284,7 +284,7 @@ class IntakeTests(unittest.IsolatedAsyncioTestCase):
         fetch,answer=await self.transport(ev=self.batch('lớp 9 còn chỗ không ạ','file'),permission='suggest')
         fetch.assert_not_awaited();answer.assert_awaited_once()
         self.assertIn('lớp 9 còn chỗ không ạ',answer.call_args.args[0])
-        self.assertIn('không có quyền lưu file',answer.call_args.args[0])
+        self.assertIn('bot đang ở mức Chỉ đọc nên chưa mở được tệp',answer.call_args.args[0]);self.assertNotIn('Khách',answer.call_args.args[0])
 
     async def test_batched_stranger_file_dropped_text_kept(self):
         fetch,answer=await self.transport(ev=self.batch('chào','file'),changes={'sender_id':'stranger'})
