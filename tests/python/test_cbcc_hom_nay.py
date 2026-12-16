@@ -113,7 +113,9 @@ with tempfile.TemporaryDirectory() as td:
     h.CO_TOI_DA = 4
     check("quá cỡ bị từ chối", not h.nap_van_ban(root, "lon.pdf", b"12345", 2026, sach)["ok"])
     h.CO_TOI_DA = cu
-    km = h.nap_van_ban(root, "mat.pdf", b"%PDF", 2026, lambda _p: "mat")
+    thay = []
+    km = h.nap_van_ban(root, "mat.pdf", b"%PDF", 2026, lambda p: thay.append(p) or "mat")
+    check("phân loại chạy trên bản tạm ngoài brain", thay and root not in thay[0].parents, str(thay))
     check("văn bản mật: từ chối và xóa khỏi đĩa", not km["ok"] and not (root / "sources/van-ban-den/2026/mat.pdf").exists())
     kl = h.nap_van_ban(root, "hong.pdf", b"%PDF", 2026, lambda _p: 1 / 0)
     check("phân loại lỗi: coi như mật, xóa", not kl["ok"] and not (root / "sources/van-ban-den/2026/hong.pdf").exists())
@@ -150,8 +152,9 @@ class _Req:
         self.headers = {"x-ten-tep": ten, "content-length": str(len(du_lieu) if dai is None else dai)}
         self._b = du_lieu
 
-    async def body(self):
-        return self._b
+    async def stream(self):
+        for i in range(0, len(self._b), 3):
+            yield self._b[i:i + 3]
 
 
 with tempfile.TemporaryDirectory() as td:
@@ -164,9 +167,18 @@ with tempfile.TemporaryDirectory() as td:
         check("API nạp: giải mã tên tiếng Việt từ header", ka.get("tep", "").endswith("/Công văn 12.docx"), str(ka))
         kb = asyncio.run(h._api_nap(_Req("a.pdf", b"x", dai=h.CO_TOI_DA + 1), None))
         check("API nạp: content-length quá cỡ bị chặn trước khi đọc", not kb["ok"] and "25 MB" in kb["loi"])
+        cu = h.CO_TOI_DA
+        h.CO_TOI_DA = 5
+        kc = asyncio.run(h._api_nap(_Req("b.pdf", b"%PDF-123456", dai=0), None))
+        h.CO_TOI_DA = cu
+        check("API nạp: thân lớn hơn trần bị chặn dù content-length nói dối", not kc["ok"]
+              and not (Path(td) / "sources/van-ban-den").joinpath(str(h._hom_nay().year), "b.pdf").exists())
     finally:
         h._root_trang, h._anh_em = goc_root, goc_pl
 check("chưa có brain: không nạp", not h.nap_van_ban(None, "a.pdf", b"%PDF", 2026)["ok"])
+check("tên Windows dành riêng được thêm tiền tố", h.ten_an_toan("CON.pdf") == "vb-CON.pdf" and h.ten_an_toan("nul.docx") == "vb-nul.docx"
+      and h.ten_an_toan("Console.pdf") == "Console.pdf")
+check("tên quá dài: cắt phần tên, giữ đuôi", h.ten_an_toan("a" * 300 + ".pdf").endswith(".pdf") and len(h.ten_an_toan("a" * 300 + ".pdf")) == 120)
 check("tên an toàn bỏ ký tự lạ", h.ten_an_toan('a<b>:"c|d?.pdf') == "abcd.pdf" and h.ten_an_toan("Công văn số 1.docx") == "Công văn số 1.docx")
 
 check("chưa có brain: tổng hợp không lỗi", h.tong_hop(None, HOM_NAY)["so_viec"] == 0)
