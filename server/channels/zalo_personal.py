@@ -855,7 +855,9 @@ class Transport:
         if cfg.get("muc_quyen") not in ("auto", "full"):
             if chi_file:
                 return text, [], False
-            return text + "\n[Khách có gửi kèm file; bot này không có quyền lưu file nên không mở được.]", [], True
+            # Neutral wording: the sender can be the account's own officer writing from another nick, not a customer.
+            return text + ("\n[Có tệp gửi kèm; bot đang ở mức Chỉ đọc nên chưa mở được tệp. Nâng nhóm này lên "
+                           "Được ghi trên trang Chatbot để bot đọc được.]"), [], True
         # A group message that tags the account or replies to it is answered during the owner's yield when the
         # bot's yield time was set explicitly (0.172.0, see `xu_ly`), so its file must be downloaded too.
         goi_trong_nhuong = (meta.get("chat_type") == "group" and (meta.get("mentioned") or meta.get("reply_to_bot"))
