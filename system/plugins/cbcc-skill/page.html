@@ -57,8 +57,10 @@ pre.cau{white-space:pre-wrap;background:#F7F9FC;border:1px dashed var(--vien);bo
         <option value="chuyen-vi-tri-dat-o">Chuyển vị trí đất ở</option>
         <option value="dat-da-muc-dich">Đất sử dụng đa mục đích</option>
         <option value="khac">Thủ tục khác (tự đặt tên)</option>
+        <option value="ma">Theo mã thủ tục trong danh mục TTHC</option>
       </select>
       <div id="khungTen" class="an"><label for="tenKhac">Tên thủ tục</label><input type="text" id="tenKhac" placeholder="Ví dụ: Tách thửa, hợp thửa đất"></div>
+      <div id="khungMa" class="an"><label for="maTthc">Mã thủ tục</label><input type="text" id="maTthc" placeholder="Ví dụ: 1.001193 (tra bằng tool cbcc_tthc)"></div>
       <div class="hang" style="margin-top:14px"><button class="chinh" id="nutTao">Tạo từ khung</button></div>
       <div class="thongbao" id="tbTao"></div>
     </div>
@@ -102,9 +104,10 @@ pre.cau{white-space:pre-wrap;background:#F7F9FC;border:1px dashed var(--vien);bo
     }).catch(function () { $("ds").innerHTML = '<p class="mo">Không tải được danh sách.</p>'; });
   }
 
-  $("loai").onchange = function () { $("khungTen").className = $("loai").value === "khac" ? "" : "an"; };
+  $("loai").onchange = function () { $("khungTen").className = $("loai").value === "khac" ? "" : "an"; $("khungMa").className = $("loai").value === "ma" ? "" : "an"; };
   $("nutTao").onclick = function () {
-    gui("tao", { loai: $("loai").value, ten: $("tenKhac").value }).then(function (k) {
+    var theoMa = $("loai").value === "ma";
+    gui("tao", theoMa ? { loai: "", ma_tthc: $("maTthc").value.trim() } : { loai: $("loai").value, ten: $("tenKhac").value }).then(function (k) {
       if (!k.ok) { bao("tbTao", "loi", esc(k.loi) + (k.slug ? ' <button class="phu nho" id="moCo">Mở skill đã có</button>' : "")); if (k.slug) $("moCo").onclick = function () { moSkill(k.slug, 1); }; return; }
       bao("tbTao", "ok", "Đã tạo " + esc(k.slug) + ". Bắt đầu hoàn thiện từng bước."); taiDs(); moSkill(k.slug, 2);
     });

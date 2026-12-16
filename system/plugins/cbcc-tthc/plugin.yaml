@@ -1,0 +1,13 @@
+name: Danh mục thủ tục hành chính (CBCC OS)
+name_en: "Administrative procedure catalogue (CBCC OS)"
+slug: cbcc-tthc
+version: 0.1.0
+description: Tra danh mục thủ tục hành chính theo mã hoặc tên, biết cấp thực hiện (tỉnh, xã, vừa tỉnh vừa xã), quyết định công bố, dịch vụ công trực tuyến và skill trình ký theo lĩnh vực. Nạp bản danh mục mới và báo thay đổi. Bản kèm theo là danh mục TP.HCM cập nhật đến 10/10/2026.
+description_en: "Look up administrative procedures by code or name: which level handles them, the publishing decision, online service level and the matching signing-review skill. Import a new catalogue and report changes."
+author: CBCC OS
+enabled: true
+min_mode: readonly
+page: ""
+tools:
+  - cbcc_tthc
+hooks: []
