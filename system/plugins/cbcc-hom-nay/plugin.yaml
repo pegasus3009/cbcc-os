@@ -1,0 +1,12 @@
+name: Hôm nay (CBCC OS)
+name_en: "Today (CBCC OS)"
+slug: cbcc-hom-nay
+version: 0.1.0
+description: Trang Hôm nay gom trên một màn hình việc sắp đến hạn trong 3 ngày và việc quá hạn, văn bản đến chờ tiếp nhận và đã tiếp nhận, thư mới trong hòm thư. Chỉ đọc, không ghi gì; văn bản mật chỉ đếm, không hiện nội dung.
+description_en: "A Today page: tasks due within 3 days and overdue, incoming documents waiting or received, and new inbox items on one screen. Read-only; secret documents are only counted, never shown."
+author: CBCC OS
+enabled: true
+min_mode: readonly
+page: ""
+tools: []
+hooks: []

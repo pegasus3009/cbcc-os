@@ -1,5 +1,8 @@
 """CBCC OS - mặc định cho bản cài mới: ẩn connector bán hàng, quảng cáo, lập trình.
 
+Bộ màu CBCC OS (`bo-mau.css`, xanh hành chính, nền sáng): chép vào STATE_DIR/branding/theme.css, đường
+giao diện riêng mà lõi đã có (main.py `_inject_brand_theme`), nên không sửa tệp nào của dashboard.
+
 Kèm theo: tắt lời mời tự động "tặng sao cho Javis trên GitHub" (`settings.star_nudge.state = never`).
 Lời mời đó nói về dự án gốc Javis OS; với cán bộ dùng CBCC OS nó gây nhầm. Nút ủng hộ thủ công vẫn còn.
 
@@ -58,8 +61,48 @@ def ap_dung(state_dir, core_off=None, catalog_ids=None, config=None) -> list:
     return da_go
 
 
+TEP_BO_MAU = Path(__file__).resolve().parent / "bo-mau.css"
+DAU_BO_MAU = "/* cbcc-os-bo-mau"
+
+
+def dat_bo_mau(branding_dir) -> str:
+    """Chép bộ màu CBCC OS vào branding/theme.css (lõi tự nạp tệp này sau mọi stylesheet).
+
+    Chạy MỖI lần nạp plugin để bản mới của bộ màu tới được máy đã cài. Chỉ ghi khi chưa có tệp, hoặc tệp
+    đang có là bộ màu CBCC OS (dòng đầu `/* cbcc-os-bo-mau`); theme.css do người quản trị tự viết thì giữ
+    nguyên. Trả 'moi' | 'cap-nhat' | 'giu' | 'giu-cua-nguoi-dung'."""
+    moi = TEP_BO_MAU.read_text(encoding="utf-8")
+    dich = Path(str(branding_dir)) / "theme.css"
+    if dich.is_file():
+        cu = dich.read_text(encoding="utf-8", errors="replace")
+        if cu == moi:
+            return "giu"
+        if not cu.startswith(DAU_BO_MAU):
+            return "giu-cua-nguoi-dung"
+        kq = "cap-nhat"
+    else:
+        kq = "moi"
+    dich.parent.mkdir(parents=True, exist_ok=True)
+    tam = dich.with_suffix(".css.tmp")
+    tam.write_text(moi, encoding="utf-8")
+    tam.replace(dich)
+    return kq
+
+
+def _thu_muc_branding(state_dir) -> Path:
+    try:
+        import config  # noqa: PLC0415
+        return Path(config.BRANDING_DIR)
+    except Exception:  # noqa: BLE001
+        return Path(str(state_dir)) / "branding"
+
+
 def register(ctx):
     try:
         ap_dung(ctx.state_dir)
     except Exception as e:  # noqa: BLE001  - không bao giờ làm hỏng việc nạp plugin
         print(f"[cbcc-mac-dinh] {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        dat_bo_mau(_thu_muc_branding(ctx.state_dir))
+    except Exception as e:  # noqa: BLE001
+        print(f"[cbcc-mac-dinh] bo-mau: {type(e).__name__}: {e}", file=sys.stderr)

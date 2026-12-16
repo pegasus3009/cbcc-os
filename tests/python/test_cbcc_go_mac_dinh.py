@@ -13,6 +13,7 @@ from _paths import ROOT, SERVER  # noqa: E402,F401
 import importlib.util
 import json
 import sys
+import re
 import tempfile
 from pathlib import Path
 
@@ -65,6 +66,25 @@ with tempfile.TemporaryDirectory() as td:
     finally:
         core_off.STORE = goc
         core_off._cache.update(sig=None, data={})
+
+# ---- bộ màu CBCC OS (branding/theme.css) ----
+mau = m.TEP_BO_MAU.read_text(encoding="utf-8")
+check("bộ màu mở đầu bằng dấu nhận của CBCC OS", mau.startswith(m.DAU_BO_MAU))
+check("bộ màu chọn tông sáng cho máy chưa chọn (trong 4096 byte đầu, đúng khuôn lõi đọc)",
+      re.search(r"/\*\s*javis-default-mode:\s*light\s*\*/", mau[:4096]) is not None)
+check("bộ màu đặt màu chính xanh hành chính", "--accent-solid: #1F4E8C" in mau)
+check("bộ màu không có gạch dài", "—" not in mau)
+with tempfile.TemporaryDirectory() as td:
+    br = Path(td) / "branding"
+    check("chưa có theme.css: ghi mới", m.dat_bo_mau(br) == "moi" and (br / "theme.css").read_text(encoding="utf-8") == mau)
+    check("đã đúng bản: không ghi lại", m.dat_bo_mau(br) == "giu")
+    (br / "theme.css").write_text(m.DAU_BO_MAU + " v0 */\n:root{--accent:red}\n", encoding="utf-8")
+    check("bộ màu CBCC OS bản cũ: cập nhật", m.dat_bo_mau(br) == "cap-nhat"
+          and (br / "theme.css").read_text(encoding="utf-8") == mau)
+    (br / "theme.css").write_text(":root{--accent:#123456}\n", encoding="utf-8")
+    check("theme.css người quản trị tự viết: giữ nguyên", m.dat_bo_mau(br) == "giu-cua-nguoi-dung"
+          and (br / "theme.css").read_text(encoding="utf-8") == ":root{--accent:#123456}\n")
+    check("không để lại tệp tạm", not list(br.glob("*.tmp")))
 
 if fails:
     print(f"\nFAIL - test_cbcc_go_mac_dinh: {len(fails)} lỗi: {fails}")

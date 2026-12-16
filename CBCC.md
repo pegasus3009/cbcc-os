@@ -24,6 +24,8 @@ Trợ lý AI công vụ cho cán bộ, công chức, viên chức UBND xã, phư
 | Trợ lý theo vị trí công tác | Hồ sơ công vụ, bước 4: chọn 1 trong 25 vai trò khu vực công (khối Đảng, Chính quyền, MTTQ), tự gợi ý theo chức vụ cao nhất. Mỗi vai trò là một agent `vt-<mã>` trong gói `cbcc.vai-tro` của Civi Store | 0.2 |
 | Trang hồ sơ: An toàn dữ liệu | Hiện model đang dùng, cảnh báo dữ liệu đi ra máy chủ nhà cung cấp, nút ghi nhận phê duyệt / bỏ phê duyệt | 0.2 |
 | Plugin `cbcc-skill` | **Xưởng skill thẩm định** `/ext/cbcc-skill/`: tạo skill thẩm định hồ sơ từ 4 khung (cấp GCN lần đầu, chuyển mục đích, chuyển vị trí đất ở, đất đa mục đích) hoặc thủ tục tự đặt tên, hoàn thiện 9 bước có "Nhờ Civi gợi ý", lưu và khôi phục phiên bản, cảnh báo căn cứ hết hiệu lực. Tool `cbcc_skill`: gợi ý skill rồi hỏi người dùng chọn trước khi thẩm định, vá skill khi người dùng sửa kết luận (chỉ ghi khi họ đồng ý), đề xuất lên Civi Store (ẩn dữ liệu cá nhân, đóng zip, người dùng tự gửi, Admin duyệt) | 0.2 |
+| Plugin `cbcc-hom-nay` | **Trang Hôm nay** `/ext/cbcc-hom-nay/`: việc đến hạn trong 3 ngày và quá hạn, văn bản đến chờ tiếp nhận (tệp trong `sources/van-ban-den/` chưa có phiếu) và đã tiếp nhận, thư mới trong hòm thư. Chỉ đọc; văn bản mật chỉ đếm | 0.2 |
+| Bộ màu | Xanh hành chính #1F4E8C, nền sáng xám xanh (Javis: cam). Plugin `cbcc-mac-dinh` chép `bo-mau.css` vào `branding/theme.css` (đường giao diện riêng lõi đã có); `theme.css` người quản trị tự viết thì giữ nguyên | 0.2 |
 | Kernel `CLAUDE.md` | Trợ lý công vụ Civi: NGUỒN → QUY TRÌNH → SẢN PHẨM, Phiếu tự kiểm tra, không tự gửi, tự ban hành, không bịa số hiệu; bỏ phần trợ lý kinh doanh | 0.2 |
 
 Danh sách file của Javis bị sửa: [UPSTREAM.md](UPSTREAM.md).
@@ -40,6 +42,7 @@ Hoặc tải `CBCCOS-Setup.exe` ở trang Releases.
 **Sau khi cài:**
 1. Trình cài đặt lần đầu: đặt tài khoản, chọn mô hình AI, bấm "Tiếp: khai báo hồ sơ công vụ".
 2. Khai báo hồ sơ 6 bước. Sửa lại bất cứ lúc nào tại `/ext/cbcc-ho-so/` hoặc trang Plugin, nút "Mở trang".
+   Mỗi sáng mở **Hôm nay** (`/ext/cbcc-hom-nay/`) để xem việc sắp đến hạn, văn bản đến, thư mới.
 3. Kho cài đặt: cài gói **CBCC OS cơ bản**.
 4. Thẩm định hồ sơ: cài gói **Thẩm định hồ sơ NN&MT** ở Kho cài đặt, hoặc dựng skill cho loại hồ sơ của mình ở **Xưởng skill thẩm định** (`/ext/cbcc-skill/`).
 5. Kết nối Zalo bằng **tài khoản phụ**, giữ mức Chỉ đọc. Khai báo nhóm công việc trong `<brain>/Javis/cbcc/zalo-guard.json`:
