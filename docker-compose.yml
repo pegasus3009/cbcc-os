@@ -38,6 +38,7 @@ services:
       # trước sẽ tạo được admin - phải tạo ngay sau khi deploy. Vào được rồi nên bật 2FA.
       JAVIS_ADMIN_USER: ${JAVIS_ADMIN_USER:-}
       JAVIS_ADMIN_PASSWORD: ${JAVIS_ADMIN_PASSWORD:-}
+      VIETMAP_API_KEY: ${VIETMAP_API_KEY:-}
     ports:
       # Cổng MÁY CHỦ lấy từ biến (trong container vẫn luôn là 7777). Bản thứ hai đặt
       # JAVIS_HOST_PORT=7778 là hết đụng cổng.

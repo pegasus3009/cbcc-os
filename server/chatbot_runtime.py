@@ -44,6 +44,7 @@ import channels
 import chat_files
 import chatbot_doc_tools
 import bot_images
+import bot_place_lookup
 import bot_reaction
 import bot_private_reply
 import bot_split
@@ -3032,48 +3033,52 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False):
                   file=sys.stderr)
             return {"text": "", "files": [], "im_lang": True}
         _compose_started(on_compose)
-        # The look at the customer's profile picture (customer_avatar.py) runs while the documents are searched, so a
-        # new customer's first reply rarely waits for it.
-        avatar_task = asyncio.ensure_future(avatar_hint(cfg, meta))
-
-        # Tra tài liệu TRƯỚC rồi nhét vào prompt, thay vì trông vào việc model tự chịu mở file.
-        # Lượt Tự đánh giá đã tra ở trên rồi, dùng lại kết quả đó chứ không quét đĩa lần hai.
-        if tl is None:
-            tl = await _tra_tai_lieu(bot_id, cfg, text, doc_scope)
-        cfg["_tai_lieu"] = tl
-        cfg["_kenh_luot"] = kenh_luot
-        # Several short messages (issue #1833): the capability table of bot_split decides, for the hint and the join below.
         split_here = bot_split.splits(kenh_luot, chat_id)
-        cfg["_split"] = split_here
-        cfg["_tu_dong"] = tu_dong
-        cfg["_bao_chu"] = chatbot_tu_dong.private_escalation(cfg, meta or {})
-        cfg["_zalo_labels"] = list((meta or {}).get("zalo_labels") or [])
-        cfg["_ngu_canh_nhom"] = ngu_canh_nhom(meta, kenh_luot, aid_luot)
-        cfg["_customer_profile"] = customer_profile(cfg, meta)
-        cfg["_avatar_hint"] = await avatar_task
-        cfg["_chat_rules"] = chat_rules(cfg, meta)
-        cfg["_ad_context"] = ad_context(cfg, meta)
-        cfg["_ngu_canh_plugin"] = await plugin_context(cfg, meta or {}, kenh_luot, aid_luot)
-        # Trong nhóm Zalo cá nhân cả nhóm dùng CHUNG một mạch hội thoại (khoá theo nhóm), nên
-        # model phải biết ai đang nói. Telegram giữ nguyên như cũ.
-        text_engine = text
-        if kenh_luot == "zalo_personal" and (meta or {}).get("chat_type") == "group":
-            ten_nguoi = str((meta or {}).get("user_name") or "").strip()
-            if ten_nguoi:
-                text_engine = f"[{ten_nguoi}] {text}"
-        cfg.pop("_anh_loi", None)
-        text_engine, cfg["_anh"] = await anh_cho_bot(text_engine, gan_anh_cho(bot_id, meta, text), cfg)
-        if (meta or {}).get("ghi_chu_dau"):
-            # Lượt nối tiếp một câu trả lời đã bỏ (0.172.0): ghi chú chỉ cho model, không vào Hộp thư hay nhật ký.
-            text_engine = str(meta["ghi_chu_dau"]) + "\n" + text_engine
-        if str((meta or {}).get("attached_data") or "").strip():
-            # Fenced data from the caller's server (internal API `context`): for the model only, never the inbox or log.
-            text_engine = attached_data_block(meta["attached_data"]) + "\n" + text_engine
-
-        # Bản ghi truyền xuống lõi phải có brain và slug - lõi dựa vào đó để đổi brain, đổi
-        # khoá phiên và đổi nhãn kênh.
+        place_reply = None
         try:
-            out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)
+            place_reply = await bot_place_lookup.reply(cfg, meta, kenh_luot, text)
+            if place_reply is None:
+                # Look up the avatar in parallel with document search for normal assistant turns.
+                avatar_task = asyncio.ensure_future(avatar_hint(cfg, meta))
+                # Tra tài liệu TRƯỚC rồi nhét vào prompt, thay vì trông vào việc model tự chịu mở file.
+                # Lượt Tự đánh giá đã tra ở trên rồi, dùng lại kết quả đó chứ không quét đĩa lần hai.
+                if tl is None:
+                    tl = await _tra_tai_lieu(bot_id, cfg, text, doc_scope)
+                cfg["_tai_lieu"] = tl
+                cfg["_kenh_luot"] = kenh_luot
+                cfg["_split"] = split_here
+                cfg["_tu_dong"] = tu_dong
+                cfg["_bao_chu"] = chatbot_tu_dong.private_escalation(cfg, meta or {})
+                cfg["_zalo_labels"] = list((meta or {}).get("zalo_labels") or [])
+                cfg["_ngu_canh_nhom"] = ngu_canh_nhom(meta, kenh_luot, aid_luot)
+                cfg["_customer_profile"] = customer_profile(cfg, meta)
+                cfg["_avatar_hint"] = await avatar_task
+                cfg["_chat_rules"] = chat_rules(cfg, meta)
+                cfg["_ad_context"] = ad_context(cfg, meta)
+                cfg["_ngu_canh_plugin"] = await plugin_context(cfg, meta or {}, kenh_luot, aid_luot)
+                # Trong nhóm Zalo cá nhân cả nhóm dùng CHUNG một mạch hội thoại (khoá theo nhóm), nên
+                # model phải biết ai đang nói. Telegram giữ nguyên như cũ.
+                text_engine = text
+                if kenh_luot == "zalo_personal" and (meta or {}).get("chat_type") == "group":
+                    ten_nguoi = str((meta or {}).get("user_name") or "").strip()
+                    if ten_nguoi:
+                        text_engine = f"[{ten_nguoi}] {text}"
+                cfg.pop("_anh_loi", None)
+                text_engine, cfg["_anh"] = await anh_cho_bot(text_engine, gan_anh_cho(bot_id, meta, text), cfg)
+                if (meta or {}).get("ghi_chu_dau"):
+                    # Lượt nối tiếp một câu trả lời đã bỏ (0.172.0): ghi chú chỉ cho model, không vào Hộp thư hay nhật ký.
+                    text_engine = str(meta["ghi_chu_dau"]) + "\n" + text_engine
+                if str((meta or {}).get("attached_data") or "").strip():
+                    # Fenced data from the caller's server (internal API `context`): for the model only, never the inbox or log.
+                    text_engine = attached_data_block(meta["attached_data"]) + "\n" + text_engine
+
+                # Bản ghi truyền xuống lõi phải có brain và slug - lõi dựa vào đó để đổi brain, đổi
+                # khoá phiên và đổi nhãn kênh.
+                out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)
+            else:
+                out, tl = place_reply, {}
+                if out.get("im_lang"):
+                    return out
         except Exception as e:
             print(f"[chatbot {bot_id}] {type(e).__name__}: {e}", file=sys.stderr)
             if (meta or {}).get("member_join"):
@@ -3301,7 +3306,7 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False):
         # Mức "Đọc tài liệu": phần tra sẵn trống KHÔNG có nghĩa là bí, vì bot tự mở tài liệu sau đó. Lấy nó làm
         # dấu hiệu thì mọi câu khách gõ khác chữ đều thành "bí" dù bot đã trả lời đúng, và người trực bị gọi oan.
         bi = bool(loi_ky_thuat) or _co_bi(dap) or (
-            cfg.get("nguon_tra_loi") == "tai_lieu" and not tl.get("co")
+            place_reply is None and cfg.get("nguon_tra_loi") == "tai_lieu" and not tl.get("co")
             and str(cfg.get("muc_quyen") or "").strip().lower() != chatbot_doc_tools.MODE)
 
         khoa = (bot_id, chat_id)
