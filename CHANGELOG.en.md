@@ -8,6 +8,12 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.709.0] - 2026-12-16
+### Added
+- **Today page** (`/ext/cbcc-hom-nay/`, opened from the Plugins page): tasks due within 3 days and overdue, incoming documents waiting in `sources/van-ban-den/`, documents received, and new inbox items on one screen. A task opens on the Tasks page. Read-only; secret documents are only counted.
+### Improved
+- **CBCC OS colour theme**: civil-service blue on a light grey-blue background instead of the orange Javis tone. Applied through the operator theme (`branding/theme.css`), no dashboard file is edited. A `theme.css` the operator wrote is kept.
+
 ## [0.708.0] - 2026-12-16
 ### Added
 - **Look up places in Zalo with VIETMAP.** Bot owners can use `/gan` to find places or venues near a public landmark. Set the Services key via `VIETMAP_API_KEY`.
