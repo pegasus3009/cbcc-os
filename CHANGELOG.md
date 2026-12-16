@@ -6,6 +6,12 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.709.0] - 2026-12-16
+### Thêm mới
+- **Trang Hôm nay** (`/ext/cbcc-hom-nay/`, mở từ trang Plugin): một màn hình gom việc đến hạn trong 3 ngày và việc quá hạn, văn bản đến chờ tiếp nhận trong `sources/van-ban-den/`, văn bản đã tiếp nhận, thư mới trong hòm thư. Bấm một việc là mở đúng việc đó ở trang Việc. Trang chỉ đọc; văn bản mật chỉ đếm, không hiện số ký hiệu, trích yếu.
+### Cải thiện
+- **Bộ màu CBCC OS**: xanh hành chính, nền sáng xám xanh thay cho tông cam của Javis. Áp tự động qua giao diện riêng (`branding/theme.css`), không sửa tệp nào của dashboard. Ai đã tự viết `theme.css` thì được giữ nguyên.
+
 ## [0.708.0] - 2026-12-16
 ### Thêm mới
 - **Tra địa điểm trên Zalo bằng VIETMAP.** Chủ bot dùng `/gan` để tìm địa chỉ hoặc quán gần một mốc công cộng. Cài khóa Services qua biến môi trường `VIETMAP_API_KEY`.
