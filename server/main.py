@@ -10472,9 +10472,7 @@ _ORG_BODY_ROWS = {   # path -> (kind, id field, required): rows named in the que
     "/my-tasks/project/delete": ("my_tag", "id", True),
     **{f"/reminders/{x}": ("reminder", "id", True) for x in (
         "cancel", "update", "pause", "skip", "stop", "delete", "move")},
-    # A chat id the page minted for a new chat is not a row yet: only an existing one is checked.
-    "/chat": ("session", "session", False),
-    "/chat/stream": ("session", "session", False),
+    # /chat and /chat/stream: `session` is a CLI key, not a stored chat id; see _cli_sess_key and _cli_checks.
 }
 _ORG_PATH_ROWS = {"sessions": "session", "projects": "project"}   # /<prefix>/<id>/...: the id in the path
 _ORG_PATH_LITERALS: dict = {}   # prefix -> fixed second segments (/sessions/search...), read from the routes once
@@ -10509,7 +10507,10 @@ def _org_row_folder(stored) -> str:
 
 def _org_row_ok(kind: str, rid: str, write: bool, fields: dict, user=None):
     """True: the row exists in a brain the caller (`user`, else the request's) may use. False: another person's, or
-    (per-brain stores) not there. None: no such row (a chat or project id nobody has used)."""
+    (per-brain stores) not there. None: no such row (a chat or project id nobody has used).
+
+    `fields` (per-brain stores): every value of brain / from_brain the request carries, query and body alike; the row
+    must be in each of them, so a route reading one copy can never act on a brain the guard did not check."""
     u = user if user is not None else org_scope.CURRENT.get()
     if kind in ("session", "project", "kanban"):
         if kind == "session":
@@ -10524,67 +10525,80 @@ def _org_row_ok(kind: str, rid: str, write: bool, fields: dict, user=None):
         if not row:
             return None
         return org_scope.may_use(u, _org_row_folder(stored), write=write)
-    # Per-brain stores: the row must be in the brain the request names (resolved for this caller, may raise).
-    brain = str(fields.get("from_brain") or fields.get("brain") or "brain")
+    named = [str(b) for b in (fields.get("brain") or []) + (fields.get("from_brain") or []) if str(b or "").strip()]
+    # Per-brain stores read through the scoped resolver (a brain this caller may not use raises, or reads as empty).
     if kind == "my_task":
-        return any(t.get("id") == rid for t in my_tasks_feature.load(brain).get("tasks", []))
+        return all(any(t.get("id") == rid for t in my_tasks_feature.load(b).get("tasks", []))
+                   for b in (named or ["brain"]))
     if kind == "my_tag":
-        return any(x.get("id") == rid for x in my_tasks_feature.load(brain).get("projects", []))
+        return all(any(x.get("id") == rid for x in my_tasks_feature.load(b).get("projects", []))
+                   for b in (named or ["brain"]))
     # reminder: /reminders/stop names no brain, so the caller's own brain (and kho-chung for an editor) is searched.
-    # reminders._load reads through the scoped resolver and answers "none" for a brain this caller may not use.
-    if fields.get("brain") or fields.get("from_brain"):
-        brains = [brain]
-    else:
-        brains = ["brain"] + ([org_scope.KHO] if (u or {}).get("is_editor") else [])
+    if named:
+        return all(any(r.get("id") == rid for r in reminders_feature._load(b).get("reminders", [])) for b in named)
+    brains = ["brain"] + ([org_scope.KHO] if (u or {}).get("is_editor") else [])
     return any(r.get("id") == rid for b in brains for r in reminders_feature._load(b).get("reminders", []))
 
 
 async def _org_fields(request, names) -> dict:
-    """The named fields of a request: query string first, then a JSON or form body (read once; Starlette hands the
-    same body to the route)."""
-    out = {n: request.query_params.get(n) for n in names if request.query_params.get(n) is not None}
-    if request.method in ("GET", "HEAD") or all(n in out for n in names):
-        return out
-    ct = str(request.headers.get("content-type") or "").lower()
-    try:
-        if "json" in ct:
-            data = json.loads((await request.body()) or b"null")
-            if isinstance(data, dict):
-                out.update({n: str(data.get(n) or "") for n in names if n not in out and data.get(n) is not None})
-        elif "form" in ct:
-            await request.body()
-            form = await request.form()
-            out.update({n: str(form.get(n) or "") for n in names if n not in out and form.get(n) is not None})
-    except Exception:  # noqa: BLE001 - an unreadable body is the route's to refuse
-        pass
-    return out
+    """EVERY value of each named field, from the query string AND the body (JSON or form, read once; Starlette hands
+    the same body to the route): {name: [values]}. A route may read either copy, so the guard checks them all."""
+    out = {n: list(request.query_params.getlist(n)) for n in names}
+    if request.method not in ("GET", "HEAD"):
+        ct = str(request.headers.get("content-type") or "").lower()
+        try:
+            if "json" in ct:
+                data = json.loads((await request.body()) or b"null")
+                if isinstance(data, dict):
+                    for n in names:
+                        v = data.get(n)
+                        if isinstance(v, list):
+                            out[n] += [str(x) for x in v if x is not None]
+                        elif v is not None:
+                            out[n].append(str(v))
+            elif "form" in ct:
+                await request.body()
+                form = await request.form()
+                for n in names:
+                    out[n] += [str(x) for x in form.getlist(n) if isinstance(x, str)]
+        except Exception:  # noqa: BLE001 - an unreadable body is the route's to refuse
+            pass
+    return {n: v for n, v in out.items() if v}
 
 
 async def _org_row_guard(request):
-    """None = go on; else the 404/403 for a row (by id) the caller may not use. Organization mode, non-admins only."""
+    """None = go on; else the 404/403 for a row (by id) the caller may not use. Organization mode, non-admins only.
+    Every copy of an id field (query and body, repeated fields) must pass, and a required id that is absent or empty
+    in some copy is not let through on the strength of another copy."""
     if not org_scope.confined():
         return None
     path = request.scope.get("path") or ""
     write = request.method not in ("GET", "HEAD")
     checks = []   # (kind, id, required)
     parts = path.split("/")
+    new_chat_ok = parts[1:2] == ["sessions"] and parts[3:] == ["project"]
     if len(parts) > 2 and parts[1] in _ORG_PATH_ROWS and parts[2] and parts[2] not in _org_path_literals(parts[1]):
         # A chat id the page minted is not a row until its first message: only that one route may meet it unknown.
-        checks.append((_ORG_PATH_ROWS[parts[1]], parts[2], not (parts[1] == "sessions" and parts[3:] == ["project"])))
+        checks.append((_ORG_PATH_ROWS[parts[1]], parts[2], not new_chat_ok))
     spec = _ORG_BODY_ROWS.get(path)
     names = [spec[1], "brain", "from_brain", "to_brain"] if spec else []
-    if parts[1:2] == ["sessions"] and parts[3:] == ["project"]:
+    if new_chat_ok:
         names.append("project_id")
     fields = await _org_fields(request, names) if names else {}
     if spec:
-        checks.append((spec[0], str(fields.get(spec[1]) or ""), spec[2]))
-    if fields.get("project_id"):
-        checks.append(("project", fields["project_id"], True))
+        ids = fields.get(spec[1]) or [""]
+        checks += [(spec[0], str(v or ""), spec[2]) for v in ids]
+    checks += [("project", v, True) for v in fields.get("project_id") or [] if v]
     try:
-        if fields.get("to_brain"):
-            _brain_root_w(fields["to_brain"])   # moving a row INTO a brain is a write there
+        for tb in fields.get("to_brain") or []:
+            _brain_root_w(tb)   # moving a row INTO a brain is a write there
+        for b in (fields.get("brain") or []) + (fields.get("from_brain") or []):
+            if str(b or "").strip():
+                _brain_root(b)   # every copy of the brain must be one this caller may use (write for non-GET)
         for kind, rid, required in checks:
             if not rid:
+                if required and spec and kind == spec[0]:
+                    return _org_not_found()
                 continue
             ok = await asyncio.to_thread(_org_row_ok, kind, rid, write, fields)
             if ok is False or (ok is None and required):
@@ -29631,6 +29645,8 @@ def _tg_brain(chat_id):
             return p
         _TG_BRAIN_MAP.pop(key, None)   # brain đã biến mất → dọn, khỏi kẹt
         _tg_save_brain_map()
+    if org_scope.confined():   # organization mode: a staff or viewer turn with no brain chosen is in its own brain
+        return "brain"
     return _read_loop_config().get("brain", "brain")
 
 
@@ -34491,6 +34507,13 @@ def _cli_sess_key(session: str) -> str:
     # Bỏ dấu chấm khỏi tập cho phép: id phiên không cần nó, mà cho phép thì chuỗi ".." đi
     # thẳng vào khoá và vào nhật ký. Chặn ở đây rẻ hơn tin rằng mọi chỗ dùng khoá đều an toàn.
     raw = "".join(ch for ch in str(session or "").strip() if ch.isalnum() or ch in "-_")[:64]
+    u = org_scope.CURRENT.get()
+    if org_scope.confined(u):
+        # Organization mode: the RAM session, its brain and its stored chat (_TG_SESS, _TG_SID_MAP) are per account.
+        # The same `session` value from two people is two sessions; `:` never survives the filter above, so no value
+        # can name another account's key.
+        uid = "".join(ch for ch in str(u.get("id") or "") if ch.isalnum() or ch in "-_")
+        return f"cli:{uid}:" + (raw or "default")
     return "cli:" + (raw or "default")
 
 
@@ -34627,6 +34650,13 @@ def _cli_checks(message: str, brain: str, session: str, agent: str, project: str
     ag, error = _cli_agent(brain, session, agent)
     if error:
         return None, "", JSONResponse({"ok": False, "error": error}, status_code=400)
+    if org_scope.confined():
+        # Organization mode: the chat this account's key already maps to must still be one it may write in.
+        key = _cli_sess_key(session)
+        for k in (key, key + (f"@{ag['slug']}" if ag else "")):
+            sid = _TG_SID_MAP.get(k)
+            if sid and _org_row_ok("session", sid, True, {}) is False:
+                return None, "", _org_not_found()
     pid, error = _cli_project(brain, session, project, agent=ag)
     if error:
         return None, "", JSONResponse({"ok": False, "error": error}, status_code=400)

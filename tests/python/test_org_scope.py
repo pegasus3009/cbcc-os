@@ -469,6 +469,150 @@ def test_live_events_filtered():
     check("an admin page gets every chat", len(got["admin"]) == 2)
 
 
+def test_query_body_conflict():
+    """A route reads its id from the body; the guard must check every copy, not just the query string's."""
+    lt = main.tasks_feature.enqueue(LAN_DIR, "lan job 2", "lan job 2")
+    before = main.tasks_feature.store.get_task(ROWS["kanban"])
+    for route in ("/kanban/task/followup", "/kanban/task/answer"):
+        r = STAFF.post(route, params={"id": lt, "brain": ""}, data={"id": ROWS["kanban"], "brain": "", "text": "x",
+                                                                    "answer": "x"})
+        check(f"{route}: own id in the query, minh's in the body -> 404", r.status_code == 404)
+    after = main.tasks_feature.store.get_task(ROWS["kanban"])
+    check("minh's job unchanged", (after or {}).get("status") == (before or {}).get("status")
+          and (after or {}).get("updated_at") == (before or {}).get("updated_at"))
+    main.reminders_feature._save(LAN_DIR, {"reminders": [{"id": "rem-lan-1", "status": "pending", "text": "lan",
+                                                         "due_at": time.time() + 3600, "mode": "notify"}]})
+    r = STAFF.post("/reminders/stop", params={"id": "rem-lan-1"}, data={"id": ROWS["reminder"]})
+    check("/reminders/stop: own id in the query, minh's in the body -> 404", r.status_code == 404)
+    r = STAFF.post("/reminders/stop", data=[("id", "rem-lan-1"), ("id", ROWS["reminder"])])
+    check("/reminders/stop: a repeated id field with minh's -> 404", r.status_code == 404)
+    lp = STAFF.post("/projects", data={"name": "lan proj 2", "brain": "brain"}).json()["id"]
+    store = main.get_store()
+    own_sid = store.create_session(brain=main._brain_key(LAN_DIR), engine="cli", channel="web")
+    r = STAFF.post(f"/sessions/{own_sid}/project", params={"project_id": lp}, data={"project_id": ROWS["project"]})
+    check("/sessions/{own}/project: own project in the query, minh's in the body -> 404", r.status_code == 404
+          and (store.get_session(own_sid) or {}).get("project_id") != ROWS["project"])
+    r = STAFF.post("/my-tasks/update", params={"id": "x"}, json={"brain": "brain", "id": ROWS["my_task"], "title": "y"})
+    check("/my-tasks/update: minh's id in the JSON body -> 404", r.status_code == 404)
+    r = STAFF.post("/kanban/task/move", params={"brain": "brain"}, data={"id": ROWS["kanban"], "brain": MINH_DIR,
+                                                                         "status": "ready"})
+    check("/kanban/task/move: own brain in the query, minh's in the body -> 403", r.status_code == 403)
+
+
+def test_cli_key_per_account():
+    """/chat `session` is a CLI key in install-wide maps: in organization mode each account has its own."""
+    seen = []
+    orig = main._tg_answer
+
+    async def stub(message, meta=None, **kw):
+        key = (meta or {}).get("chat_id")
+        seen.append((key, os.path.realpath(main._brain_root(main._tg_brain(key)))))
+        return {"text": "ok", "files": []}
+    main._tg_answer = stub
+    try:
+        r1 = STAFF.post("/chat", data={"message": "hi", "session": "shared", "brain": ""})
+        r2 = MINH_CL.post("/chat", data={"message": "hi", "session": "shared", "brain": ""})
+        check("lan and minh each get a turn", r1.status_code == 200 and r2.status_code == 200 and len(seen) == 2)
+        if len(seen) == 2:
+            check("the same session value is two keys", seen[0][0] != seen[1][0])
+            check("lan's turn runs in lan's brain, minh's in minh's",
+                  seen[0][1] == os.path.realpath(LAN_DIR) and seen[1][1] == os.path.realpath(MINH_DIR))
+        with_user = _with(ou.get(LAN["id"]), lambda: main._cli_sess_key("shared"))
+        main._TG_SID_MAP[with_user] = ROWS["session"]
+        try:
+            n = len(seen)
+            r = STAFF.post("/chat", data={"message": "hi", "session": "shared", "brain": ""})
+            check("a CLI key mapped to minh's chat -> 404, no turn", r.status_code == 404 and len(seen) == n)
+        finally:
+            main._TG_SID_MAP.pop(with_user, None)
+        check("an admin's key is unchanged", _with(ou.first_admin(), lambda: main._cli_sess_key("shared")) == "cli:shared")
+    finally:
+        main._tg_answer = orig
+
+
+class _ScriptedWS:
+    def __init__(self, payloads, cookie, tail=1.5):
+        self._payloads = [json.dumps(p) for p in payloads]
+        self.cookies = {"javis_session": cookie}
+        self.sent = []
+        self._tail = tail
+        self.client = None
+        self.headers = {}
+
+    async def accept(self):
+        pass
+
+    async def close(self, code=None):
+        pass
+
+    async def send_text(self, value):
+        self.sent.append(json.loads(value))
+
+    async def receive_text(self):
+        import asyncio
+        from fastapi import WebSocketDisconnect
+        if self._payloads:
+            return self._payloads.pop(0)
+        await asyncio.sleep(self._tail)
+        raise WebSocketDisconnect()
+
+
+def test_ws_own_new_chat_live():
+    """lan's own NEW chat over /ws in organization mode: the ack, the answer and turn_done reach her page."""
+    import asyncio
+    from types import SimpleNamespace
+    import chat_runtime
+    saved = {}
+
+    def patch(obj, name, val):
+        saved[(obj, name)] = getattr(obj, name)
+        setattr(obj, name, val)
+
+    async def nothing(*_a, **_k):
+        return None
+
+    async def no_compact(*_a, **_k):
+        return False
+
+    async def fake_stream(*_a, **_k):
+        async def events():
+            await asyncio.sleep(0.02)
+            yield {"type": "text", "content": "answer for lan"}
+        return events()
+    async def fake_or(*_a, **_k):
+        await asyncio.sleep(0.02)
+        yield {"type": "text", "content": "answer for lan"}
+    patch(main.engine, "openrouter_stream", fake_or)
+    patch(main, "_CHAT_RUNTIME", chat_runtime.ChatRuntime())
+    patch(main, "_chat_provider", lambda _cfg: ("openrouter", "api", "test-key", "test-model"))
+    patch(main, "_reasoning_level", lambda _cfg: "off")
+    patch(main, "build_system_prompt", lambda _brain, **_kw: "system")
+    patch(main.channel_context, "build_channel_block", lambda *a, **k: "")
+    patch(main, "claude_engine", lambda **_kw: SimpleNamespace(session_id=None))
+    patch(main, "log_conversation", lambda *a, **k: None)
+    patch(main.usage_store, "record", lambda *a, **k: None)
+    patch(main, "_schedule_cancel_action", nothing)
+    patch(main, "_api_stream_mcp", fake_stream)
+    patch(main.compaction, "maybe_compact", no_compact)
+    patch(main.learn_feature, "enqueue", nothing)
+    try:
+        ws = _ScriptedWS([{"message": "xin chao", "brain": "brain", "session_id": "lan-new-chat-1",
+                           "client_msg_id": "c-lan-1"}], STAFF.cookies.get("javis_session"))
+        asyncio.run(main.websocket_endpoint(ws))
+    finally:
+        for (obj, name), val in saved.items():
+            setattr(obj, name, val)
+    mine = [f for f in ws.sent if f.get("session_id") == "lan-new-chat-1"]
+    kinds = [f.get("type") for f in mine]
+    check(f"lan's new chat: chat_ack, the answer and turn_done reach her page ({kinds})",
+          "chat_ack" in kinds and "turn_done" in kinds
+          and any(f.get("type") in ("stream", "response") and "answer for lan" in str(f.get("content") or "")
+                  for f in mine))
+    row = main.get_store().get_session("lan-new-chat-1")
+    check("...and the chat is stored in lan's brain", row is not None
+          and os.path.realpath(main._brain_root_legacy(row.get("brain"))) == os.path.realpath(LAN_DIR))
+
+
 def _with(user, fn):
     tok = org_scope.CURRENT.set(user)
     try:
@@ -482,7 +626,7 @@ setup_org()
 for fn in (test_own_brain_ok, test_brain_spellings_denied, test_brain_file_route_open, test_kho_chung_read_only_for_staff,
            test_listings_filtered, test_admin_unrestricted, test_generated_brain_routes, test_resolve_brain_unit,
            setup_rows, test_by_id_path_routes, test_by_id_body_routes, test_projects_listing_and_order, test_ws_by_id,
-           test_live_events_filtered):
+           test_live_events_filtered, test_query_body_conflict, test_cli_key_per_account, test_ws_own_new_chat_live):
     try:
         fn()
     except Exception as e:  # noqa: BLE001 - report and go on: one crash must not hide the other checks
