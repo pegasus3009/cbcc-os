@@ -61,6 +61,7 @@ import channel_context   # bóc khối JAVIS_* trước khi gửi Telegram - kê
 import once_ledger       # outside actions of one firing run once, across retries (0.238.0)
 import work_log          # one line per finished run, for the Tasks page stats (0.428.0)
 import turn_context
+import org_scope        # organization mode: a staff account's reminder runs as that account
 import memory_control   # #1165: background writers are not stamped with a chat source
 
 
@@ -618,6 +619,9 @@ class RemindersFeature:
             "created_by": created_by, "created_at": _now(),
             "fired_at": 0.0, "result": "", "error": "",
         }
+        if org_scope.confined():
+            # Organization mode: the staff account that made it; `_fire` runs it as that account.
+            rem["owner_user_id"] = org_scope.turn_identity()["user_id"]
         # 0.429.0: made in a dedicated chatbot's turn -> the Tasks page shows it under that bot's assistant.
         bid = str(bot_id or "").strip()
         if re.fullmatch(r"bot_[A-Za-z0-9_-]{1,64}", bid):
@@ -951,6 +955,24 @@ class RemindersFeature:
             await asyncio.gather(*list(self._viec_nen), return_exceptions=True)
 
     async def _fire(self, brain: str, rem: dict) -> None:
+        """Organization mode: a reminder of a staff account (its brain, else `owner_user_id`) runs as that account
+        (org_scope.CURRENT) at `auto` or `suggest`, never `full`, and never as a script. One whose owner is locked or
+        deleted waits, untouched, until the account is active again. Personal mode and the admin's: `_fire_run`."""
+        if not org_scope.active():
+            return await self._fire_run(brain, rem)
+        try:
+            owner = org_scope.background_owner(self.deps.brain_root(brain), str(rem.get("owner_user_id") or ""))
+        except org_scope.TurnRefused:
+            return
+        if owner is not None:
+            rem = {**rem, "muc_quyen": org_scope.cap_mode(muc_quyen_cua(rem), owner)}
+        tok = org_scope.CURRENT.set(owner)
+        try:
+            await self._fire_run(brain, rem)
+        finally:
+            org_scope.CURRENT.reset(tok)
+
+    async def _fire_run(self, brain: str, rem: dict) -> None:
         mode = rem.get("mode", "notify")
         text = rem.get("text", "")
         head = rem.get("label") or text
@@ -985,8 +1007,8 @@ class RemindersFeature:
                 # Same once-only protection as a Kanban job (once_ledger.py): an outside action
                 # (send, post, order) that went through in an earlier attempt of THIS firing is
                 # not repeated by a retry, and one whose outcome is unknown is not repeated either.
-                tok = turn_context.bind(turn_context.make(
-                    "reminder", chat_id=str(rem.get("chat_id") or ""), job=job))
+                tok = turn_context.bind(org_scope.stamp_turn(turn_context.make(
+                    "reminder", chat_id=str(rem.get("chat_id") or ""), job=job)))
                 try:
                     rid_tok = _RUN_RID.set(str(rem.get("id") or ""))
                     try:
@@ -1083,8 +1105,13 @@ class RemindersFeature:
                 msg = localefmt.chu("⚠ Nhắc hẹn đã chạy nhưng không trả về nội dung.", "⚠ The reminder ran but returned nothing.")
                 notice = _bell_notice("empty", name, "", meta)
         elif mode == "script":
-            async with self.script_lock:
-                out, serr, code = await self._run_script(brain, rem.get("script", ""))
+            if org_scope.confined():
+                # A script runs code on the server: the admin's alone, even from a staff account's own brain.
+                out, serr, code = "", localefmt.chu("Chỉ quản trị viên chạy được job script.",
+                                                    "Only an admin can run a script job."), 1
+            else:
+                async with self.script_lock:
+                    out, serr, code = await self._run_script(brain, rem.get("script", ""))
             body = out
             run_failed = code != 0
             if code != 0:
@@ -1398,7 +1425,7 @@ class RemindersFeature:
         if turn_context.current() is None:
             # A webhook event (and any other caller with no turn of its own) runs as a background job, never as the
             # owner's chat: owner-only tools such as the Mine tab tell the two apart by the turn (29/11/2026).
-            tok = turn_context.bind(turn_context.make("background"))
+            tok = turn_context.bind(org_scope.stamp_turn(turn_context.make("background")))
             try:
                 return await self._run_task(brain, text, muc_quyen, previous, late_s, intro, agent)
             finally:

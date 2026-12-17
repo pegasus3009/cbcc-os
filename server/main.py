@@ -23248,6 +23248,9 @@ async def _chat_socket(ws, org_path: str = ""):
     # không huỷ job; kết nối mới nhận snapshot để xem hoặc Stop tiếp.
     conn_tag = f"chat:{uuid.uuid4().hex[:8]}"
     client_id = uuid.uuid4().hex
+    # Organization mode: the account this socket signed in as (set by org_policy.ws_allowed at the handshake). Turns
+    # this socket starts later from a background context (a follow-up after background work) run as that account.
+    _socket_user = org_scope.CURRENT.get()
     _real_ws = ws                       # ws THẬT; mỗi lượt dùng proxy (bơm session_id + khoá ghi)
     store = get_store()
 
@@ -23507,6 +23510,10 @@ async def _chat_socket(ws, org_path: str = ""):
             if not _route:
                 await _seed_chat_repos(ws, _row0, brain, _persona)
             prov, kind, api_key, api_model = _route or _chat_provider_for_session(mcfg, _row0)
+            if not org_scope.engine_allowed(_turn_engine_id(prov, kind, api_key)):
+                # Organization mode: a staff account's turn never runs on the owner's subscription plans.
+                await ws.send_text(json.dumps({"type": "error", "content": org_scope.engine_refusal()}))
+                return ""
             # Owner, 05/11/2026: tell the composer which model really answers, so its chip stops showing the chosen
             # model with a green dot while a fallback card does the work. `rerouted`: run_turn already wrote the line.
             try:
@@ -25030,6 +25037,12 @@ async def _chat_socket(ws, org_path: str = ""):
         async def run_turn(conv_sid, user_message, brain, turn_tag, runtime_trace=None,
                            has_attachments=False, resume_attempt=0, goc_chat="", user_mid=0,
                            user_text=None, effort=""):
+            try:
+                _org_user = await asyncio.to_thread(_org_chat_user, brain, _socket_user)
+            except org_scope.TurnRefused:
+                await _org_turn_refused(send_raw, conv_sid)
+                return
+            _org_tok = org_scope.CURRENT.set(_org_user)
             _trace_token = context_runtime.bind_trace(runtime_trace)
             # Dashboard = the owner's own surface (signed-in session): no platform sender id.
             # A1: kèm phiên, id tin và agent của phiên (host phân giải) để tool javis_goal biết ĐÚNG lượt nào gọi.
@@ -25043,6 +25056,7 @@ async def _chat_socket(ws, org_path: str = ""):
             # the Partners-page assistant of this chat ("" elsewhere), host-resolved, for javis_schedule. An
             # extra key like the chatbot turn's `bot_id`: turn_context.py is pinned by the native profile evidence.
             _luot_turn["assistant"] = _session_assistant(conv_sid, brain, store.get_session)
+            org_scope.stamp_turn(_luot_turn)   # organization mode: the account this turn runs for (user_id, role)
             _luot_token = turn_context.bind(_luot_turn)
             # Ghi vào sổ lượt đang chạy để tool giao việc biết kết quả phải về khung chat này
             # khi model quên truyền chat_id (luot_dang_chay.py, 0.64.49). Kèm id tin và lời người
@@ -25155,6 +25169,7 @@ async def _chat_socket(ws, org_path: str = ""):
                 tien_trinh_nen.bo_tag(turn_tag)   # lượt lỗi/bị dừng không tới bước nhận nuôi
                 turn_context.reset(_luot_token)
                 context_runtime.reset_trace(_trace_token)
+                org_scope.CURRENT.reset(_org_tok)
                 await send_raw({"type": "turn_done", "session_id": conv_sid,
                                 **context_runtime.event_fields(runtime_trace), **_engine_outcome_pop(conv_sid)})
                 _CHAT_RUNTIME.finish_job(conv_sid, asyncio.current_task())
@@ -25172,8 +25187,15 @@ async def _chat_socket(ws, org_path: str = ""):
             nhưng thân là _luot_quy_trinh. Lỗi bất ngờ vẫn thành một tin trong chat: luật của
             trang Cộng sự là chạy quy trình không bao giờ kết thúc trong im lặng."""
             ws = _SendProxy(conv_sid, runtime_trace)
+            try:
+                _org_user = await asyncio.to_thread(_org_chat_user, brain, _socket_user)
+            except org_scope.TurnRefused:
+                await _org_turn_refused(send_raw, conv_sid)
+                return
+            org_scope.CURRENT.set(_org_user)   # this turn's own task: nothing to reset for the caller
             _trace_token = context_runtime.bind_trace(runtime_trace)
-            _luot_token = turn_context.bind(turn_context.make("dashboard", chat_id=conv_sid, la_chu=True))
+            _luot_token = turn_context.bind(org_scope.stamp_turn(
+                turn_context.make("dashboard", chat_id=conv_sid, la_chu=True)))
 
             async def emit(frame):
                 await ws.send_text(json.dumps(frame, ensure_ascii=False))
@@ -25820,8 +25842,11 @@ async def _chat_socket(ws, org_path: str = ""):
                 if action == "ui_result":
                     # Dashboard vừa làm xong (hoặc từ chối) một `ui_action` do tool javis_ui bắn
                     # ra. Giải future đang đợi trong ui_bridge để tool trả lời model ngay trong lượt.
+                    # Organization mode: a staff page answers only a request its own account's turn made.
+                    _ui_uid = str((org_scope.CURRENT.get() or {}).get("id") or "") if org_scope.confined() else ""
                     ui_bridge.resolve(str(payload.get("id") or ""), bool(payload.get("ok")),
-                                      str(payload.get("detail") or ""), skipped=bool(payload.get("skipped")))
+                                      str(payload.get("detail") or ""), skipped=bool(payload.get("skipped")),
+                                      user_id=_ui_uid)
                     continue
                 if action == "stop":
                     _sid = payload.get("session_id") or ""
@@ -29924,6 +29949,39 @@ def _tg_signin_answer(out, prov: str, bot=None, acted: bool = False):
     return ("⚠ " + txt) if hit else out
 
 
+def _turn_engine_id(prov: str, kind: str, api_key) -> str:
+    """The engine a chat turn really runs on: the API provider only with a usable key (an API card without one falls
+    through to Claude Code, as `_tg_signin_card` says), a plan CLI as itself, else Claude Code."""
+    if kind == "api" and api_key:
+        return str(prov or "")
+    if prov in (aux_engine.CODEX, aux_engine.GROK_CLI, aux_engine.ANTIGRAVITY):
+        return prov
+    return aux_engine.CLAUDE
+
+
+def _org_chat_user(brain, socket_user):
+    """The account a dashboard chat turn runs as (organization mode; None in personal mode). The owner of the chat's
+    brain when that is a staff or viewer account's own brain, so a turn of their chat never runs with someone else's
+    rights (an admin page resuming a cut turn); else the request's account, or the socket's for a turn started from a
+    background context. Raises org_scope.TurnRefused when that brain's owner is locked or deleted."""
+    if not org_users.org_active():
+        return None
+    current = org_scope.CURRENT.get() or socket_user
+    try:
+        root = _brain_root(brain)
+    except org_scope.BrainDenied:
+        return current   # the turn itself is refused at the brain, as any request naming that brain
+    return org_scope.background_owner(root) or current
+
+
+async def _org_turn_refused(send_raw, conv_sid) -> None:
+    """A dashboard turn of a locked or deleted account: said once in the chat, then the turn ends."""
+    await send_raw({"type": "error", "session_id": conv_sid, "content": localefmt.chu(
+        "Tài khoản sở hữu hội thoại này đã bị khoá hoặc xoá.", "The account that owns this chat is locked or deleted.")})
+    await send_raw({"type": "turn_done", "session_id": conv_sid})
+    _CHAT_RUNTIME.finish_job(conv_sid, asyncio.current_task())
+
+
 def _tg_signin_card(prov: str, kind: str, api_key) -> str:
     """The card whose sign-in a channel turn's refusal is about (2026-12-03). An API card with no usable key falls
     through to the Claude Code branch of `_tg_answer_engine`, so a "Not logged in" from that turn is Claude Code's and
@@ -29983,7 +30041,7 @@ async def _tg_answer(text, meta=None, progress=None, channel="telegram", bot=Non
     # hook needs the real channel ("zalo_personal"...), and `user_id` is the sender even in a
     # group. A dedicated bot is never the owner, whatever its permission level; every other
     # caller of this shell is an owner surface (admin channels, CLI, voice).
-    _luot = turn_context.from_meta(channel, meta, la_chu=not bot)
+    _luot = org_scope.stamp_turn(turn_context.from_meta(channel, meta, la_chu=not bot))
     if bot:
         # 0.429.0: jobs this turn creates (reminders, loops, Kanban) are stamped with the bot, so the Tasks page
         # shows them under the bot's assistant instead of Javis Core.
@@ -30881,6 +30939,10 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
                             channel="telegram", bot=None, agent=None):
     """Lõi 4 nhánh engine của một lượt Telegram. Trả dict khi có câu trả lời thật,
     trả CHUỖI khi là thông báo lỗi (vỏ `_tg_answer` dựa vào đó để biết lượt nào đáng lưu)."""
+    if not org_scope.engine_allowed(_turn_engine_id(prov, kind, api_key)):
+        # Organization mode: a staff account's turn (/chat, /chat/stream) never runs on a subscription plan. Checked
+        # here, the one place every route of the turn passes, the first one and any it moves to.
+        return org_scope.engine_refusal()
     sess["last"] = text
     sess["sent"] = set()    # lượt mới → reset dedupe (endpoint /telegram/send-file add vào đây)
     reasoning = _bot_turn_reasoning(mcfg, prov, bot, agent)

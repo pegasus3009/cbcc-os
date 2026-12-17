@@ -40,6 +40,7 @@ import mcp_catalog
 import mcp_client
 import mcp_store
 import once_ledger
+import org_scope
 import turn_ledger
 import scout
 import agent_recall   # javis_recall: an assistant's memory searched instead of preloaded (2026-11-27)
@@ -2272,16 +2273,25 @@ async def discover_all(mode="full", vault_root=None, include_plugins=True, inclu
                        force_refresh=False, force_lazy=False, staging=False, workspace_root=None,
                        coding_ctx_cua_phien=None, for_bot=False, tool_allowlist=None):
     """(tools_spec, route) for one mode: the shared, cached list (`_discover_all_cached`). See there for the
-    arguments."""
+    arguments.
+
+    Organization mode: a staff or viewer turn (org_scope.CURRENT, set by the request or by the hub from the turn key)
+    runs at `auto` at most and gets the tools org_scope.allowed_tools leaves it. Same rule for the in-process API
+    engines and for a CLI engine over HTTP, as both list their tools here."""
+    org_user = org_scope.CURRENT.get()
+    if not org_scope.confined(org_user):
+        org_user = None
+    else:
+        mode = org_scope.cap_mode(mode, org_user)
     return await _discover_all_cached(
         mode, vault_root, include_plugins, include_ambient, force_refresh=force_refresh, force_lazy=force_lazy,
         staging=staging, workspace_root=workspace_root, coding_ctx_cua_phien=coding_ctx_cua_phien, for_bot=for_bot,
-        tool_allowlist=tool_allowlist)
+        tool_allowlist=tool_allowlist, org_user=org_user)
 
 
 async def _discover_all_cached(mode="full", vault_root=None, include_plugins=True, include_ambient=False,
                                force_refresh=False, force_lazy=False, staging=False, workspace_root=None,
-                               coding_ctx_cua_phien=None, for_bot=False, tool_allowlist=None):
+                               coding_ctx_cua_phien=None, for_bot=False, tool_allowlist=None, org_user=None):
     """(tools_spec, route) đầy đủ cho 1 mode. route entries ĐÃ bọc quyền + audit.
     include_plugins=False: bỏ nhóm tool plugin - dùng khi engine SDK đã đấu plugin
     IN-PROCESS (header X-Javis-No-Plugins) để model không thấy tool trùng chức năng.
@@ -2328,6 +2338,10 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     if tool_allowlist is not None:
         tool_allowlist = tuple(sorted(set(tool_allowlist)))
         key = key[:-1] + (tool_allowlist,) + key[-1:]
+    if org_user is not None:
+        # A staff or viewer account's own list (org_scope.allowed_tools). Added only then, before the session id that
+        # stays last, so the admin's and personal mode's keys are exactly what they were.
+        key = key[:-1] + (("org-user", str(org_user.get("id") or "")),) + key[-1:]
     from improvement_task_skill_scope import current, ScopeUnavailable
     task_scope = current(vault_root or '')
     cache = task_scope._hub_cache if task_scope is not None else _cache
@@ -2350,7 +2364,7 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
                                                force_refresh=True, force_lazy=force_lazy, staging=staging,
                                                workspace_root=workspace_root,
                                                coding_ctx_cua_phien=coding_ctx_cua_phien, for_bot=for_bot,
-                                               tool_allowlist=tool_allowlist)
+                                               tool_allowlist=tool_allowlist, org_user=org_user)
                 except Exception as e:  # noqa: BLE001 - the next caller simply dials again
                     print(f"[hub] background refresh failed: {type(e).__name__}: {e}", file=sys.stderr)
                 finally:
@@ -2486,6 +2500,12 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     if for_bot:
         tools_spec = [t for t in tools_spec if t.get("fn") not in OWNER_ONLY_TOOLS]
         for fn in OWNER_ONLY_TOOLS:
+            route.pop(fn, None)
+    # Organization mode: the same cut, before the lazy tier, for what a staff or viewer account may not use.
+    if org_user is not None:
+        keep = set(org_scope.allowed_tools(org_user, list(route)))
+        tools_spec = [t for t in tools_spec if t.get("fn") in keep]
+        for fn in [fn for fn in route if fn not in keep]:
             route.pop(fn, None)
 
     # Snapshot ĐẦY ĐỦ trước lazy cho Capability Registry Phase 2. Registry chỉ dùng metadata;
@@ -2773,6 +2793,9 @@ def resolve_vault(raw_vault):
     chính là kiểu hỏng khó truy nhất (client tin là mình đã gửi rồi).
     """
     raw = (raw_vault or "").strip()
+    if org_scope.confined():
+        # A staff or viewer turn: only its own brain or kho-chung, never "the brain used last" (BrainDenied otherwise).
+        return org_scope.hub_vault(org_scope.CURRENT.get(), raw), "header", ""
     header_hong = ""
     if raw:
         # Ba cách đọc, nguyên văn trước: đường dẫn ASCII như cũ; dạng mã hoá phần trăm (Codex
@@ -3004,6 +3027,28 @@ async def _handle_one(msg, mode, include_plugins=True, include_ambient=False, va
     return _rpc_error(mid, -32601, f"method không hỗ trợ: {method}")
 
 
+async def _brain_denied_reply(request):
+    """A staff or viewer turn named a brain it may not use (X-Javis-Vault): every message is refused, nothing runs."""
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(_rpc_error(None, -32700, "parse error"), status_code=400)
+    text = "ERROR: " + localefmt.chu("Bạn không có quyền dùng brain này.", "You may not use this brain.")
+    msgs = body if isinstance(body, list) else [body]
+    out = []
+    for m in msgs:
+        if not isinstance(m, dict) or "id" not in m:
+            continue
+        if m.get("method") == "tools/call":
+            out.append({"jsonrpc": "2.0", "id": m.get("id"), "result": {
+                "content": [{"type": "text", "text": text}], "isError": True}})
+        else:
+            out.append(_rpc_error(m.get("id"), -32001, text))
+    if not out:
+        return Response(status_code=202)
+    return JSONResponse(out if isinstance(body, list) else out[0])
+
+
 async def handle_http(request):
     """POST /hub/mcp - auth bằng Bearer hub_token (KHÔNG dùng session dashboard)."""
     auth = request.headers.get("authorization") or ""
@@ -3046,6 +3091,17 @@ async def handle_http(request):
     # the server happens to run it in.
     turn_key = request.headers.get(turn_context.HEADER.lower())
     tok = turn_context.bind(turn_context.resolve_key(turn_key))
+    # Organization mode: the account comes from that same turn, never from a header. A turn of a staff or viewer
+    # account then gets its own brain, `auto` at most and its own tools; a turn naming a locked or deleted account
+    # is refused. No key (an admin-run engine with the shared Bearer): no account, today's behaviour.
+    user_tok = org_scope.CURRENT.set(None)
+    try:
+        org_scope.bind_turn_user()
+    except org_scope.TurnRefused:
+        org_scope.CURRENT.reset(user_tok)
+        turn_context.reset(tok)
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    mode = org_scope.cap_mode(mode)
     # The same key names this turn's record of repeated results (tool_result_reuse, CLI engines).
     reuse_tok = tool_result_reuse.HUB_TURN.set(tool_result_reuse.turn_id_for_key(turn_key))
     # CLI engines also load skills natively from `.claude/skills`; an improvement overlay served only
@@ -3059,6 +3115,7 @@ async def handle_http(request):
                                          **({"tool_allowlist": tool_allowlist} if tool_allowlist is not None else {}))
     finally:
         tool_result_reuse.HUB_TURN.reset(reuse_tok)
+        org_scope.CURRENT.reset(user_tok)
         turn_context.reset(tok)
 
 
@@ -3087,7 +3144,10 @@ async def tra_loi_jsonrpc(request, mode, include_plugins=True, include_ambient=F
     `chat_bridge` (tìm, đọc, gửi vào hội thoại, đọc kết quả). None (mặc định) thì không có, nên
     Claude Code, Codex và mọi engine của chính Civi không bao giờ thấy chúng.
     """
-    vault_root, vault_nguon, vault_header_hong = resolve_vault(raw_vault)
+    try:
+        vault_root, vault_nguon, vault_header_hong = resolve_vault(raw_vault)
+    except org_scope.BrainDenied:
+        return await _brain_denied_reply(request)
     if gate is not None and vault_nguon != "header":
         # Javis Gate (#1726): the default brain the owner picked for the Gate beats "the brain used last". None picked
         # (or the picked brain is gone): today's fallback stays as it was.

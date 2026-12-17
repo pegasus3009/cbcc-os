@@ -164,3 +164,147 @@ def visible_roots(roots: list) -> list:
         except (OSError, ValueError):
             continue
     return out
+
+
+# ---- the turn's user (task 5): MCP hub, engines and background runs ----
+# The turn dict (turn_context) carries two more keys, set by the host with `stamp_turn` where it builds a turn, never
+# from model output or a header:
+#     user_id  the account the turn runs for ("" in personal mode and for the system)
+#     role     that account's role: "admin" | "staff" | "viewer" ("" with no account)
+# They ride on the turn like the host's other extra keys (`assistant`, `bot_id`) because turn_context.py itself is
+# pinned by the native qualification evidence (improvement_claude.PROFILE_SOURCES). A turn key copies the turn, so the
+# MCP hub reads the account back from the key (`bind_turn_user`).
+# A staff or viewer turn never runs above `auto`; `suggest` (read and propose) is kept as asked.
+_CAPPED_MODES = ("auto", "suggest", "read_docs")   # read_docs: a bot level narrower than auto
+
+
+class TurnRefused(Exception):
+    """A turn names an account that is locked or gone: nothing runs for it."""
+
+
+def active() -> bool:
+    """Organization (or community) mode is on: accounts, roles and scoping apply."""
+    return org_users.org_active()
+
+
+def turn_identity() -> dict:
+    """{"user_id", "role"} of the request's user. Empty strings in personal mode or for the system (no user)."""
+    u = CURRENT.get()
+    return {"user_id": str((u or {}).get("id") or ""), "role": str((u or {}).get("role") or "")}
+
+
+def stamp_turn(turn: dict) -> dict:
+    """`turn` (a turn_context.make dict, changed in place and returned) with the request's account: `user_id` and
+    `role` from CURRENT. Called by every host place that builds a turn, before turn_context.bind copies it."""
+    turn.update(turn_identity())
+    return turn
+
+
+def _live_user(user_id) -> dict:
+    """The active account behind `user_id`, else TurnRefused (locked, deleted, unknown)."""
+    u = org_users.get(user_id) if user_id else None
+    if not u or u.get("status") != "active":
+        raise TurnRefused(str(user_id or ""))
+    return u
+
+
+def bind_turn_user() -> None:
+    """Set CURRENT from the current turn (turn_context), for the MCP hub: the user comes from the turn key the host
+    issued, never from a request header. Personal mode, or a turn that names no user (an admin-run engine with the
+    shared hub Bearer, a loop of the system): CURRENT is None, the old behaviour. A turn naming a locked or missing
+    account binds nobody and raises TurnRefused."""
+    CURRENT.set(None)
+    if not org_users.org_active():
+        return
+    import turn_context
+    uid = str((turn_context.current() or {}).get("user_id") or "")
+    if uid:
+        CURRENT.set(_live_user(uid))
+
+
+def cap_mode(mode: str, user: dict | None = None) -> str:
+    """The permission level a staff or viewer turn really runs at: `auto` or `suggest`, never `full` (or any other
+    level, such as a team gate's). An admin and the system keep `mode` unchanged."""
+    if not confined(user):
+        return mode
+    m = str(mode or "").strip().lower()
+    return m if m in _CAPPED_MODES else "auto"
+
+
+def engine_allowed(engine: str, user: dict | None = None) -> bool:
+    """Whether this engine may run a turn for the user: an admin and the system any engine, a staff or viewer account
+    only the API-key engines (aux_engine.API_PROVIDERS). Subscription CLIs (Claude Code, Codex, Grok Build,
+    Antigravity) run on the owner's personal plan and stay the admin's."""
+    if not confined(user):
+        return True
+    import aux_engine
+    return str(engine or "") in aux_engine.API_PROVIDERS
+
+
+def engine_refusal() -> str:
+    """The message a staff or viewer turn gets when the chosen engine is a subscription CLI."""
+    import localefmt
+    return localefmt.chu(
+        "Tài khoản của bạn chỉ dùng được các mô hình chạy bằng API key. Mô hình chính đang là một gói thuê bao "
+        "(Claude Code, Codex, Grok Build hoặc Antigravity), chỉ quản trị viên dùng được. Hãy nhờ quản trị viên "
+        "chọn một mô hình API cho tài khoản này.",
+        "Your account can only use models that run on an API key. The main model is a subscription plan "
+        "(Claude Code, Codex, Grok Build or Antigravity), which only an admin can use. Ask an admin to pick "
+        "an API model for this account.")
+
+
+def allowed_tools(user: dict | None, tools):
+    """The hub tools this user may see and call: the single place the hub filters tools by user. `tools` is a list of
+    tool specs ({"fn": ...}) or of names; the same kind comes back, order kept. An admin and the system see
+    everything; a staff or viewer account never sees the owner-only tools (mcp_hub.OWNER_ONLY_TOOLS)."""
+    items = list(tools or [])
+    if not confined(user):
+        return items
+    import mcp_hub
+    hidden = mcp_hub.OWNER_ONLY_TOOLS
+
+    def _name(t):
+        return t.get("fn") if isinstance(t, dict) else t
+    return [t for t in items if _name(t) not in hidden]
+
+
+def hub_vault(user: dict, raw: str) -> str:
+    """The brain a staff or viewer turn's hub request works in. No header: the account's own brain (never "the brain
+    used last", which may be someone else's). A header: it must name the own brain or kho-chung, read as mcp_hub reads
+    it (as sent, percent-decoded, or raw UTF-8 that arrived as latin-1), else BrainDenied (logged)."""
+    raw = str(raw or "").strip()
+    if not raw:
+        return own_root(user)
+    from urllib.parse import unquote
+    cands = [raw, unquote(raw)]
+    try:
+        cands.append(raw.encode("latin-1").decode("utf-8"))
+    except (UnicodeError, ValueError):
+        pass
+    for c in dict.fromkeys(cands):
+        got = _scoped(user, c, False)
+        if got is not None:
+            return got
+    raise _deny(user, raw, False)
+
+
+def background_owner(brain_root, owner_user_id="") -> dict | None:
+    """The account a background run (loop, Kanban job, reminder) runs as. None = the system, the old behaviour.
+
+    The brain decides first: a job in a staff or viewer account's own brain is that account's, whatever its record
+    says (a record in a brain is a file its owner can edit). Else `owner_user_id`, the account that created it, when
+    that account is not an admin. Raises TurnRefused when the owner is locked or gone: nothing runs for them."""
+    if not org_users.org_active():
+        return None
+    try:
+        real = os.path.realpath(str(brain_root or ""))
+    except (OSError, ValueError):
+        real = ""
+    for u in org_users.list_users():
+        if u.get("role") != "admin" and real and own_root(u) == real:
+            return _live_user(u.get("id"))
+    if owner_user_id:
+        u = org_users.get(owner_user_id)
+        if u is None or u.get("role") != "admin":
+            return _live_user(owner_user_id)
+    return None

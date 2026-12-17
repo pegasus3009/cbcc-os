@@ -452,7 +452,10 @@ _ns = dict(asyncio=asyncio, sys=sys, time=time, uuid=uuid, nghe_sua=nghe_sua, lo
            _resonance_turn_agent=main._resonance_turn_agent, _session_assistant=main._session_assistant, _record_quality_shadow=lambda *a: None,
            tien_trinh_nen=types.SimpleNamespace(bo_tag=lambda *a: None), steer_inbox=__import__("steer_inbox"),
            _engine_outcome_reset=lambda *a: None, _engine_outcome_exception=lambda *a: None,
-           _engine_outcome_turn=lambda *a: None, _engine_outcome_pop=lambda *a: {})
+           _engine_outcome_turn=lambda *a: None, _engine_outcome_pop=lambda *a: {},
+           # organization mode (org phase 1, task 5): who the turn runs as; personal mode here, so nobody
+           org_scope=main.org_scope, _org_chat_user=main._org_chat_user, _org_turn_refused=main._org_turn_refused,
+           _socket_user=None)
 _rt = next(n for n in ast.walk(ast.parse((SERVER / "main.py").read_text(encoding="utf-8")))
            if isinstance(n, ast.AsyncFunctionDef) and n.name == "run_turn")
 exec(compile(ast.Module(body=[_rt], type_ignores=[]), "main-run_turn", "exec"), _ns)

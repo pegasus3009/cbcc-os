@@ -71,6 +71,7 @@ from claude_cli import claude_engine, cancel_all, _empty_mcp_file
 import aux_engine   # engine viec nen theo model phu nguoi dung chon
 import job_scorecard
 import turn_context
+import org_scope   # organization mode: a loop runs as the account that owns it
 import memory_control   # #1165: background writers are not stamped with a chat source
 import channel_context   # bóc khối JAVIS_* trước khi báo Telegram - kênh chữ, không phải web
 
@@ -364,6 +365,9 @@ class LoopFeature:
             "agent": _agent_slug(fm.get("agent", "")),
             "notify": notify,
             "ambient_mcp": ambient_mcp,
+            # Organization mode: the account that created the loop (org_scope.background_owner reads it when the loop
+            # runs; the brain it lives in decides first). "" = the admin or the system.
+            "owner_user_id": str(fm.get("owner_user_id", "") or "").strip(),
             "updated": str(fm.get("updated", "") or ""),
             "body": (body or "").strip(),
         }
@@ -401,6 +405,9 @@ class LoopFeature:
         đặt trong Obsidian) → ghi đè CHÍNH file đó; chỉ loop MỚI mới sinh slug ascii.
         (Không thì toggle/sửa loop tên tự do sẽ fork bản sao ascii, bản gốc vẫn chạy.)"""
         raw = str(loop.get("slug") or loop.get("name") or "loop").strip()
+        if org_scope.confined() and not loop.get("owner_user_id"):
+            # Organization mode: a loop a staff account saves runs as that account (never above `auto`).
+            loop = {**loop, "owner_user_id": org_scope.turn_identity()["user_id"]}
         fp = self._loop_path(brain, raw)
         if fp is not None and fp.exists():
             slug = raw
@@ -423,6 +430,8 @@ class LoopFeature:
             fm["bot_id"] = loop["bot_id"]
         if loop.get("agent"):    # same for the assistant it runs as
             fm["agent"] = loop["agent"]
+        if loop.get("owner_user_id"):   # organization mode: whose loop it is, kept across edits and toggles
+            fm["owner_user_id"] = loop["owner_user_id"]
         y = yaml.safe_dump(fm, allow_unicode=True, sort_keys=False, default_flow_style=False, width=1000).strip()
         d = self._loops_dir(brain)
         d.mkdir(parents=True, exist_ok=True)
@@ -962,6 +971,18 @@ class LoopFeature:
             loop = self.get_loop(brain, slug)
             if not loop:
                 return {"ok": False, "error": localefmt.chu(f"Không tìm thấy loop '{slug}'", f"Loop '{slug}' not found")}
+            # Organization mode: a loop of a staff account runs as that account, at `auto` or `suggest`.
+            try:
+                owner = org_scope.background_owner(self.deps.brain_root(brain), loop.get("owner_user_id"))
+            except org_scope.TurnRefused:
+                return {"ok": False, "error": localefmt.chu("Tài khoản sở hữu việc này đã bị khoá hoặc xoá",
+                                                            "The account that owns this job is locked or deleted")}
+            loop = {**loop, "mode": org_scope.cap_mode(loop["mode"], owner)}
+            if owner is not None:
+                # The loop file sits in the account's own brain, which it may edit: no shell profile, no folder outside
+                # the brain, no machine connectors. Those are the admin's to grant.
+                loop.update(tools_profile="vault-safe", workspace="vault", ambient_mcp=False)
+            user_tok = org_scope.CURRENT.set(owner)
             self._running = (str(Path(self.deps.brain_root(brain)).resolve()), slug)
             try:
                 # #1165: memories this loop writes are not stamped with a chat open at the same time.
@@ -971,12 +992,13 @@ class LoopFeature:
                     with job_scorecard.run(f"loop:{slug}@{brain}", "loop", str(loop.get("name") or slug)[:80]):
                         # A loop is background work, never the owner's chat, even when "Run now" starts it from the
                         # dashboard: owner-only tools such as the Mine tab read the turn (29/11/2026).
-                        tok = turn_context.bind(turn_context.make("loop"))
+                        tok = turn_context.bind(org_scope.stamp_turn(turn_context.make("loop")))
                         try:
                             return await self._run_cycle_inner(brain, slug, loop, reason)
                         finally:
                             turn_context.reset(tok)
             finally:
+                org_scope.CURRENT.reset(user_tok)
                 self._running = None
 
     async def _run_cycle_inner(self, brain: str, slug: str, loop: dict, reason: str) -> dict:

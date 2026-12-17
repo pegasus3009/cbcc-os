@@ -28,6 +28,10 @@ from typing import Any, Dict, Optional
 
 _runtime: Any = None
 _pending: Dict[str, asyncio.Future] = {}
+# Organization mode: the staff or viewer account whose turn made each request ("" for an admin, the system and personal
+# mode). Only a socket of that same account answers it; "" is answered by an admin's socket (or anyone's in personal
+# mode), as before.
+_owners: Dict[str, str] = {}
 TIMEOUT_S = 4.0
 
 
@@ -60,6 +64,7 @@ async def request(action: str, target: str = "", session_id: str = "",
     loop = asyncio.get_running_loop()
     fut: asyncio.Future = loop.create_future()
     _pending[rid] = fut
+    _owners[rid] = _turn_user()
     frame = {"type": "ui_action", "id": rid, "action": str(action or ""),
              "target": str(target or ""), "session_id": str(session_id or "")}
     if extra:
@@ -73,16 +78,32 @@ async def request(action: str, target: str = "", session_id: str = "",
         return {"ok": False, "detail": f"{type(e).__name__}: {e}"}
     finally:
         _pending.pop(rid, None)
+        _owners.pop(rid, None)
 
 
-def resolve(rid: str, ok: bool, detail: str = "", **rest: Any) -> bool:
+def _turn_user() -> str:
+    try:
+        import turn_context
+        turn = turn_context.current() or {}
+        return "" if turn.get("role") in ("", "admin") else str(turn.get("user_id") or "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def resolve(rid: str, ok: bool, detail: str = "", user_id: str = "", **rest: Any) -> bool:
     """Vòng nhận WS gọi khi trình duyệt trả `ui_result`. True nếu có ai đang đợi id này.
 
     Nhiều tab cùng nhận một `ui_action`; tab nào không phải phiên đó trả `skipped=True`, và
     câu trả lời ấy KHÔNG được phép giải future (tab đúng phiên có thể đáp sau vài mili giây).
+
+    `user_id`: the staff or viewer account of the socket that answered ("" for an admin and in personal mode). It must
+    be the account of the turn that made the request (`_owners`), so one person's page can never answer (or fake the outcome of) another person's tool.
     """
-    fut = _pending.get(str(rid or ""))
+    rid = str(rid or "")
+    fut = _pending.get(rid)
     if fut is None or fut.done():
+        return False
+    if str(user_id or "") != _owners.get(rid, ""):
         return False
     if rest.get("skipped"):
         return False

@@ -229,6 +229,15 @@ MODE_RANK = ("suggest", "auto", "full")
 # Câu nói với NGƯỜI khi một việc cần thao tác thật ra ngoài mà chưa được cấp quyền. Cố ý viết
 # thành việc-phải-làm chứ không phải tình trạng máy: bản cũ ("Chỉ worker mode=full mới được
 # thực thi") đúng về kỹ thuật nhưng người đọc không rút ra được là mình phải bấm gì.
+def _new_job_metadata(acceptance) -> Optional[dict]:
+    """Metadata a new job starts with: its fixed done-criteria, and in organization mode the staff account that queued
+    it (`owner_user_id`, read back by `_run_worker_as_owner`)."""
+    meta = {FIXED_ACCEPTANCE: list(acceptance)} if acceptance else {}
+    if org_scope.confined():
+        meta["owner_user_id"] = org_scope.turn_identity()["user_id"]
+    return meta or None
+
+
 LY_DO_CAN_QUYEN = (
     "Việc này cần thao tác THẬT ra ngoài (gửi tin, đăng bài, tạo đơn hoặc đổi dữ liệu ở dịch "
     "vụ khác) nên nó dừng lại chờ bạn. Bấm \"Cho phép chạy thật\" để cấp toàn quyền cho riêng "
@@ -490,7 +499,7 @@ class TasksFeature:
             idempotency_key,
             status,
             dedupe_title=dedupe_title,
-            metadata=({FIXED_ACCEPTANCE: list(acceptance)} if acceptance else None),
+            metadata=_new_job_metadata(acceptance),
         )
         self.store.promote_dependencies(root)
         self._snapshot(root)
@@ -652,7 +661,7 @@ class TasksFeature:
             return False
         root = str(claimed["brain_root"])
         worker = asyncio.create_task(
-            self._run_worker(claimed, worker_id),
+            self._run_worker_as_owner(claimed, worker_id),
             name=f"javis-task-{task_id}",
         )
         self._workers[task_id] = worker
@@ -683,6 +692,26 @@ class TasksFeature:
             await asyncio.sleep(HEARTBEAT_SECONDS)
             if not await asyncio.to_thread(self.store.heartbeat, task_id, worker_id, LEASE_SECONDS):
                 return
+
+    async def _run_worker_as_owner(self, task: dict, worker_id: str) -> None:
+        """Organization mode: a job of a staff account (its brain, else `metadata.owner_user_id`) runs as that account
+        (org_scope.CURRENT, so the hub and the brain resolver scope it) and never above `auto`. A job whose owner is
+        locked or deleted does not run. Personal mode and the admin's jobs: `_run_worker` exactly as before."""
+        try:
+            owner = org_scope.background_owner(task.get("brain_root"),
+                                               str((task.get("metadata") or {}).get("owner_user_id") or ""))
+        except org_scope.TurnRefused:
+            await asyncio.to_thread(self.store.block, str(task["id"]), worker_id, "capability", localefmt.chu(
+                "Tài khoản sở hữu việc này đã bị khoá hoặc xoá.", "The account that owns this job is locked or deleted."),
+                transient=False)
+            return
+        if owner is not None:
+            task = {**task, "execution_mode": org_scope.cap_mode(str(task.get("execution_mode") or "auto"), owner)}
+        tok = org_scope.CURRENT.set(owner)
+        try:
+            await self._run_worker(task, worker_id)
+        finally:
+            org_scope.CURRENT.reset(tok)
 
     async def _run_worker(self, task: dict, worker_id: str) -> None:
         tid = str(task["id"])
@@ -741,8 +770,8 @@ class TasksFeature:
                 final_task = await asyncio.to_thread(self.store.ask, tid, worker_id, self._cau_hoi_ghi_ngoai(treo),
                                             extra_meta={"once_pending": True})
                 return
-            tok = turn_context.bind(turn_context.make(
-                "kanban", chat_id=str(task.get("chat_id") or ""), job=job))
+            tok = turn_context.bind(org_scope.stamp_turn(turn_context.make(
+                "kanban", chat_id=str(task.get("chat_id") or ""), job=job)))
             t_run = time.monotonic()
             try:
                 # #1165: a memory this job writes while a chat turn runs is not stamped with that chat as its source.

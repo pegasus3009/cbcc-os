@@ -177,7 +177,12 @@ class TaskSkillTurnTests(unittest.IsolatedAsyncioTestCase):
                     '_engine_outcome_exception': nothing, '_engine_outcome_turn': nothing,
                     'localefmt': SimpleNamespace(chu=lambda first, *_: first),
                     'tien_trinh_nen': SimpleNamespace(bo_tag=nothing), '_engine_outcome_pop': lambda *_: {},
-                    '_CHAT_RUNTIME': SimpleNamespace(finish_job=nothing)}
+                    '_CHAT_RUNTIME': SimpleNamespace(finish_job=nothing),
+                    # organization mode (org phase 1): who the turn runs as; personal mode here, so nobody
+                    'org_scope': SimpleNamespace(CURRENT=contextvars.ContextVar('org_current_user', default=None),
+                                                 TurnRefused=type('TurnRefused', (Exception,), {}),
+                                                 stamp_turn=lambda turn: turn),
+                    '_org_chat_user': lambda *_: None, '_org_turn_refused': nothing, '_socket_user': None}
                 exec(code, env)
                 with patch.object(TC, 'reset', side_effect=close_turn):
                     await env['run_turn']('session-owner', 'fixture request', str(self.brain), 'fixture-tag',
