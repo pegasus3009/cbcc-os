@@ -41,6 +41,13 @@ def _xep_hang(backlog: deque, event: dict) -> None:
     backlog.append(event)
 
 
+def _sees(can_see: Callable[[str], bool], session_id: str) -> bool:
+    try:
+        return bool(can_see(session_id))
+    except Exception:  # noqa: BLE001 - when in doubt a page does not see someone else's chat
+        return False
+
+
 @dataclass
 class _Client:
     writer: Writer
@@ -48,6 +55,9 @@ class _Client:
     pending: Optional[asyncio.Future] = None
     since: float = 0.0
     backlog: deque = field(default_factory=deque)
+    # Organization mode: (session_id) -> whether this page may see that chat's events. None = every chat (personal
+    # mode, an admin's page).
+    can_see: Optional[Callable[[str], bool]] = None
 
 
 @dataclass
@@ -78,9 +88,11 @@ class ChatRuntime:
         self._clients: Dict[str, _Client] = {}
         self._jobs: Dict[str, ChatJob] = {}
 
-    def add_client(self, client_id: str, writer: Writer, on_drop: Optional[Callable[[], None]] = None) -> None:
-        """`on_drop()` closes the page's socket when the runtime gives up on it (stuck sends)."""
-        self._clients[client_id] = _Client(writer, on_drop)
+    def add_client(self, client_id: str, writer: Writer, on_drop: Optional[Callable[[], None]] = None,
+                   can_see: Optional[Callable[[str], bool]] = None) -> None:
+        """`on_drop()` closes the page's socket when the runtime gives up on it (stuck sends). `can_see(session_id)`
+        (organization mode): events of a chat it answers False for never reach this page."""
+        self._clients[client_id] = _Client(writer, on_drop, can_see=can_see)
 
     def remove_client(self, client_id: str) -> None:
         c = self._clients.pop(client_id, None)
@@ -176,11 +188,11 @@ class ChatRuntime:
             # Giữ entry tới finally của job để client vẫn nhận turn_done.
         return tags
 
-    def snapshot(self) -> list[dict]:
+    def snapshot(self, can_see: Optional[Callable[[str], bool]] = None) -> list[dict]:
         out = []
         for session_id in list(self._jobs):
             job = self.get_job(session_id)
-            if job:
+            if job and (can_see is None or _sees(can_see, session_id)):
                 item = {"session_id": session_id, "text": job.text}
                 if job.runtime_task_id:
                     item["task_id"] = job.runtime_task_id
@@ -205,6 +217,8 @@ class ChatRuntime:
         now = asyncio.get_running_loop().time()
         sends = []
         for cid, c in list(self._clients.items()):
+            if session_id and c.can_see is not None and not _sees(c.can_see, session_id):
+                continue
             if c.pending is not None or c.backlog:
                 # This page is still busy with an earlier event (`pending` clears only once the next one is taken
                 # from the backlog, so order holds): queue behind it, or give up on it.

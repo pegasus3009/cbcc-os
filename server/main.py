@@ -510,6 +510,8 @@ async def _auth_guard(request: Request, call_next):
                 pass
         if not public and (deny := org_policy.check(request)):   # organization mode only, see org_policy.py
             return deny
+        if not public and (deny := await _org_row_guard(request)):   # organization mode: rows by id, see above
+            return deny
     resp = await call_next(request)
     # Re-issue the 30-day cookie for a renewed session. Checked after call_next: this request may be /auth/logout,
     # which ends the session, and the cookie must not come back then.
@@ -10458,6 +10460,147 @@ def _brain_root_w(brain: str) -> str:
     return _brain_root_legacy(brain)
 
 
+# ---- Organization mode: rows looked up by id (task 4) ----
+# A staff or viewer account reaches a chat, a project, a Kanban job, one of its tasks or a reminder only when the
+# row's brain is one it may use (write = any method but GET/HEAD). Another person's row answers exactly like an
+# unknown id: 404, so the answer never tells that the id exists. Checked once, in the auth middleware, before the
+# route runs (_org_row_guard); personal mode and admins never get here.
+_ORG_BODY_ROWS = {   # path -> (kind, id field, required): rows named in the query or body
+    **{f"/kanban/task/{x}": ("kanban", "id", True) for x in (
+        "answer", "followup", "acceptance", "verify", "show", "move", "delete", "grant", "retry", "cancel")},
+    **{f"/my-tasks/{x}": ("my_task", "id", True) for x in ("update", "check", "uncheck", "delete", "move")},
+    "/my-tasks/project/delete": ("my_tag", "id", True),
+    **{f"/reminders/{x}": ("reminder", "id", True) for x in (
+        "cancel", "update", "pause", "skip", "stop", "delete", "move")},
+    # A chat id the page minted for a new chat is not a row yet: only an existing one is checked.
+    "/chat": ("session", "session", False),
+    "/chat/stream": ("session", "session", False),
+}
+_ORG_PATH_ROWS = {"sessions": "session", "projects": "project"}   # /<prefix>/<id>/...: the id in the path
+_ORG_PATH_LITERALS: dict = {}   # prefix -> fixed second segments (/sessions/search...), read from the routes once
+
+
+def _org_not_found():
+    return JSONResponse({"error": "not found"}, status_code=404)
+
+
+def _org_path_literals(prefix: str) -> set:
+    got = _ORG_PATH_LITERALS.get(prefix)
+    if got is None:
+        got = set()
+        todo, seen = list(app.routes), set()
+        while todo:   # included routers keep their routes inside (fastapi 0.141 `_IncludedRouter.original_router`)
+            r = todo.pop()
+            if id(r) in seen:
+                continue
+            seen.add(id(r))
+            todo.extend(getattr(r, "routes", None) or getattr(getattr(r, "original_router", None), "routes", None) or [])
+            parts = str(getattr(r, "path", "") or "").split("/")
+            if len(parts) > 2 and parts[1] == prefix and not parts[2].startswith("{"):
+                got.add(parts[2])
+        _ORG_PATH_LITERALS[prefix] = got
+    return got
+
+
+def _org_row_folder(stored) -> str:
+    """The real folder of the brain a stored row names (any spelling, legacy "brain" = the default brain)."""
+    return os.path.realpath(_brain_root_legacy(str(stored or "brain")))
+
+
+def _org_row_ok(kind: str, rid: str, write: bool, fields: dict, user=None):
+    """True: the row exists in a brain the caller (`user`, else the request's) may use. False: another person's, or
+    (per-brain stores) not there. None: no such row (a chat or project id nobody has used)."""
+    u = user if user is not None else org_scope.CURRENT.get()
+    if kind in ("session", "project", "kanban"):
+        if kind == "session":
+            row = get_store().get_session(rid)
+            stored = (row or {}).get("brain")
+        elif kind == "project":
+            row = get_store().get_project(rid)
+            stored = (row or {}).get("brain")
+        else:
+            row = tasks_feature.store.get_task(rid)
+            stored = (row or {}).get("brain_root")
+        if not row:
+            return None
+        return org_scope.may_use(u, _org_row_folder(stored), write=write)
+    # Per-brain stores: the row must be in the brain the request names (resolved for this caller, may raise).
+    brain = str(fields.get("from_brain") or fields.get("brain") or "brain")
+    if kind == "my_task":
+        return any(t.get("id") == rid for t in my_tasks_feature.load(brain).get("tasks", []))
+    if kind == "my_tag":
+        return any(x.get("id") == rid for x in my_tasks_feature.load(brain).get("projects", []))
+    # reminder: /reminders/stop names no brain, so the caller's own brain (and kho-chung for an editor) is searched.
+    # reminders._load reads through the scoped resolver and answers "none" for a brain this caller may not use.
+    if fields.get("brain") or fields.get("from_brain"):
+        brains = [brain]
+    else:
+        brains = ["brain"] + ([org_scope.KHO] if (u or {}).get("is_editor") else [])
+    return any(r.get("id") == rid for b in brains for r in reminders_feature._load(b).get("reminders", []))
+
+
+async def _org_fields(request, names) -> dict:
+    """The named fields of a request: query string first, then a JSON or form body (read once; Starlette hands the
+    same body to the route)."""
+    out = {n: request.query_params.get(n) for n in names if request.query_params.get(n) is not None}
+    if request.method in ("GET", "HEAD") or all(n in out for n in names):
+        return out
+    ct = str(request.headers.get("content-type") or "").lower()
+    try:
+        if "json" in ct:
+            data = json.loads((await request.body()) or b"null")
+            if isinstance(data, dict):
+                out.update({n: str(data.get(n) or "") for n in names if n not in out and data.get(n) is not None})
+        elif "form" in ct:
+            await request.body()
+            form = await request.form()
+            out.update({n: str(form.get(n) or "") for n in names if n not in out and form.get(n) is not None})
+    except Exception:  # noqa: BLE001 - an unreadable body is the route's to refuse
+        pass
+    return out
+
+
+async def _org_row_guard(request):
+    """None = go on; else the 404/403 for a row (by id) the caller may not use. Organization mode, non-admins only."""
+    if not org_scope.confined():
+        return None
+    path = request.scope.get("path") or ""
+    write = request.method not in ("GET", "HEAD")
+    checks = []   # (kind, id, required)
+    parts = path.split("/")
+    if len(parts) > 2 and parts[1] in _ORG_PATH_ROWS and parts[2] and parts[2] not in _org_path_literals(parts[1]):
+        # A chat id the page minted is not a row until its first message: only that one route may meet it unknown.
+        checks.append((_ORG_PATH_ROWS[parts[1]], parts[2], not (parts[1] == "sessions" and parts[3:] == ["project"])))
+    spec = _ORG_BODY_ROWS.get(path)
+    names = [spec[1], "brain", "from_brain", "to_brain"] if spec else []
+    if parts[1:2] == ["sessions"] and parts[3:] == ["project"]:
+        names.append("project_id")
+    fields = await _org_fields(request, names) if names else {}
+    if spec:
+        checks.append((spec[0], str(fields.get(spec[1]) or ""), spec[2]))
+    if fields.get("project_id"):
+        checks.append(("project", fields["project_id"], True))
+    try:
+        if fields.get("to_brain"):
+            _brain_root_w(fields["to_brain"])   # moving a row INTO a brain is a write there
+        for kind, rid, required in checks:
+            if not rid:
+                continue
+            ok = await asyncio.to_thread(_org_row_ok, kind, rid, write, fields)
+            if ok is False or (ok is None and required):
+                return _org_not_found()
+    except org_scope.BrainDenied:
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    return None
+
+
+def _org_ws_session_ok(sid) -> bool:
+    """/ws: a message naming a chat of another person's brain is refused (an unknown id is a new chat)."""
+    if not sid or not org_scope.confined():
+        return True
+    return _org_row_ok("session", str(sid), True, {}) is not False
+
+
 def _cwd_luot_chat(row, brain: str) -> str:
     """Thư mục engine chạy trong đó cho MỘT lượt chat.
 
@@ -11238,6 +11381,8 @@ async def projects_set_order(brain: str = Form(...), order: str = Form("[]")):
     raw = _order_list(order)
     if raw is None:
         return _bad_order()
+    if org_scope.confined():   # organization mode: the caller's own projects, stored by their real folder
+        brain = _brain_key(brain)
     n = await asyncio.to_thread(get_store().set_project_order, brain, [str(x) for x in raw][:500])
     return {"ok": True, "ordered": n}
 
@@ -11248,7 +11393,10 @@ async def sessions_set_pin_order(order: str = Form("[]")):
     raw = _order_list(order)
     if raw is None:
         return _bad_order()
-    n = await asyncio.to_thread(get_store().set_pin_order, [str(x) for x in raw][:500])
+    ids = [str(x) for x in raw][:500]
+    if org_scope.confined():   # organization mode: only chats of a brain this account may use
+        ids = await asyncio.to_thread(lambda: [x for x in ids if _org_row_ok("session", x, True, {})])
+    n = await asyncio.to_thread(get_store().set_pin_order, ids)
     return {"ok": True, "ordered": n}
 
 
@@ -23106,12 +23254,30 @@ async def _chat_socket(ws, org_path: str = ""):
         # reconnects and resyncs from `hello` instead of hanging on a half-dead connection.
         asyncio.ensure_future(_real_ws.close(code=1011))
 
-    _CHAT_RUNTIME.add_client(client_id, send_client, _drop_client)
+    # Organization mode: a staff or viewer page sees the live events of its own chats (and kho-chung's) only. The
+    # runtime fans every turn out to every page, and it calls this in the PUBLISHER's context (someone else's turn),
+    # so the page's own user is captured here. A chat that is not a row yet is nobody's to show.
+    _org_user = org_scope.CURRENT.get() if org_path else None
+    _org_seen: dict = {}
+
+    def _can_see(sid: str) -> bool:
+        hit = _org_seen.get(sid)
+        if hit is None:
+            ok = _org_row_ok("session", sid, False, {}, user=_org_user)
+            if ok is None:
+                return False
+            if len(_org_seen) > 2000:
+                _org_seen.clear()
+            hit = _org_seen[sid] = bool(ok)
+        return hit
+
+    _can_see_fn = _can_see if org_scope.confined(_org_user) else None
+    _CHAT_RUNTIME.add_client(client_id, send_client, _drop_client, can_see=_can_see_fn)
     await send_client({
         "type": "hello",
         "stop_tag": conn_tag,
         "capabilities": ["adaptive_voice_v1"],
-        "running": _CHAT_RUNTIME.snapshot(),
+        "running": _CHAT_RUNTIME.snapshot(can_see=_can_see_fn),
         # Lượt đang chờ gói thuê bao mở lại hạn mức, để F5 xong thẻ "tự chạy lại" còn dựng được.
         "resumes": limit_resume.REGISTRY.snapshot(),
     })
@@ -25611,6 +25777,13 @@ async def _chat_socket(ws, org_path: str = ""):
                 continue
             if not isinstance(payload, dict):
                 continue
+            if org_path and not await asyncio.to_thread(_org_ws_session_ok, payload.get("session_id")):
+                # Organization mode: a chat of a brain this account may not use answers like an unknown chat.
+                _sid = str(payload.get("session_id") or "")[:64]
+                await send_client({"type": "error", "session_id": _sid, "content": localefmt.chu(
+                    "Không tìm thấy hội thoại này", "This chat was not found")})
+                await send_client({"type": "turn_done", "session_id": _sid})
+                continue
             # One message that fails must not take the socket down with it (users, 07/11/2026: "Mất kết nối tới
             # máy chủ" for hours, a restart did not help). An error here used to end this handler, so the socket
             # closed, the page reconnected and its `hello` sent the unconfirmed message again: the same error, the
@@ -27230,7 +27403,14 @@ def projects_list(brain: str = Query(None), skip: str = Query(""), channel: str 
     ch = (channel or "").strip() or None
     also = _agent_history_channels(brain, ch) if (ch and bots) else []
     import project_match
-    return {"projects": store.list_projects(brain=brain, skip=ids, channel=ch, also_channels=also),
+    if org_scope.confined():
+        # Organization mode: projects store the brain as it was sent, so pick the caller's by their real folder.
+        want = os.path.realpath(_brain_root(brain or "brain"))
+        projects = [p for p in store.list_projects(brain=None, skip=ids, channel=ch, also_channels=also)
+                    if _org_row_folder(p.get("brain")) == want]
+    else:
+        projects = store.list_projects(brain=brain, skip=ids, channel=ch, also_channels=also)
+    return {"projects": projects,
             "ungrouped_unread": store.count_unread(brain=_brain_keys(brain), project="none", skip=ids,
                                                    channel=ch, also_channels=also),
             # Issue #2045: the "Put chats in projects by themselves" switch of the project menu.
@@ -27242,6 +27422,8 @@ def projects_create(name: str = Form(...), icon: str = Form(""),
                           brain: str = Form("brain")):
     if not (name or "").strip():
         return JSONResponse({"error": localefmt.chu("thiếu tên project", "missing project name")}, status_code=400)
+    if org_scope.confined():   # organization mode: stored by its real folder, never as a shorthand another user shares
+        brain = _brain_key(brain or "brain")
     pid = get_store().create_project(name, icon=icon, brain=brain or "brain")
     return {"ok": True, "id": pid}
 

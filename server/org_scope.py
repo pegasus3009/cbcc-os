@@ -119,17 +119,34 @@ def resolve_brain(user: dict | None, requested, *, write: bool = False, fallback
     if user is None or _is_admin(user):
         return (fallback or _legacy)(requested)
     raw = str(requested or "").strip()
+    got = _scoped(user, raw, write)
+    if got is None:
+        raise _deny(user, raw, write)
+    return got
+
+
+def _scoped(user: dict, raw: str, write: bool) -> str | None:
+    """resolve_brain's rule for a staff or viewer account: the real folder, or None when refused. Never logs."""
     own = own_root(user)
     target = own if raw in ("", "brain") else _target(raw)
     if write and user.get("role") == "viewer":
-        raise _deny(user, raw, write)
+        return None
     if target == own:
         return own
-    if target == kho_root():
-        if write and not user.get("is_editor"):
-            raise _deny(user, raw, write)
+    if target == kho_root() and (not write or user.get("is_editor")):
         return target
-    raise _deny(user, raw, write)
+    return None
+
+
+def may_use(user: dict | None, folder, *, write: bool = False) -> bool:
+    """Whether `user` may use the brain at this absolute folder (a stored row's brain, already resolved by the caller).
+    Like resolve_brain but answers instead of raising, and logs nothing: used to hide other people's rows."""
+    if user is None or _is_admin(user):
+        return True
+    raw = str(folder or "").strip()
+    if not raw or raw == "brain" or not os.path.isabs(raw):
+        return False   # a stored row is always checked by its absolute folder, never by a shorthand
+    return _scoped(user, raw, write) is not None
 
 
 def visible_roots(roots: list) -> list:

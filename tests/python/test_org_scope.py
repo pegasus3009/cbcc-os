@@ -7,6 +7,7 @@ Any other brain, under any spelling, is a 403 and an `org_brain_denied` entry in
 every brain show only the caller's. An admin is unrestricted, and personal mode keeps the old resolver.
 """
 from _paths import ROOT, SERVER, moi_route  # noqa: E402,F401
+import json
 import os
 import tempfile
 import time
@@ -296,6 +297,178 @@ def test_resolve_brain_unit():
           == [LAN_DIR, MINH_DIR])
 
 
+# ---- rows looked up by id (review fix) ----
+MINH_CL = None
+ROWS = {}
+
+
+def _ok(r):
+    return r.status_code in (403, 404) and SECRET not in r.text
+
+
+def setup_rows():
+    """Rows of minh: a chat, a project, a Kanban job, a task of his own and a reminder; one chat in kho-chung."""
+    global MINH_CL
+    MINH_CL = login(client(), "minh", "minh-pass-123")
+    store = main.get_store()
+    sid = store.create_session(brain=main._brain_key(MINH_DIR), engine="cli", channel="web")
+    store.append_message(sid, "user", f"chat {SECRET}")
+    r = MINH_CL.post("/projects", data={"name": f"proj {SECRET}", "brain": "brain"})
+    assert r.status_code == 200, r.text
+    pid = r.json()["id"]
+    store.set_project(sid, pid)
+    tid = main.tasks_feature.enqueue(MINH_DIR, f"job {SECRET}", f"job {SECRET}")
+    r = MINH_CL.post("/my-tasks", json={"brain": "brain", "title": f"todo {SECRET}"})
+    assert r.status_code == 200 and r.json().get("ok"), r.text
+    mt = r.json()["task"]["id"]
+    tag = "tag-minh-1"
+    d = main.my_tasks_feature.load(MINH_DIR)
+    d["projects"].append({"id": tag, "name": f"tag {SECRET}"})
+    main.my_tasks_feature.save(MINH_DIR, d)
+    rid = "rem-minh-1"
+    main.reminders_feature._save(MINH_DIR, {"reminders": [{"id": rid, "status": "pending", "text": f"rem {SECRET}",
+                                                          "due_at": time.time() + 3600, "mode": "notify"}]})
+    kho_sid = store.create_session(brain=main._brain_key(KHO_DIR), engine="cli", channel="web")
+    store.append_message(kho_sid, "user", "kho chat")
+    ROWS.update(session=sid, project=pid, kanban=tid, my_task=mt, my_tag=tag, reminder=rid, kho_session=kho_sid)
+
+
+def _fill(path):
+    out = path
+    for name, val in (("{session_id}", ROWS["session"]), ("{project_id}", ROWS["project"]), ("{message_id}", "1"),
+                      ("{file_id}", "x"), ("{link_id}", "x"), ("{note_id}", "x")):
+        out = out.replace(name, val)
+    return out
+
+
+def test_by_id_path_routes():
+    """Every /sessions/{id}... and /projects/{id}... route, every method, as lan with minh's ids."""
+    bad, n = [], 0
+    for r in moi_route(main.app):
+        path = getattr(r, "path", "") or ""
+        if not (path.startswith("/sessions/{session_id}") or path.startswith("/projects/{project_id}")):
+            continue
+        for m in sorted(getattr(r, "methods", None) or []):
+            if m == "HEAD":
+                continue
+            n += 1
+            resp = STAFF.request(m, _fill(path), data={"name": "x", "brain": "brain"})
+            if not _ok(resp):
+                bad.append((m, path, resp.status_code))
+    check(f"by-id chat and project routes refuse minh's rows to lan ({n} calls)", n > 30 and not bad)
+    if bad:
+        print("   ", bad[:30])
+    check("minh's chat still there after lan's attempts", main.get_store().get_session(ROWS["session"]) is not None
+          and main.get_store().get_project(ROWS["project"]) is not None)
+    r = STAFF.get("/sessions/does-not-exist")
+    check("an unknown chat id answers like minh's: 404", r.status_code == 404)
+    r = STAFF.get(f"/sessions/{ROWS['kho_session']}")
+    check("a kho-chung chat is readable by staff", r.status_code == 200)
+    r = STAFF.post(f"/sessions/{ROWS['kho_session']}/rename", data={"title": "x"})
+    check("...but not writable without is_editor", r.status_code == 404)
+    r = ADMIN.get(f"/sessions/{ROWS['session']}")
+    check("admin reads minh's chat", r.status_code == 200 and SECRET in r.text)
+    r = ADMIN.get(f"/projects/{ROWS['project']}")
+    check("admin reads minh's project", r.status_code == 200)
+    r = MINH_CL.get(f"/sessions/{ROWS['session']}")
+    check("minh reads his own chat", r.status_code == 200 and SECRET in r.text)
+
+
+def test_by_id_body_routes():
+    """Every query/body route that names a row by id, as lan with minh's id (and the brain lan may name)."""
+    ids = {"kanban": ROWS["kanban"], "my_task": ROWS["my_task"], "my_tag": ROWS["my_tag"],
+           "reminder": ROWS["reminder"], "session": ROWS["session"]}
+    bad = []
+    for path, (kind, field, _req) in sorted(main._ORG_BODY_ROWS.items()):
+        for brain in ("brain", ""):
+            data = {field: ids[kind], "brain": brain, "from_brain": brain or "brain", "to_brain": "brain",
+                    "status": "ready", "message": "x", "text": "x", "answer": "x", "decision": "accept"}
+            if path == "/kanban/task/show":
+                resp = STAFF.get(path, params={"id": ids[kind], "brain": brain})
+            elif path.startswith("/my-tasks"):
+                resp = STAFF.post(path, json=data)
+            else:
+                resp = STAFF.post(path, data=data)
+            if not _ok(resp):
+                bad.append((path, brain, resp.status_code, resp.text[:80]))
+    check(f"by-id body routes refuse minh's rows to lan ({len(main._ORG_BODY_ROWS)} routes)", not bad)
+    if bad:
+        print("   ", bad[:30])
+    t = main.tasks_feature.store.get_task(ROWS["kanban"])
+    check("minh's job untouched", t and t.get("status") != "archived" and t.get("status") != "cancelled")
+    check("minh's task and reminder untouched",
+          any(x["id"] == ROWS["my_task"] for x in main.my_tasks_feature.load(MINH_DIR)["tasks"])
+          and any(x["id"] == ROWS["reminder"] for x in main.reminders_feature._load(MINH_DIR)["reminders"]))
+    r = STAFF.get("/kanban/task/show", params={"id": "nope", "brain": "brain"})
+    check("an unknown job id answers like minh's: 404", r.status_code == 404)
+    # lan's own rows keep working
+    r = STAFF.post("/my-tasks", json={"brain": "brain", "title": "lan todo"})
+    own = r.json()["task"]["id"]
+    r = STAFF.post("/my-tasks/update", json={"brain": "brain", "id": own, "title": "lan todo 2"})
+    check("lan updates her own task", r.status_code == 200 and r.json().get("ok") is True)
+    lt = main.tasks_feature.enqueue(LAN_DIR, "lan job", "lan job")
+    r = STAFF.get("/kanban/task/show", params={"id": lt, "brain": "brain"})
+    check("lan opens her own job", r.status_code == 200 and r.json().get("ok") is True)
+    r = STAFF.post("/kanban/task/delete", data={"id": lt, "brain": "brain"})
+    check("lan archives her own job", r.status_code == 200 and r.json().get("ok") is True)
+    r = ADMIN.get("/kanban/task/show", params={"id": ROWS["kanban"], "brain": MINH_DIR})
+    check("admin opens minh's job", r.status_code == 200 and r.json().get("ok") is True)
+
+
+def test_projects_listing_and_order():
+    r = STAFF.post("/projects", data={"name": "lan proj", "brain": "brain"})
+    lp = r.json()["id"]
+    names = {p["id"] for p in STAFF.get("/projects").json()["projects"]}
+    check("GET /projects as lan: hers, not minh's", lp in names and ROWS["project"] not in names)
+    r = STAFF.get("/projects", params={"brain": MINH_DIR})
+    check("GET /projects?brain=minh as lan: 403", r.status_code == 403)
+    check("admin sees minh's project", ROWS["project"] in {p["id"] for p in ADMIN.get("/projects").json()["projects"]})
+    r = STAFF.post("/projects/order", data={"brain": MINH_DIR, "order": json.dumps([ROWS["project"]])})
+    check("POST /projects/order on minh's brain: 403", r.status_code == 403)
+    r = STAFF.post(f"/sessions/{ROWS['session']}/project", data={"project_id": lp})
+    check("lan cannot move minh's chat into her project", r.status_code == 404)
+    r = STAFF.post("/sessions/fresh-lan-chat/project", data={"project_id": ROWS["project"], "brain": "brain"})
+    check("lan cannot put a new chat into minh's project", r.status_code == 404)
+    r = STAFF.post("/sessions/fresh-lan-chat/project", data={"project_id": lp, "brain": "brain"})
+    check("a new chat of lan goes into her own project", r.status_code == 200)
+
+
+def test_ws_by_id():
+    with STAFF.websocket_connect("/ws") as s:
+        hello = json.loads(s.receive_text())
+        check("hello lists no chat of minh", all(x.get("session_id") != ROWS["session"] for x in hello.get("running") or []))
+        s.send_text(json.dumps({"action": "stop", "session_id": ROWS["session"]}))
+        got = None
+        for _ in range(20):
+            m = json.loads(s.receive_text())
+            if m.get("type") == "error":
+                got = m
+                break
+        check("/ws message naming minh's chat is refused", got is not None and got.get("session_id") == ROWS["session"])
+
+
+def test_live_events_filtered():
+    import asyncio
+    import chat_runtime
+    rt = chat_runtime.ChatRuntime()
+    got = {"lan": [], "admin": []}
+
+    async def go():
+        async def w_lan(e):
+            got["lan"].append(e)
+
+        async def w_admin(e):
+            got["admin"].append(e)
+        rt.add_client("a", w_lan, can_see=lambda sid: sid == "lan-chat")
+        rt.add_client("b", w_admin)
+        await rt.publish({"type": "stream", "session_id": "minh-chat", "content": SECRET})
+        await rt.publish({"type": "stream", "session_id": "lan-chat", "content": "hi"})
+        await asyncio.sleep(0.05)
+    asyncio.run(go())
+    check("a page never gets another person's live chat", [e["session_id"] for e in got["lan"]] == ["lan-chat"])
+    check("an admin page gets every chat", len(got["admin"]) == 2)
+
+
 def _with(user, fn):
     tok = org_scope.CURRENT.set(user)
     try:
@@ -307,7 +480,9 @@ def _with(user, fn):
 test_personal_unchanged()
 setup_org()
 for fn in (test_own_brain_ok, test_brain_spellings_denied, test_brain_file_route_open, test_kho_chung_read_only_for_staff,
-           test_listings_filtered, test_admin_unrestricted, test_generated_brain_routes, test_resolve_brain_unit):
+           test_listings_filtered, test_admin_unrestricted, test_generated_brain_routes, test_resolve_brain_unit,
+           setup_rows, test_by_id_path_routes, test_by_id_body_routes, test_projects_listing_and_order, test_ws_by_id,
+           test_live_events_filtered):
     try:
         fn()
     except Exception as e:  # noqa: BLE001 - report and go on: one crash must not hide the other checks
