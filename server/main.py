@@ -480,7 +480,8 @@ async def _auth_guard(request: Request, call_next):
                   # khi đúng tiền tố, để request thường không phải đi tra danh sách plugin.
                   or ((path.startswith("/ext/") or path.startswith("/.well-known/"))
                       and plugins_host.http_cong_khai(path, request.method)))
-        if not public and not cfgmod.valid_session(request.cookies.get("javis_session", "")):
+        if not public and not (cfgmod.valid_session(request.cookies.get("javis_session", ""))
+                               and org_scope.session_ok(request.cookies.get("javis_session", ""))):
             # Client ngoài trình duyệt (CLI, script, cron) không có cookie. Nhánh token là
             # đường DUY NHẤT của chúng - xem docs/dev/2026-08-cli-spec.md. Đặt SAU nhánh
             # cookie để dashboard không phải đọc file token mỗi request.
@@ -1997,7 +1998,8 @@ async def auth_status(request: Request):
         cfg = cfgmod.read_settings()
     enabled = cfgmod.auth_enabled(cfg)
     require = cfgmod.require_login()
-    has_session = cfgmod.valid_session(request.cookies.get("javis_session", ""))
+    has_session = (cfgmod.valid_session(request.cookies.get("javis_session", ""))
+                   and org_scope.session_ok(request.cookies.get("javis_session", "")))
     # authed: có session thật; HOẶC bản local không bắt buộc login + chưa đặt mật khẩu (giữ UX cũ).
     authed = has_session or (not enabled and not require)
     if org_users.org_active(cfg):

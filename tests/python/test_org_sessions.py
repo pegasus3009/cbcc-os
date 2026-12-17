@@ -83,6 +83,18 @@ def test_legacy_session_is_first_admin():
           (m.get("user") or {}).get("role") == "admin" and m["user"]["id"] == ou.first_admin()["id"])
     check("/auth/me exposes only the public fields",
           set(m["user"]) == {"id", "username", "display_name", "role", "is_editor"})
+    check("the switch bound the old session to the first admin",
+          c.session_user_id(token(LEGACY)) == ou.first_admin()["id"])
+
+
+def test_unbound_session_refused_in_org():
+    stray = c.new_session("1.2.3.4", "ua")   # no user_id: lost metadata, or made by something that never bound it
+    cl = client()
+    cl.cookies.set("javis_session", stray)
+    check("org mode: a session with no account gets 401", me(cl) == {"status": 401})
+    check("...and is never read as the admin", org_scope.session_user(stray) is None)
+    check("...and /auth/status says not signed in", cl.get("/auth/status").json()["authed"] is False)
+    c.drop_session(stray)
 
 
 def test_activate_route():
@@ -155,7 +167,7 @@ def test_first_admin_change_mirrors_auth():
     check("first admin changes password", r.status_code == 200)
     ADMIN_PW = "admin-new-789"
     check("settings auth follows the first admin", c.verify_password(ADMIN_PW, c.read_settings()))
-    check("legacy (unbound) session dropped with the first admin's", me(LEGACY) == {"status": 401})
+    check("legacy session (bound at the switch) dropped with the first admin's", me(LEGACY) == {"status": 401})
     check("staff session survives the admin's change", (me(lan).get("user") or {}).get("username") == "lan")
     check("admin logs in with the new password", login(other, "admin", ADMIN_PW).status_code == 200)
 
@@ -239,7 +251,8 @@ def test_review_fixes():
     check("session_user None for an unknown token", org_scope.session_user("nope") is None)
 
 
-for fn in (test_personal_login_unchanged, test_legacy_session_is_first_admin, test_activate_route,
+for fn in (test_personal_login_unchanged, test_legacy_session_is_first_admin, test_unbound_session_refused_in_org,
+           test_activate_route,
            test_org_login_per_user, test_password_change_scoped, test_first_admin_change_mirrors_auth,
            test_2fa_per_user, test_lock_drops_sessions, test_env_recovery_org, test_review_fixes):
     fn()

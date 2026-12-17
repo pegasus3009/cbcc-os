@@ -34,6 +34,9 @@ CODE_TTL_S = 72 * 3600
 MIN_PASSWORD_LEN = 8
 _USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,31}$")
 
+# LOCK ORDER: config._SETTINGS_LOCK first, then _lock. The env recovery path (config.provision_admin_from_env, under
+# the settings lock) calls set_first_admin_hash, which takes _lock; so code here that writes settings.json either takes
+# the settings lock before _lock (enable, disable) or writes only after _lock is released (the _mirror_* helpers).
 _lock = threading.RLock()
 
 
@@ -135,7 +138,7 @@ def enable(new_mode: str) -> dict:
     (same hash, salt and 2FA) and the shared brain `kho-chung` is created. Later calls only change the mode."""
     if new_mode not in MODES or new_mode == "personal":
         raise OrgError("bad_mode")
-    with _lock:
+    with config._SETTINGS_LOCK, _lock:   # LOCK ORDER (top of module): settings, then _lock
         data = _load()
         if not data["users"]:
             cfg = config.read_settings()
@@ -165,13 +168,17 @@ def enable(new_mode: str) -> dict:
             data["users"].append(user)
             _save(data)
         brain_create.seed(brain_create.brains_dir() / SHARED_BRAIN)
+        first = _first_admin_raw(_load())
+        # Every session signed in so far is the owner's: bind it to the first admin BEFORE the mode flips, so nobody
+        # is signed out by the switch. From then on a session with no account is refused (org_scope.session_user).
+        config.bind_unbound_sessions(first["id"])
         _set_mode(new_mode)
-        return _public(_first_admin_raw(_load()))
+        return _public(first)
 
 
 def disable() -> None:
     """Back to personal mode. Only while at most one account exists."""
-    with _lock:
+    with config._SETTINGS_LOCK, _lock:   # LOCK ORDER (top of module): settings, then _lock
         if len(_load()["users"]) > 1:
             raise OrgError("multiple_users")
         _set_mode("personal")
@@ -347,11 +354,10 @@ def lock(user_id: str) -> dict:
         data = _load()
         u = _need(data, user_id)
         _guard_last_admin(data, u)
-        first = _first_admin_raw(data) is u
         u["status"] = "locked"
         _save(data)
         out = _public(u)
-    drop_sessions(user_id, was_first=first)
+    drop_sessions(user_id)
     return out
 
 
@@ -382,11 +388,10 @@ def delete(user_id: str, archive_days: int) -> None:
             (dest / "archive.json").write_text(json.dumps(
                 {"user_id": u["id"], "username": u.get("username"), "brain": src.name,
                  "purge_after": int(time.time()) + max(0, int(archive_days)) * 86400}), encoding="utf-8")
-        first = _first_admin_raw(data) is u
         data["users"] = [x for x in data["users"] if x is not u]
         data["codes"] = [c for c in data["codes"] if c.get("user_id") != user_id]
         _save(data)
-    drop_sessions(user_id, was_first=first)
+    drop_sessions(user_id)
 
 
 # ---- login ----
@@ -445,13 +450,9 @@ def set_first_admin_hash(password_hash: str, salt: str) -> bool:
         return True
 
 
-def drop_sessions(user_id: str, keep: str = "", was_first: bool | None = None) -> int:
-    """End an account's sessions but `keep`. For the first admin this also ends the sessions with no account
-    attached (made before organization mode), since those read as the first admin's."""
-    if was_first is None:
-        fa = first_admin()
-        was_first = bool(fa) and fa["id"] == user_id
-    return config.drop_user_sessions(user_id, keep=keep, unbound=bool(was_first))
+def drop_sessions(user_id: str, keep: str = "") -> int:
+    """End an account's sessions but `keep`."""
+    return config.drop_user_sessions(user_id, keep=keep)
 
 
 # ---- the first admin mirrors settings["auth"] ----

@@ -1727,7 +1727,8 @@ def new_session(ip: str = "", ua: str = "", remember: bool = True, user_id: str 
     """A new sign-in session. remember=False is "Keep me signed in" left unticked (see _SHORT_SESSION_IDLE).
 
     `user_id` (organization mode) is whose session it is. It lives in SESSION_META like the rest, so .sessions.json
-    stays {token: ts} for older versions; a session without it belongs to the first admin (org_scope.session_user)."""
+    stays {token: ts} for older versions. Switching to organization mode binds the sessions made before it
+    (bind_unbound_sessions); after that a session without one is refused (org_scope.session_user)."""
     t = secrets.token_urlsafe(32)
     SESSIONS[t] = _time.time()
     _save_sessions()
@@ -1748,14 +1749,28 @@ def session_user_id(token) -> str:
     return str((SESSION_META.get(token) or {}).get("user_id") or "") if token else ""
 
 
-def drop_user_sessions(user_id, keep: str = "", unbound: bool = False) -> int:
-    """End every session of one account but `keep`. `unbound=True` also ends the sessions that carry no account,
-    which organization mode reads as the first admin's. Returns how many ended."""
+def bind_unbound_sessions(user_id) -> int:
+    """Give every live session without an account to `user_id` (the owner, when organization mode is switched on).
+    Returns how many were bound."""
     uid = str(user_id or "")
     if not uid:
         return 0
-    gone = [t for t in list(SESSIONS) if t != keep
-            and (session_user_id(t) == uid or (unbound and not session_user_id(t)))]
+    n = 0
+    for t in list(SESSIONS):
+        if not session_user_id(t):
+            SESSION_META.setdefault(t, {})["user_id"] = uid
+            n += 1
+    if n:
+        _save_session_meta()
+    return n
+
+
+def drop_user_sessions(user_id, keep: str = "") -> int:
+    """End every session of one account but `keep`. Returns how many ended."""
+    uid = str(user_id or "")
+    if not uid:
+        return 0
+    gone = [t for t in list(SESSIONS) if t != keep and session_user_id(t) == uid]
     for t in gone:
         SESSIONS.pop(t, None)
         SESSION_META.pop(t, None)
