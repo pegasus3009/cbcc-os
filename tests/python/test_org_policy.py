@@ -173,6 +173,14 @@ def test_staff_no_admin_pages():
     check("staff: /auth/disable 403", STAFF.post("/auth/disable", data={"password": "x"}).status_code == 403)
     check("staff: /auth/tokens 403", STAFF.get("/auth/tokens").status_code == 403)
     check("admin: /auth/security 200", ADMIN.get("/auth/security").status_code == 200)
+    for m, path in (("GET", "/files/open-local"), ("POST", "/files/open-local"),
+                    ("POST", "/kanban/orchestration"), ("POST", "/kanban/purge"), ("POST", "/kanban/clear"),
+                    ("POST", "/kanban/run"), ("POST", "/kanban/stop"), ("POST", "/reminders/run-now"),
+                    ("GET", "/reminders/scripts"), ("POST", "/chat/external"), ("POST", "/chat/jobs"),
+                    ("GET", "/chat/jobs/x1"), ("GET", "/brains/brain/a.png")):
+        check(f"staff: {m} {path} 403", STAFF.request(m, path).status_code == 403)
+    check("staff: open routes next to them still pass the gate",
+          STAFF.get("/kanban/health").status_code != 403 and STAFF.get("/reminders").status_code != 403)
 
 
 def test_revoke_scoped():

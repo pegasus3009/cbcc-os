@@ -30,17 +30,53 @@ _ROLE_MAX = {"admin": "admin", "staff": "self", "viewer": "viewer"}
 # "WS" is the method of a WebSocket route; "*" matches it too.
 POLICY: list[tuple[str, str, str]] = [
     # ---- staff and admin: their own work ----
+    # Listed route by route where a prefix would also open something install-wide or machine-level, which must stay
+    # admin-only by default deny: /chat/external and /chat/jobs*, /files/open-local, the kanban orchestration controls
+    # (POST /kanban/orchestration|purge|clear|run|stop), /reminders/run-now and /reminders/scripts.
     ("*", "/chat", "self"),
-    ("*", "/chat/*", "self"),          # "/chat/" prefix: /chatbots stays admin-only
+    ("*", "/chat/plan", "self"),
+    ("*", "/chat/route", "self"),
+    ("*", "/chat/stream", "self"),
+    ("*", "/chat/suggest", "self"),
     ("*", "/ws", "self"),
     ("*", "/sessions*", "self"),
     ("*", "/projects*", "self"),
-    ("*", "/files/*", "self"),
+    ("*", "/files/delete", "self"),
+    ("*", "/files/download", "self"),
+    ("*", "/files/list", "self"),
+    ("*", "/files/md-hong", "self"),
+    ("*", "/files/md-hong/sua", "self"),
+    ("*", "/files/mdindex", "self"),
+    ("*", "/files/mkdir", "self"),
+    ("*", "/files/raw", "self"),
+    ("*", "/files/read", "self"),
+    ("*", "/files/rename", "self"),
+    ("*", "/files/resolve", "self"),
+    ("*", "/files/search", "self"),
+    ("*", "/files/taskadd", "self"),
+    ("*", "/files/taskcheck", "self"),
+    ("*", "/files/tree-prefs", "self"),
+    ("*", "/files/upload", "self"),
+    ("*", "/files/write", "self"),
+    ("*", "/files/zip", "self"),
     ("*", "/memory/*", "self"),
     ("*", "/reflect", "self"),
     ("*", "/my-tasks*", "self"),
-    ("*", "/reminders*", "self"),
-    ("*", "/kanban*", "self"),         # own brain only, Task 4
+    ("*", "/reminders", "self"),
+    ("*", "/reminders/cancel", "self"),
+    ("*", "/reminders/clear", "self"),
+    ("*", "/reminders/delete", "self"),
+    ("*", "/reminders/move", "self"),
+    ("*", "/reminders/pause", "self"),
+    ("*", "/reminders/skip", "self"),
+    ("*", "/reminders/stop", "self"),
+    ("*", "/reminders/update", "self"),
+    ("*", "/kanban", "self"),          # own brain only, Task 4 (also every kanban entry below)
+    ("*", "/kanban/health", "self"),
+    ("*", "/kanban/hint/dismiss", "self"),
+    ("*", "/kanban/nudge", "self"),
+    ("*", "/kanban/panel/clear", "self"),
+    ("*", "/kanban/task*", "self"),
     ("*", "/auth/sessions/revoke", "self"),   # the route itself keeps a non-admin to their own sessions
     ("*", "/brains", "self"),          # the list, filtered to the caller's brains in Task 4
     ("GET", "/packs*", "self"),        # the store, read-only: installing is POST and stays admin-only

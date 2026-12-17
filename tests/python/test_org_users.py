@@ -156,13 +156,37 @@ def test_disable_only_single_user():
     for u in ou.list_users():
         if u["id"] != keep:
             ou.delete(u["id"], 0)
+    check("the owner's password before the switch back", ou.verify_login("admin", "matkhau123") is not None)
+    sess = c.new_session("1.2.3.4", "ua", user_id=keep)
     ou.disable()
     check("disable with one user returns to personal", ou.mode() == "personal")
+    check("disable clears the account records", ou.list_users() == [])
+    check("...and the sessions' account", c.session_user_id(sess) == "")
+    _SESS[0] = sess
+
+
+_SESS = [""]
+
+
+def test_reenable_takes_fresh_owner():
+    """Task 3 ruling: a password changed in personal mode is the one that works after switching back."""
+    cfg = c.read_settings()
+    name = cfg["auth"]["username"]
+    a = dict(cfg["auth"])
+    a["password_hash"], a["salt"] = c.hash_password("personal-new-456")
+    cfg["auth"] = a
+    c.write_settings(cfg)
+    owner = ou.enable("organization")
+    check("re-enable migrates the owner from settings auth", ou.verify_login(name, "personal-new-456") is not None)
+    check("the old password fails", ou.verify_login(name, "matkhau123") is None)
+    check("the owner is pinned again", ou.first_admin()["id"] == owner["id"])
+    check("a session from personal mode is the new owner's", c.session_user_id(_SESS[0]) == owner["id"])
 
 
 for fn in (test_default_mode_personal, test_enable_migrates_owner, test_create_and_activate,
            test_codes_stored_hashed, test_totp_secret_encrypted, test_last_admin_guard,
-           test_delete_archives_brain, test_no_personal_fields, test_disable_only_single_user):
+           test_delete_archives_brain, test_no_personal_fields, test_disable_only_single_user,
+           test_reenable_takes_fresh_owner):
     fn()
 
 if _fails:

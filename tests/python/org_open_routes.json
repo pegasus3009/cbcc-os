@@ -9,10 +9,6 @@
  ],
  [
   "GET",
-  "/chat/jobs/{job_id}"
- ],
- [
-  "GET",
   "/chat/plan"
  ],
  [
@@ -38,10 +34,6 @@
  [
   "GET",
   "/files/mdindex"
- ],
- [
-  "GET",
-  "/files/open-local"
  ],
  [
   "GET",
@@ -133,10 +125,6 @@
  ],
  [
   "GET",
-  "/reminders/scripts"
- ],
- [
-  "GET",
   "/sessions"
  ],
  [
@@ -201,14 +189,6 @@
  ],
  [
   "POST",
-  "/chat/external"
- ],
- [
-  "POST",
-  "/chat/jobs"
- ],
- [
-  "POST",
   "/chat/stream"
  ],
  [
@@ -226,10 +206,6 @@
  [
   "POST",
   "/files/mkdir"
- ],
- [
-  "POST",
-  "/files/open-local"
  ],
  [
   "POST",
@@ -257,10 +233,6 @@
  ],
  [
   "POST",
-  "/kanban/clear"
- ],
- [
-  "POST",
   "/kanban/hint/dismiss"
  ],
  [
@@ -269,23 +241,7 @@
  ],
  [
   "POST",
-  "/kanban/orchestration"
- ],
- [
-  "POST",
   "/kanban/panel/clear"
- ],
- [
-  "POST",
-  "/kanban/purge"
- ],
- [
-  "POST",
-  "/kanban/run"
- ],
- [
-  "POST",
-  "/kanban/stop"
  ],
  [
   "POST",
@@ -470,10 +426,6 @@
  [
   "POST",
   "/reminders/pause"
- ],
- [
-  "POST",
-  "/reminders/run-now"
  ],
  [
   "POST",

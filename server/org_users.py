@@ -203,10 +203,19 @@ def enable(new_mode: str) -> dict:
 
 
 def disable() -> None:
-    """Back to personal mode. Only while at most one account exists."""
+    """Back to personal mode. Only while at most one account exists.
+
+    The account records and codes are cleared: in personal mode settings["auth"] is the only login and may change
+    (password, 2FA), so a later enable() must migrate the owner fresh from it, never revive a stale copy here.
+    Sessions lose their user id for the same reason: the next switch binds them all to the new owner record."""
     with config._SETTINGS_LOCK, _lock:   # LOCK ORDER (top of module): settings, then _lock
-        if len(_load()["users"]) > 1:
+        data = _load()
+        if len(data["users"]) > 1:
             raise OrgError("multiple_users")
+        data["users"], data["codes"] = [], []
+        data.pop("owner_id", None)
+        _save(data)
+        config.unbind_sessions()
         _set_mode("personal")
 
 

@@ -1771,6 +1771,18 @@ def bind_unbound_sessions(user_id) -> int:
     return n
 
 
+def unbind_sessions() -> int:
+    """Drop the account from every session (organization mode switched off: each session is the owner's again).
+    Returns how many were unbound."""
+    n = 0
+    for m in SESSION_META.values():
+        if m.pop("user_id", None):
+            n += 1
+    if n:
+        _save_session_meta()
+    return n
+
+
 def drop_user_sessions(user_id, keep: str = "") -> int:
     """End every session of one account but `keep`. Returns how many ended."""
     uid = str(user_id or "")
