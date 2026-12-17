@@ -141,6 +141,28 @@ Note: if the server is still running public (or you set `JAVIS_REQUIRE_LOGIN=1`)
 2. In the **Workspace** block, edit the **Workspace name**.
 3. Click **Save**. The new name appears at the top of the dashboard immediately.
 
+## Organization mode (several users)
+
+One Civi install can serve many people in a unit. By default Civi runs in personal mode (one user), and everything above stays as it is.
+
+**Turning it on:** open the **Account** page, the **Organization** card, and press **Turn on organization mode**. The account in use becomes the first admin; the browser that is signed in stays signed in and the old chats stay. Once it is on, the **Organization** page appears in the **System** group (admins only).
+
+**Three roles:**
+
+- **Admin:** every page, plus accounts, AI limits and connectors.
+- **Staff:** chats with the AI and works in their own brain; no admin pages, no pack installs.
+- **Viewer:** reads their own brain and the shared store; never chats with the AI, never writes.
+
+**Creating an account:** on the **Organization** page, **Users** section, enter a username, a display name and a role, then press **Create**. Civi shows an **activation code** (single use, expires after 72 hours, shown only once). Send it to the person; they press **Activate account** on the sign-in screen and set their own password. An admin never sets or sees anyone else's password. For a forgotten password the admin presses **Issue reset code**.
+
+**Private brains:** each person has their own brain and can read the **shared store**; only people given **Edits the shared store** write to it. Every other way into someone else's brain is refused and written to the security log. A page or action not opened to a role stays admin-only.
+
+**Locking an account:** pressing **Lock** signs the person out at once on every device, an open chat included.
+
+**AI limits:** a staff member's chat turns run only on API-key engines, never on the admin's subscription plans (Claude Code, Codex, Grok Build, Antigravity). Staff background work runs at automatic or suggest. The **AI limits** section sets the number of chat turns per day (100 by default), for everyone or per person. The **Connectors** section chooses who may use each MCP connector.
+
+**Turning it off:** only while a single account remains (the **Mode** section on the **Organization** page). Resetting the admin password with the `JAVIS_ADMIN_PASSWORD` environment variable works as in personal mode.
+
 ## Security log and alerts
 
 Javis writes each security event as one line of `security_log.jsonl` in the state folder (Docker: `/data/state`), so the log **survives updates and redeploys**, unlike container logs. Each line has the time, IP, browser, the username typed and details. Passwords, 2FA codes and tokens are never written. Behind Caddy or Traefik the IP is the visitor's real address, not the proxy's.

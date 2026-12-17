@@ -145,6 +145,28 @@ Lưu ý: nếu server vẫn đang chạy public (hoặc bạn đặt `JAVIS_REQU
 2. Ở khối **Workspace**, sửa **Tên workspace**.
 3. Bấm **Lưu**. Tên mới hiển thị ngay trên đầu dashboard.
 
+## Chế độ tổ chức (nhiều người dùng)
+
+Một máy Civi có thể phục vụ nhiều người trong đơn vị. Mặc định Civi chạy ở chế độ cá nhân (một người dùng), mọi thứ ở trên giữ nguyên.
+
+**Bật:** vào trang **Tài khoản**, khối **Tổ chức**, bấm **Bật chế độ tổ chức**. Tài khoản đang dùng trở thành quản trị đầu tiên; trình duyệt đang đăng nhập không bị đăng xuất và các cuộc trò chuyện cũ vẫn còn. Sau khi bật, trang **Tổ chức** hiện trong nhóm **Hệ thống** (chỉ quản trị thấy).
+
+**Ba vai trò:**
+
+- **Quản trị:** dùng mọi trang, quản lý tài khoản, hạn mức AI và kết nối.
+- **Cán bộ:** chat với AI và làm việc trong bộ não riêng; không vào trang quản trị, không cài gói.
+- **Chỉ xem:** đọc bộ não của mình và kho chung; không chat với AI, không ghi gì.
+
+**Tạo tài khoản:** ở trang **Tổ chức**, phần **Người dùng**, nhập tên đăng nhập, tên hiển thị, vai trò rồi bấm **Tạo**. Civi đưa ra một **mã kích hoạt** (dùng một lần, hết hạn sau 72 giờ, chỉ hiện một lần). Gửi mã cho người đó; họ bấm **Kích hoạt tài khoản** ở màn đăng nhập và tự đặt mật khẩu. Quản trị không bao giờ đặt hay thấy mật khẩu của người khác. Quên mật khẩu thì quản trị bấm **Phát mã đặt lại**.
+
+**Bộ não riêng:** mỗi người có một bộ não riêng và đọc được **kho chung**; chỉ người được giao **Biên tập kho chung** mới ghi vào kho chung. Mọi lối khác vào bộ não của người khác bị chặn và ghi vào nhật ký bảo mật. Trang hay lệnh nào chưa được mở cho một vai trò thì chỉ quản trị dùng được.
+
+**Khoá tài khoản:** bấm **Khoá** là người đó bị đăng xuất ngay trên mọi máy, kể cả khung chat đang mở.
+
+**Giới hạn AI:** lượt chat của cán bộ chỉ chạy trên máy AI dùng API key, không chạy trên gói thuê bao (Claude Code, Codex, Grok Build, Antigravity) của quản trị. Việc nền của cán bộ chạy ở mức tự động hoặc gợi ý. Phần **Hạn mức AI** đặt số lượt chat mỗi ngày (mặc định 100), chung hoặc riêng từng người. Phần **Kết nối** chọn ai được dùng từng kết nối MCP.
+
+**Tắt:** chỉ tắt được khi chỉ còn một tài khoản (phần **Chế độ** trên trang **Tổ chức**). Đặt lại mật khẩu quản trị bằng biến môi trường `JAVIS_ADMIN_PASSWORD` vẫn dùng được như ở chế độ cá nhân.
+
 ## Nhật ký bảo mật và báo động
 
 Javis ghi mỗi sự kiện bảo mật thành một dòng trong `security_log.jsonl` ở thư mục state (Docker: `/data/state`), nên nhật ký **còn nguyên sau khi cập nhật hay Redeploy**, khác với log của container. Mỗi dòng có giờ, IP, trình duyệt, tên đăng nhập đã gõ và chi tiết. Không bao giờ ghi mật khẩu, mã 2FA hay token. Đằng sau Caddy hoặc Traefik, IP là địa chỉ thật của người truy cập chứ không phải của proxy.
