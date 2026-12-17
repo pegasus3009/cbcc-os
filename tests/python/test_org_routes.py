@@ -177,6 +177,12 @@ def new_user(name, role="staff"):
 LAN = None
 
 
+def LAN_BRAIN():
+    """The staff account's brain folder as an admin names it (an admin's plain name "lan" would pick another brain)."""
+    import org_scope
+    return org_scope.own_root(LAN)
+
+
 def test_staff_403_and_usage():
     global LAN
     LAN = new_user("lan")
@@ -195,11 +201,10 @@ def test_staff_403_and_usage():
 
     # usage: metadata only
     store = main.get_store()
-    sid = "lan-usage-chat"
-    try:
-        store.add_message(sid, "user", "BI-MAT-NOI-DUNG-CHAT") if hasattr(store, "add_message") else None
-    except Exception:  # noqa: BLE001 - the store API varies; the check below still holds
-        pass
+    sid = store.create_session(brain="lan")
+    store.append_message(sid, "user", "BI-MAT-NOI-DUNG-CHAT")
+    seeded = [m for m in store.get_messages(sid) if "BI-MAT-NOI-DUNG-CHAT" in str(m.get("content"))]
+    check("a real message is stored for the usage check", len(seeded) == 1, seeded)
     r = ADMIN_CL.get("/org/usage")
     j = r.json()
     row = next(u for u in j["users"] if u["id"] == LAN["id"])
@@ -207,6 +212,32 @@ def test_staff_403_and_usage():
     check("...lan has a live session", row["sessions"] >= 1, row)
     check("...no secrets and no message text", not has_secret_key(j) and "BI-MAT" not in r.text)
     check("...no conversation fields", not any(k in json.dumps(j) for k in ("content", "messages", "text", "message")))
+
+
+def test_archive_days_invalid():
+    import glob
+    for bad in ("abc", None, -4, True, 2.5, [3]):
+        s = c.read_settings()
+        s.setdefault("org", {})["archive_days"] = bad
+        c.write_settings(s)
+        u = new_user("arch" + str(abs(hash(str(bad))) % 1000))
+        before = time.time()
+        r = ADMIN_CL.post(f"/org/users/{u['id']}/delete")
+        files = sorted(glob.glob(os.path.join(STATE, "org-archive", f"{u['id']}-*", "archive.json")))
+        purge = json.loads(Path(files[-1]).read_text(encoding="utf-8"))["purge_after"] if files else 0
+        check(f"archive_days {bad!r}: delete answers 200 and keeps the brain 30 days",
+              r.status_code == 200 and abs(purge - (before + 30 * 86400)) < 60, (r.status_code, r.text, purge))
+    s = c.read_settings()
+    s["org"]["archive_days"] = 7
+    c.write_settings(s)
+    u = new_user("arch7")
+    before = time.time()
+    ADMIN_CL.post(f"/org/users/{u['id']}/delete")
+    f = glob.glob(os.path.join(STATE, "org-archive", f"{u['id']}-*", "archive.json"))[0]
+    check("a valid archive_days is honoured", abs(json.loads(Path(f).read_text())["purge_after"] - (before + 7 * 86400)) < 60)
+    s = c.read_settings()
+    s["org"].pop("archive_days", None)
+    c.write_settings(s)
 
 
 def test_connectors():
@@ -298,7 +329,6 @@ def reset_usage():
 
 def test_quota_fallbacks():
     for bad in (-5, "abc", 2.5, True, None):
-        u = dict(LAN, quota_turns_per_day=bad)
         with ou._lock:
             data = ou._load()
             ou._find(data, LAN["id"])["quota_turns_per_day"] = bad
@@ -332,12 +362,73 @@ def test_admin_in_staff_brain_not_limited():
                 break
         return got
     with ADMIN_CL.websocket_connect("/ws", headers=HEAD) as ws:
-        outs = [turn(ws, f"adm-in-lan-{i}", f"a{i}", "lan") for i in range(3)]
+        outs = [turn(ws, f"adm-in-lan-{i}", f"a{i}", LAN_BRAIN()) for i in range(3)]
     errs = [m for o in outs for m in o if m.get("type") == "error"]
     check("an admin chatting in a staff brain is never quota-limited (3 turns, limit 1)",
           len(API_RUNS) == 3 and not errs, (API_RUNS, errs))
     used = json.loads((Path(STATE) / "org_usage.json").read_text(encoding="utf-8")) if (Path(STATE) / "org_usage.json").exists() else {}
     check("...and nothing is counted for the staff owner of that brain", LAN["id"] not in json.dumps(used), used)
+
+
+def test_admin_chat_in_staff_brain_not_limited():
+    stub_main()
+    reset_usage()
+    set_default_quota(1)
+    API_RUNS.clear()
+    outs = [ADMIN_CL.post("/chat", data={"message": f"m{i}", "brain": LAN_BRAIN(), "session": f"adm-lan-{i}"}).json()
+            for i in range(3)]
+    check("/chat: an admin in a staff brain is never limited (3 turns, limit 1)",
+          all(o.get("ok") for o in outs) and len(API_RUNS) == 3, (outs, API_RUNS))
+    check("...nothing is counted for the staff owner", org_quota.used_today(LAN["id"]) == 0, org_quota.used_today(LAN["id"]))
+    r = ADMIN_CL.post("/chat/stream", data={"message": "s", "brain": LAN_BRAIN(), "session": "adm-lan-s"})
+    check("/chat/stream: same", "api answer" in r.content.decode("utf-8") and org_quota.used_today(LAN["id"]) == 0, r.text[:200])
+    set_default_quota(100)
+
+
+def test_admin_steer_followup_in_staff_brain():
+    import asyncio
+    stub_main()
+    reset_usage()
+    set_default_quota(1)
+    API_RUNS.clear()
+    started = {"n": 0}
+
+    async def slow_stream(prov, api_key, api_model, msgs, reasoning, **kw):
+        API_RUNS.append(prov)
+        started["n"] += 1
+        main.steer_inbox.INBOX.set_live("adm-steer-lan", False)   # a one-shot engine: the follow-up waits for the end
+
+        async def _gen():
+            yield {"type": "text", "content": "api answer"}
+            if started["n"] == 1:
+                await asyncio.sleep(1.5)       # the follow-up is typed while this turn is still running
+        return _gen()
+    main._api_stream_mcp = slow_stream
+    sid = "adm-steer-lan"
+    done = 0
+    with ADMIN_CL.websocket_connect("/ws", headers=HEAD) as ws:
+        ws.send_text(json.dumps({"message": "mot", "brain": LAN_BRAIN(), "session_id": sid, "client_msg_id": "s1"}))
+        time.sleep(0.6)
+        ws.send_text(json.dumps({"action": "steer", "session_id": sid, "message": "hai", "client_id": "s2"}))
+        import threading
+        watchdog = threading.Timer(25, ws.close)     # never hang the suite if the follow-up does not run
+        watchdog.start()
+        for _ in range(400):
+            try:
+                m = json.loads(ws.receive_text())
+            except Exception:  # noqa: BLE001 - closed by the watchdog
+                break
+            if m.get("session_id") == sid and m.get("type") == "turn_done":
+                done += 1
+                if done >= 2:
+                    break
+        watchdog.cancel()
+        time.sleep(0.5)
+    main._api_stream_mcp = fake_api_stream
+    used = org_quota.used_today(LAN["id"])
+    check("an admin's follow-up in a staff brain counts nothing against the staff account", used == 0, used)
+    check("...and the follow-up really ran as a second turn", len(API_RUNS) >= 2, API_RUNS)
+    set_default_quota(100)
 
 
 def test_refused_engine_uses_no_turn():
@@ -398,8 +489,9 @@ def test_chat_jobs_count_quota():
 
 if __name__ == "__main__":
     import traceback
-    for _t in (test_mode_and_state, test_users_lifecycle, test_staff_403_and_usage, test_connectors,
-               test_security_filter, test_route_table, test_quota_fallbacks, test_admin_in_staff_brain_not_limited,
+    for _t in (test_mode_and_state, test_users_lifecycle, test_staff_403_and_usage, test_archive_days_invalid, test_connectors,
+               test_security_filter, test_route_table, test_quota_fallbacks, test_admin_in_staff_brain_not_limited, test_admin_chat_in_staff_brain_not_limited,
+               test_admin_steer_followup_in_staff_brain,
                test_refused_engine_uses_no_turn, test_chat_jobs_count_quota):
         try:
             _t()

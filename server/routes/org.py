@@ -72,6 +72,18 @@ def _run(request: Request, action: str, user_id: str, fn, detail: str = ""):
     return out
 
 
+def _archive_days() -> int:
+    """settings["org"]["archive_days"] as a whole number of days >= 0; 30 when missing, null, text or negative."""
+    raw = _org_cfg().get("archive_days")
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        return ARCHIVE_DAYS
+    try:
+        n = int(raw)
+    except ValueError:
+        return ARCHIVE_DAYS
+    return n if n >= 0 and (not isinstance(raw, float) or raw == n) else ARCHIVE_DAYS
+
+
 def _make_router() -> APIRouter:
     router = APIRouter()
 
@@ -169,7 +181,7 @@ def _make_router() -> APIRouter:
     def org_delete(request: Request, user_id: str):
         who = _who(user_id)
         try:
-            org_users.delete(user_id, int(_org_cfg().get("archive_days", ARCHIVE_DAYS) or 0))
+            org_users.delete(user_id, _archive_days())
         except org_users.OrgError as e:
             return _err(e.code)
         _log(request, "user_delete", who)

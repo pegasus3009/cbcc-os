@@ -25066,7 +25066,7 @@ async def _chat_socket(ws, org_path: str = ""):
                 return
             # The limit is the SIGNED-IN account's (an admin chatting in a staff brain runs as that staff but is never
             # limited). It is counted in _do_turn once the engine check passed: a refused engine uses no turn.
-            org_quota.PENDING.set(None if quota_counted else (org_scope.CURRENT.get() or _socket_user))
+            org_quota.PENDING.set(None if quota_counted else _socket_user)
             _org_tok = org_scope.CURRENT.set(_org_user)
             _trace_token = context_runtime.bind_trace(runtime_trace)
             # Dashboard = the owner's own surface (signed-in session): no platform sender id.
@@ -25185,6 +25185,10 @@ async def _chat_socket(ws, org_path: str = ""):
                 _task_skills.close()
                 luot_dang_chay.ket_thuc(_khoa_luot)
                 _steer_left = steer_inbox.INBOX.close(conv_sid, turn_tag, _steer_tok)
+                # Before the steer task below copies this context: its turn is the signed-in account's own, not the
+                # brain owner's this turn ran as.
+                org_scope.CURRENT.reset(_org_tok)
+                org_quota.PENDING.set(None)
                 if _steer_left:
                     # Sent while this turn ran but never read by it: the next turn of this chat, right after this one,
                     # unless Stop ended this turn (`after`: this turn's job, see _start_steer_turn).
@@ -25194,8 +25198,6 @@ async def _chat_socket(ws, org_path: str = ""):
                 tien_trinh_nen.bo_tag(turn_tag)   # lượt lỗi/bị dừng không tới bước nhận nuôi
                 turn_context.reset(_luot_token)
                 context_runtime.reset_trace(_trace_token)
-                org_scope.CURRENT.reset(_org_tok)
-                org_quota.PENDING.set(None)
                 await send_raw({"type": "turn_done", "session_id": conv_sid,
                                 **context_runtime.event_fields(runtime_trace), **_engine_outcome_pop(conv_sid)})
                 _CHAT_RUNTIME.finish_job(conv_sid, asyncio.current_task())
@@ -25218,7 +25220,7 @@ async def _chat_socket(ws, org_path: str = ""):
             except org_scope.TurnRefused:
                 await _org_turn_refused(send_raw, conv_sid)
                 return
-            if not await _org_quota_ok(send_raw, conv_sid, org_scope.CURRENT.get() or _socket_user):
+            if not await _org_quota_ok(send_raw, conv_sid, _socket_user):
                 return
             org_scope.CURRENT.set(_org_user)   # this turn's own task: nothing to reset for the caller
             _trace_token = context_runtime.bind_trace(runtime_trace)
@@ -25315,7 +25317,7 @@ async def _chat_socket(ws, org_path: str = ""):
             except org_scope.TurnRefused:
                 await _org_turn_refused(send_raw, conv_sid)
                 return
-            if not await _org_quota_ok(send_raw, conv_sid, org_scope.CURRENT.get() or _socket_user):
+            if not await _org_quota_ok(send_raw, conv_sid, _socket_user):
                 return
 
             hist = []
