@@ -31,6 +31,9 @@ import main               # noqa: E402
 import mcp_hub            # noqa: E402
 import org_scope          # noqa: E402
 import org_users as ou    # noqa: E402
+import aux_engine         # noqa: E402
+import chat_runtime       # noqa: E402
+import security_log       # noqa: E402
 import turn_context       # noqa: E402
 import ui_bridge          # noqa: E402
 
@@ -271,7 +274,7 @@ def test_subscription_engine_refused():
     lan_cl = login(client(), "lan", "lan-pass-123")
     saved = main._chat_provider
     try:
-        main._chat_provider = lambda mcfg: ("anthropic-cli", "cli", "", "opus")
+        main._chat_provider = lambda mcfg: ("anthropic-cli", "cli", "", "plan-model")
         r = lan_cl.post("/chat", data={"message": "xin chao", "session": "o1"})
         body = r.json()
         check("lan POST /chat on Claude Code: a clear refusal, nothing runs",
@@ -336,9 +339,16 @@ def test_loop_runs_as_owner():
     check("a loop of a locked account does not run", out.get("ok") is False, out)
 
 
+def set_api_key(key):
+    s = c.read_settings()
+    s.setdefault("model", {})["openrouter_key"] = key
+    c.write_settings(s)
+
+
 def test_kanban_job_runs_as_owner():
     tf = main.tasks_feature
     seen = {}
+    set_api_key("sk-or-test")
 
     async def fake_worker(task, worker_id):
         seen.update(mode=task.get("execution_mode"), user=(org_scope.CURRENT.get() or {}).get("id"))
@@ -364,6 +374,7 @@ def test_kanban_job_runs_as_owner():
         check("...the admin's job keeps full", seen == {"mode": "full", "user": None}, seen)
     finally:
         tf._run_worker = saved
+        set_api_key("")
     org_scope.CURRENT.set(LAN)
     try:
         import tasks as tasks_mod
@@ -400,11 +411,239 @@ def test_ui_result_same_user_only():
         own = ui_bridge.resolve(rid, True, "real", user_id=LAN["id"])
         return forged, admin, own, await task
 
-    async def _publish(frame):
+    async def _publish(frame, **kw):
         return None
     forged, admin, own, res = asyncio.run(go())
     check("a ui_result from another account's page is ignored", forged is False and admin is False)
     check("...the same account's page answers it", own is True and res.get("detail") == "real", res)
+
+
+# ---- background runs of a staff account run on an API engine only ----
+class _Cli:
+    system_prompt = "SYS"
+    javis_vault = None
+    javis_mode = "auto"
+    tag = "loop"
+    model = None
+
+
+def _links(engine):
+    return list(engine._all()) if isinstance(engine, aux_engine._FallbackChain) else [engine]
+
+
+def test_background_api_engine_only():
+    plan = {"provider": "anthropic-cli", "model": "", "reasoning": "off"}
+    set_api_key("sk-or-test")
+    try:
+        cli = _Cli()
+        admin_engine = aux_engine.swap(cli, mode="auto", tag="loop", spec=dict(plan))
+        check("the admin's background job keeps the plan engine first",
+              _links(admin_engine)[0] is cli or getattr(_links(admin_engine)[0], "provider", None) != "openrouter",
+              [getattr(e, "provider", type(e).__name__) for e in _links(admin_engine)])
+        tok = org_scope.CURRENT.set(LAN)
+        try:
+            eng = aux_engine.swap(_Cli(), mode="auto", tag="loop", spec=dict(plan))
+        finally:
+            org_scope.CURRENT.reset(tok)
+        provs = [getattr(e, "provider", type(e).__name__) for e in _links(eng)]
+        check("lan's job with a plan as background model runs on the org's API engine (openrouter)",
+              provs and all(p in aux_engine.API_PROVIDERS for p in provs) and provs[0] == "openrouter", provs)
+    finally:
+        set_api_key("")
+    before = len(security_log.recent(1000, {"org_engine_refused"}))
+    tok = org_scope.CURRENT.set(LAN)
+    try:
+        eng = aux_engine.swap(_Cli(), mode="auto", tag="loop", spec=dict(plan))
+    finally:
+        org_scope.CURRENT.reset(tok)
+
+    async def drain():
+        return [ev async for ev in eng.query("x")]
+    events = asyncio.run(drain())
+    check("no API key at all: lan's job is refused with the localized message, no plan engine",
+          isinstance(eng, aux_engine._OrgRefusedEngine) and eng.is_available()
+          and events == [{"type": "error", "content": aux_engine.org_no_api_message()}], events)
+    after = len(security_log.recent(1000, {"org_engine_refused"}))
+    check("...and the refusal is logged", after == before + 1, (before, after))
+
+
+def test_kanban_no_api_key_reported():
+    tf = main.tasks_feature
+    blocked, reported, ran = [], [], []
+
+    def fake_block(task_id, worker_id, kind, reason, transient=True):
+        blocked.append((task_id, kind, reason, transient))
+        return {"id": task_id, "status": "blocked", "blocked_reason": reason}
+
+    async def fake_report(task):
+        reported.append(task)
+
+    async def fake_worker(task, worker_id):
+        ran.append(task["id"])
+
+    async def nothing(*a, **k):
+        return None
+    saved = (tf.store.block, tf._report, tf._run_worker, tf._asnapshot)
+    tf.store.block, tf._report, tf._run_worker, tf._asnapshot = fake_block, fake_report, fake_worker, nothing
+    try:
+        asyncio.run(tf._run_worker_as_owner({"id": "t9", "brain_root": LAN_DIR, "execution_mode": "auto",
+                                              "metadata": {}}, "w1"))
+        check("lan's Kanban job with no API key does not run", not ran, ran)
+        check("...it is blocked with the localized message",
+              blocked == [("t9", "capability", aux_engine.org_no_api_message(), False)], blocked)
+        check("...and reported to the chat it came from like a failed job", len(reported) == 1, reported)
+        asyncio.run(tf._run_worker_as_owner({"id": "t10", "brain_root": org_scope.kho_root(),
+                                              "execution_mode": "full", "metadata": {}}, "w1"))
+        check("...the admin's job still runs without an API key", ran == ["t10"], ran)
+    finally:
+        tf.store.block, tf._report, tf._run_worker, tf._asnapshot = saved
+
+
+def test_loop_no_api_key_reported():
+    """A loop of lan with no API key: the run goes through the loop's own failure path (log, report to its chat)."""
+    loops = main.loop_feature
+    d = Path(LAN_DIR) / "Javis" / "loops"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "lan-noapi.md").write_text("---\nname: lan noapi\nmode: auto\ngoal: custom\nenabled: true\n---\n\nlam viec\n",
+                                    encoding="utf-8")
+    reports = []
+
+    async def fake_report(owner_chat, text, **kw):
+        reports.append((owner_chat, text, kw))
+    saved = loops.deps.report
+    loops.deps.report = fake_report
+
+    async def go():
+        res = await loops.run_cycle(LAN_DIR, "lan-noapi", "manual")
+        await asyncio.sleep(0.05)   # the report is its own task
+        return res
+    try:
+        out = asyncio.run(go())
+    finally:
+        loops.deps.report = saved
+    msg = aux_engine.org_no_api_message()
+    log = json.dumps(loops._read_log_entries(LAN_DIR, "lan-noapi", 3), ensure_ascii=False)
+    check("lan's loop with no API key fails with the localized message",
+          out.get("ok") is False and msg in str(out.get("summary")), out)
+    check("...the message is in the loop log", msg in log, log[:400])
+    check("...and reported to the loop's chat as a failed run", len(reports) == 1 and msg in reports[0][1]
+          and (reports[0][2].get("viec") or {}).get("status") == "failed", reports)
+
+
+def test_unowned_kho_loop_capped():
+    loops = main.loop_feature
+    kho = org_scope.kho_root()
+    d = Path(kho) / "Javis" / "loops"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "shared-loop.md").write_text("---\nname: shared\nmode: full\ngoal: custom\nenabled: true\n"
+                                      "tools_profile: code\nworkspace: /\n---\n\nlam viec\n", encoding="utf-8")
+    seen = {}
+
+    async def fake_inner(brain, slug, loop, reason):
+        seen.update(mode=loop["mode"], profile=loop["tools_profile"], ws=loop["workspace"],
+                    user=org_scope.CURRENT.get())
+        return {"ok": True}
+    saved = loops._run_cycle_inner
+    loops._run_cycle_inner = fake_inner
+    try:
+        asyncio.run(loops.run_cycle(kho, "shared-loop", "manual"))
+    finally:
+        loops._run_cycle_inner = saved
+    check("a kho-chung loop with no recorded owner at full runs at auto",
+          seen.get("mode") == "auto" and seen.get("profile") == "vault-safe" and seen.get("ws") == "vault", seen)
+    seen.clear()
+    (Path(LAN_DIR) / "Javis" / "loops").mkdir(parents=True, exist_ok=True)
+    admin_loop = Path(BRAINS) / "brain" / "Javis" / "loops"
+    admin_loop.mkdir(parents=True, exist_ok=True)
+    (admin_loop / "admin-loop.md").write_text("---\nname: admin\nmode: full\ngoal: custom\nenabled: true\n---\n\nx\n",
+                                              encoding="utf-8")
+    loops._run_cycle_inner = fake_inner
+    try:
+        asyncio.run(loops.run_cycle(str(Path(BRAINS) / "brain"), "admin-loop", "manual"))
+    finally:
+        loops._run_cycle_inner = saved
+    check("...the admin's own loop keeps full", seen.get("mode") == "full", seen)
+
+
+def test_ui_action_only_to_turn_user():
+    rt = chat_runtime.ChatRuntime()
+    got = {"lan": [], "minh": [], "admin": []}
+
+    def writer(name):
+        async def w(ev):
+            got[name].append(ev)
+        return w
+    rt.add_client("c-lan", writer("lan"), user_id=LAN["id"])
+    rt.add_client("c-minh", writer("minh"), user_id=MINH["id"])
+    rt.add_client("c-admin", writer("admin"))
+    ui_bridge.attach(rt)
+
+    async def ask(user, session_id=""):
+        for v in got.values():
+            v.clear()
+        if user is None:
+            tok = turn_context.bind(turn_context.make("dashboard"))
+            try:
+                return await ui_bridge.request("open", "x", session_id=session_id, timeout=0.05)
+            finally:
+                turn_context.reset(tok)
+        with TurnOf(user):
+            return await ui_bridge.request("open", "x", session_id=session_id, timeout=0.05)
+
+    def kinds():
+        return {k: [e.get("type") for e in v] for k, v in got.items()}
+    asyncio.run(ask(LAN))
+    check("lan's ui_action with no session id reaches only lan's sockets",
+          kinds() == {"lan": ["ui_action"], "minh": [], "admin": []}, kinds())
+    asyncio.run(ask(MINH, session_id="s-minh"))
+    check("minh's ui_action with a session id reaches only minh's sockets",
+          kinds() == {"lan": [], "minh": ["ui_action"], "admin": []}, kinds())
+    asyncio.run(ask(None))
+    check("a ui_action of a turn with no account reaches the admin's sockets only",
+          kinds() == {"lan": [], "minh": [], "admin": ["ui_action"]}, kinds())
+    asyncio.run(ask(ADMIN))
+    check("...the admin's own turn too", kinds() == {"lan": [], "minh": [], "admin": ["ui_action"]}, kinds())
+
+
+def test_ws_staff_subscription_engine_refused():
+    """End to end over /ws: lan picks Claude Code (a plan engine) and gets the refusal; no CLI engine runs."""
+    ran = []
+    saved = {}
+
+    def patch(obj, name, val):
+        saved[(obj, name)] = getattr(obj, name)
+        setattr(obj, name, val)
+
+    async def nothing(*_a, **_k):
+        return None
+    patch(main, "_chat_provider", lambda _cfg: ("anthropic-cli", "cli", "", "plan-model"))
+    patch(main, "_reasoning_level", lambda _cfg: "off")
+    patch(main, "build_system_prompt", lambda _brain, **_kw: "system")
+    patch(main, "claude_engine", lambda **_kw: ran.append("claude") or SimpleNamespace(session_id=None))
+    patch(main, "log_conversation", lambda *a, **k: None)
+    patch(main.usage_store, "record", lambda *a, **k: None)
+    patch(main, "_schedule_cancel_action", nothing)
+    patch(main.learn_feature, "enqueue", nothing)
+    got = []
+    try:
+        lan_cl = login(client(), "lan", "lan-pass-123")
+        with lan_cl.websocket_connect("/ws", headers=HEAD) as ws:
+            ws.send_text(json.dumps({"message": "xin chao", "brain": "brain", "session_id": "lan-ws-plan",
+                                     "client_msg_id": "c-plan-1"}))
+            for _ in range(60):
+                m = json.loads(ws.receive_text())
+                got.append(m)
+                if m.get("type") == "turn_done":
+                    break
+    finally:
+        for (obj, name), val in saved.items():
+            setattr(obj, name, val)
+    errs = [m.get("content") for m in got if m.get("type") == "error"]
+    check("lan over /ws on Claude Code gets the refusal", org_scope.engine_refusal() in errs,
+          [m.get("type") for m in got])
+    check("...and the turn ends", any(m.get("type") == "turn_done" for m in got), [m.get("type") for m in got])
+    check("...no Claude Code engine was built", not ran and not any(m.get("type") in ("stream", "response")
+                                                                    for m in got), (ran, got[-3:]))
 
 
 if __name__ == "__main__":
@@ -412,7 +651,9 @@ if __name__ == "__main__":
     for _t in (test_turn_carries_user, test_forged_vault_ignored, test_forged_mode_capped,
                test_owner_only_hidden_for_staff, test_admin_turn_unchanged, test_locked_user_turn_refused,
                test_subscription_engine_refused, test_loop_runs_as_owner, test_kanban_job_runs_as_owner,
-               test_reminder_runs_as_owner, test_ui_result_same_user_only):
+               test_reminder_runs_as_owner, test_ui_result_same_user_only, test_background_api_engine_only,
+               test_kanban_no_api_key_reported, test_loop_no_api_key_reported, test_unowned_kho_loop_capped,
+               test_ui_action_only_to_turn_user, test_ws_staff_subscription_engine_refused):
         try:
             _t()
         except Exception:  # noqa: BLE001 - one broken test must not hide the others

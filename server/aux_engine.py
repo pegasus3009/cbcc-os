@@ -1456,10 +1456,15 @@ def swap(cli, mode: str = None, tag: str = None, spec: dict = None,
             if extra:
                 conn = stored + extra
         chain, claude_used = [], []
+        org_api_only = _org_api_only()
         # A plan's quota belongs to the account, not the model: a second Claude step after Claude ran dry would only
         # cost another failed call, so each plan provider appears once.
         for st in model_routing.background_chain(m, conn, first=first, once=(CLAUDE, CODEX, GROK_CLI, ANTIGRAVITY)):
+            if org_api_only and st.get("provider") not in API_PROVIDERS:
+                continue   # organization mode: a staff account's job never runs on a subscription plan
             chain.extend(_links_for_step(st, cli, mode, tag, codex_profile, s, claude_used))
+        if org_api_only:
+            return _org_api_chain(chain, cli, mode, tag, codex_profile, s, m)
         # Automatic background model on a plan: the pick is a model Javis chose from the provider's list, and a
         # plan provider appears only once above. If the provider refuses that model (the plan does not carry it,
         # it was withdrawn), the job must still run: one last link on MAIN's own model, as before Automatic.
@@ -1475,4 +1480,69 @@ def swap(cli, mode: str = None, tag: str = None, spec: dict = None,
         return chain[0] if len(chain) == 1 else _FallbackChain(chain)
     except Exception as e:
         print(f"[aux swap] {e} → giữ engine Claude.", file=sys.stderr)
+        if _org_api_only():
+            return _org_refused_engine(cli, mode, tag)   # never fall back to the plan's Claude for a staff job
     return cli
+
+
+# ---- organization mode: a staff or viewer account's background job runs on an API key only ----
+def _org_api_only() -> bool:
+    """The job runs for a staff or viewer account (org_scope.CURRENT, bound by the loop, Kanban or reminder runner)."""
+    try:
+        import org_scope
+        return org_scope.confined()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def org_api_providers(settings: dict = None) -> list:
+    """The API engines this install can run a staff account's job on: API_PROVIDERS with a key, in that order."""
+    s = settings if settings is not None else cfgmod.read_settings()
+    return [p for p in API_PROVIDERS if api_key_for(p, s)]
+
+
+def org_no_api_message() -> str:
+    import localefmt
+    return localefmt.chu(
+        "Việc nền của tài khoản này chỉ chạy trên mô hình API, mà chưa có mô hình API nào có khóa. "
+        "Hãy nhờ quản trị viên thêm khóa API ở trang Mô hình.",
+        "Background work of this account runs only on an API model, and no API model has a key yet. "
+        "Ask an admin to add an API key on the Models page.")
+
+
+class _OrgRefusedEngine(_ApiAuxEngine):
+    """Stands in for the engine of a staff account's job when no API engine has a key: the run fails at once with
+    `org_no_api_message`, through the runner's own failure path (log, chat or inbox notice). It is "available" so the
+    runner reaches that path instead of saying an engine is not installed."""
+
+    def is_available(self) -> bool:
+        return True
+
+
+def _org_refused_engine(cli, mode, tag):
+    msg = org_no_api_message()
+    print(f"[aux router] {tag or 'background'}: no API engine for a staff account's job, refused", file=sys.stderr)
+    try:
+        import org_scope
+        import security_log
+        security_log.record("org_engine_refused", user=str((org_scope.CURRENT.get() or {}).get("username") or ""),
+                            detail=f"background {tag or ''}: no API engine with a key")
+    except Exception:  # noqa: BLE001 - a log failure must not change the refusal
+        pass
+    e = _OrgRefusedEngine(provider="", model="", system_prompt=getattr(cli, "system_prompt", None),
+                          vault_root=getattr(cli, "javis_vault", None), mode=mode or "auto", tag=tag or "aux")
+    e.refuse = msg
+    return e
+
+
+def _org_api_chain(chain, cli, mode, tag, codex_profile, s, m):
+    """A staff account's job: the API links of the usage order, then every other API engine with a key (the org's API
+    engine when the background model is a plan). None at all: the refused engine."""
+    have = {getattr(e, "provider", None) for e in chain}
+    for p in org_api_providers(s):
+        if p not in have:
+            chain.extend(_links_for_step({"provider": p, "model": model_routing.profile(m, p).get("model") or "",
+                                          "reasoning": "off", "step": "org"}, cli, mode, tag, codex_profile, s, []))
+    if not chain:
+        return _org_refused_engine(cli, mode, tag)
+    return chain[0] if len(chain) == 1 else _FallbackChain(chain)

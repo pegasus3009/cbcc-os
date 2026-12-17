@@ -10,7 +10,8 @@ biết "đã mở" hay "không có tab nào đang mở" ngay trong lượt, khô
 Đường đi
 ========
     handler tool -> request()  -> runtime.publish({"type":"ui_action", id, ...})
-                                   (mọi tab đang mở nhận, tab đúng phiên thực hiện)
+                                   (mọi tab đang mở nhận, tab đúng phiên thực hiện; organization mode: only
+                                   the tabs of the turn's account, see `_org_active`)
     trình duyệt  -> /ws gửi {"action":"ui_result", id, ok, detail}
     vòng nhận WS -> resolve(id, ok, detail) -> future của request() có kết quả
 
@@ -64,13 +65,18 @@ async def request(action: str, target: str = "", session_id: str = "",
     loop = asyncio.get_running_loop()
     fut: asyncio.Future = loop.create_future()
     _pending[rid] = fut
-    _owners[rid] = _turn_user()
+    owner = _owners[rid] = _turn_user()
     frame = {"type": "ui_action", "id": rid, "action": str(action or ""),
              "target": str(target or ""), "session_id": str(session_id or "")}
     if extra:
         frame.update({k: v for k, v in extra.items() if k not in frame})
     try:
-        await _runtime.publish(frame)
+        if _org_active():
+            # Organization mode: only the pages of the turn's account see the action (an admin's turn, or one with no
+            # account: the admins' pages only), with or without a session id.
+            await _runtime.publish(frame, only_user=owner)
+        else:
+            await _runtime.publish(frame)
         return await asyncio.wait_for(fut, timeout=timeout)
     except asyncio.TimeoutError:
         return {"ok": False, "detail": f"dashboard không phản hồi trong {timeout:g} giây"}
@@ -79,6 +85,14 @@ async def request(action: str, target: str = "", session_id: str = "",
     finally:
         _pending.pop(rid, None)
         _owners.pop(rid, None)
+
+
+def _org_active() -> bool:
+    try:
+        import org_users
+        return bool(org_users.org_active())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _turn_user() -> str:

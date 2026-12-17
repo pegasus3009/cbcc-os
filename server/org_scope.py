@@ -195,7 +195,11 @@ def turn_identity() -> dict:
 
 def stamp_turn(turn: dict) -> dict:
     """`turn` (a turn_context.make dict, changed in place and returned) with the request's account: `user_id` and
-    `role` from CURRENT. Called by every host place that builds a turn, before turn_context.bind copies it."""
+    `role` from CURRENT. Called by every host place that builds a turn, before turn_context.bind copies it.
+
+    EVERY NEW PLACE THAT BUILDS A TURN MUST CALL THIS (turn_context.make / from_meta, then stamp_turn, then bind).
+    turn_context.py cannot carry the keys itself (it is pinned by the native qualification evidence), so a turn built
+    without it names nobody: its CLI engine's hub calls then run with no account, i.e. unscoped."""
     turn.update(turn_identity())
     return turn
 
@@ -286,6 +290,16 @@ def hub_vault(user: dict, raw: str) -> str:
         if got is not None:
             return got
     raise _deny(user, raw, False)
+
+
+def in_shared_brain(brain_root) -> bool:
+    """Organization mode and `brain_root` is kho-chung (the store every editor may write)."""
+    if not org_users.org_active():
+        return False
+    try:
+        return os.path.realpath(str(brain_root or "")) == kho_root()
+    except (OSError, ValueError):
+        return False
 
 
 def background_owner(brain_root, owner_user_id="") -> dict | None:

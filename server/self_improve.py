@@ -978,7 +978,12 @@ class LoopFeature:
                 return {"ok": False, "error": localefmt.chu("Tài khoản sở hữu việc này đã bị khoá hoặc xoá",
                                                             "The account that owns this job is locked or deleted")}
             loop = {**loop, "mode": org_scope.cap_mode(loop["mode"], owner)}
-            if owner is not None:
+            unowned_shared = owner is None and org_scope.in_shared_brain(self.deps.brain_root(brain))
+            if unowned_shared:
+                # A kho-chung loop with no recorded owner: any editor may have written that file, so it gets a staff
+                # loop's limits (it still runs as the system).
+                loop["mode"] = loop["mode"] if loop["mode"] in ("auto", "suggest") else "auto"
+            if owner is not None or unowned_shared:
                 # The loop file sits in the account's own brain, which it may edit: no shell profile, no folder outside
                 # the brain, no machine connectors. Those are the admin's to grant.
                 loop.update(tools_profile="vault-safe", workspace="vault", ambient_mcp=False)

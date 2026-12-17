@@ -705,6 +705,19 @@ class TasksFeature:
                 "Tài khoản sở hữu việc này đã bị khoá hoặc xoá.", "The account that owns this job is locked or deleted."),
                 transient=False)
             return
+        if owner is not None and not aux_engine.org_api_providers():
+            # A staff account's job runs only on an API engine, and none has a key: refused, and reported like any
+            # job that could not run (the card, the chat it came from, the inbox).
+            tok = org_scope.CURRENT.set(owner)
+            try:
+                final = await asyncio.to_thread(self.store.block, str(task["id"]), worker_id, "capability",
+                                                aux_engine.org_no_api_message(), transient=False)
+                await self._asnapshot(str(task.get("brain_root") or ""))
+                if final and final.get("status") == "blocked":
+                    await self._report(final)
+            finally:
+                org_scope.CURRENT.reset(tok)
+            return
         if owner is not None:
             task = {**task, "execution_mode": org_scope.cap_mode(str(task.get("execution_mode") or "auto"), owner)}
         tok = org_scope.CURRENT.set(owner)

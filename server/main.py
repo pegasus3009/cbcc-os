@@ -23289,7 +23289,8 @@ async def _chat_socket(ws, org_path: str = ""):
         return hit
 
     _can_see_fn = _can_see if org_scope.confined(_org_user) else None
-    _CHAT_RUNTIME.add_client(client_id, send_client, _drop_client, can_see=_can_see_fn)
+    _CHAT_RUNTIME.add_client(client_id, send_client, _drop_client, can_see=_can_see_fn,
+                             user_id=str((_org_user or {}).get("id") or "") if _can_see_fn else "")
     await send_client({
         "type": "hello",
         "stop_tag": conn_tag,

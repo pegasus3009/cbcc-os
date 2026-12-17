@@ -58,6 +58,9 @@ class _Client:
     # Organization mode: (session_id) -> whether this page may see that chat's events. None = every chat (personal
     # mode, an admin's page).
     can_see: Optional[Callable[[str], bool]] = None
+    # Organization mode: the staff or viewer account of this page ("" for an admin's page and in personal mode).
+    # Events published with `only_user` reach the pages of that account only.
+    user_id: str = ""
 
 
 @dataclass
@@ -89,10 +92,11 @@ class ChatRuntime:
         self._jobs: Dict[str, ChatJob] = {}
 
     def add_client(self, client_id: str, writer: Writer, on_drop: Optional[Callable[[], None]] = None,
-                   can_see: Optional[Callable[[str], bool]] = None) -> None:
+                   can_see: Optional[Callable[[str], bool]] = None, user_id: str = "") -> None:
         """`on_drop()` closes the page's socket when the runtime gives up on it (stuck sends). `can_see(session_id)`
-        (organization mode): events of a chat it answers False for never reach this page."""
-        self._clients[client_id] = _Client(writer, on_drop, can_see=can_see)
+        (organization mode): events of a chat it answers False for never reach this page. `user_id` (organization
+        mode): the page's staff or viewer account, "" for an admin (see `publish(only_user=)`)."""
+        self._clients[client_id] = _Client(writer, on_drop, can_see=can_see, user_id=str(user_id or ""))
 
     def remove_client(self, client_id: str) -> None:
         c = self._clients.pop(client_id, None)
@@ -201,8 +205,11 @@ class ChatRuntime:
                 out.append(item)
         return out
 
-    async def publish(self, event: dict) -> None:
-        """Cập nhật snapshot rồi fan-out; writer tự nuốt lỗi socket đã chết."""
+    async def publish(self, event: dict, only_user: Optional[str] = None) -> None:
+        """Cập nhật snapshot rồi fan-out; writer tự nuốt lỗi socket đã chết.
+
+        `only_user` (organization mode, ui_bridge): the event reaches only the pages whose `user_id` equals it, so
+        "" means the admins' pages. None (the default) keeps the fan-out as before."""
         session_id = str(event.get("session_id") or "")
         job = self.get_job(session_id) if session_id else None
         if job:
@@ -218,6 +225,8 @@ class ChatRuntime:
         sends = []
         for cid, c in list(self._clients.items()):
             if session_id and c.can_see is not None and not _sees(c.can_see, session_id):
+                continue
+            if only_user is not None and c.user_id != only_user:
                 continue
             if c.pending is not None or c.backlog:
                 # This page is still busy with an earlier event (`pending` clears only once the next one is taken
