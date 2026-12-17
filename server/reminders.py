@@ -957,7 +957,8 @@ class RemindersFeature:
     async def _fire(self, brain: str, rem: dict) -> None:
         """Organization mode: a reminder of a staff account (its brain, else `owner_user_id`) runs as that account
         (org_scope.CURRENT) at `auto` or `suggest`, never `full`, and never as a script. One whose owner is locked or
-        deleted waits, untouched, until the account is active again. Personal mode and the admin's: `_fire_run`."""
+        deleted waits, untouched, until the account is active again. A kho-chung reminder with no owner gets the same
+        limits. Personal mode and the admin's: `_fire_run`."""
         if not org_scope.active():
             return await self._fire_run(brain, rem)
         try:
@@ -966,6 +967,11 @@ class RemindersFeature:
             return
         if owner is not None:
             rem = {**rem, "muc_quyen": org_scope.cap_mode(muc_quyen_cua(rem), owner)}
+        elif org_scope.in_shared_brain(self.deps.brain_root(brain)):
+            # A kho-chung reminder with no recorded owner: any editor may have written reminders.json, so it gets a
+            # staff reminder's limits (no `full`; a script is refused in `_fire_run`). It still runs as the system.
+            mq = muc_quyen_cua(rem)
+            rem = {**rem, "muc_quyen": mq if mq in ("auto", "suggest") else "auto"}
         tok = org_scope.CURRENT.set(owner)
         try:
             await self._fire_run(brain, rem)
@@ -1105,8 +1111,10 @@ class RemindersFeature:
                 msg = localefmt.chu("⚠ Nhắc hẹn đã chạy nhưng không trả về nội dung.", "⚠ The reminder ran but returned nothing.")
                 notice = _bell_notice("empty", name, "", meta)
         elif mode == "script":
-            if org_scope.confined():
-                # A script runs code on the server: the admin's alone, even from a staff account's own brain.
+            if org_scope.confined() or (org_scope.active() and org_scope.CURRENT.get() is None
+                                         and org_scope.in_shared_brain(self.deps.brain_root(brain))):
+                # A script runs code on the server: the admin's alone, even from a staff account's own brain, and never
+                # from kho-chung, whose Javis/scripts and reminders.json any editor may write.
                 out, serr, code = "", localefmt.chu("Chỉ quản trị viên chạy được job script.",
                                                     "Only an admin can run a script job."), 1
             else:

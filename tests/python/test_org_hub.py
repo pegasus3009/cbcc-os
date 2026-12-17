@@ -646,6 +646,84 @@ def test_ws_staff_subscription_engine_refused():
                                                                     for m in got), (ran, got[-3:]))
 
 
+def _reminder_run(rem, brain):
+    """Fire `rem` through the real `_fire`/`_fire_run`, with the script runner spied. Returns (scripts run, rem seen)."""
+    rf = main.reminders_feature
+    ran, seen = [], {}
+
+    async def fake_script(b, script):
+        ran.append(script)
+        return "script out", "", 0
+    saved_script, saved_run = rf._run_script, rf._fire_run
+
+    async def spy_run(b, r):
+        seen.update(mq=r.get("muc_quyen"), user=(org_scope.CURRENT.get() or {}).get("id"))
+        return await saved_run(b, r)
+    rf._run_script, rf._fire_run = fake_script, spy_run
+    try:
+        asyncio.run(rf._fire(brain, rem))
+    finally:
+        rf._run_script, rf._fire_run = saved_script, saved_run
+    return ran, seen
+
+
+def test_unowned_kho_reminder_capped():
+    kho = org_scope.kho_root()
+    ran, seen = _reminder_run({"id": "rk1", "mode": "notify", "text": "x", "muc_quyen": "full"}, kho)
+    check("a kho-chung reminder with no recorded owner at full runs at auto, as the system",
+          seen == {"mq": "auto", "user": None}, seen)
+    ran, seen = _reminder_run({"id": "rk2", "mode": "notify", "text": "x", "muc_quyen": "suggest"}, kho)
+    check("...suggest stays suggest", seen.get("mq") == "suggest", seen)
+    ran, seen = _reminder_run({"id": "rk3", "mode": "script", "script": "planted.sh", "text": "x"}, kho)
+    check("...and a kho-chung script reminder with no owner does not run its script", ran == [] and seen, (ran, seen))
+    admin_brain = str(Path(BRAINS) / "brain")
+    ran, seen = _reminder_run({"id": "rk4", "mode": "script", "script": "admin.sh", "text": "x",
+                               "muc_quyen": "full"}, admin_brain)
+    check("the admin's own script reminder still runs, at full", ran == ["admin.sh"] and seen.get("mq") == "full",
+          (ran, seen))
+
+
+def test_staff_script_reminder_refused():
+    ran, seen = _reminder_run({"id": "rs1", "mode": "script", "script": "lan.sh", "text": "x"}, LAN_DIR)
+    check("a script reminder in lan's brain runs as lan and never runs the script",
+          ran == [] and seen.get("user") == LAN["id"], (ran, seen))
+    ran, seen = _reminder_run({"id": "rs2", "mode": "script", "script": "lan.sh", "text": "x",
+                               "owner_user_id": LAN["id"]}, org_scope.kho_root())
+    check("...nor one lan put in kho-chung", ran == [] and seen.get("user") == LAN["id"], (ran, seen))
+
+
+def test_locked_owner_reminder_waits():
+    ou.lock(LAN["id"])
+    try:
+        ran, seen = _reminder_run({"id": "rl1", "mode": "script", "script": "lan.sh", "text": "x",
+                                   "muc_quyen": "full"}, LAN_DIR)
+        ran2, seen2 = _reminder_run({"id": "rl2", "mode": "notify", "text": "x",
+                                     "owner_user_id": LAN["id"]}, org_scope.kho_root())
+    finally:
+        ou.unlock(LAN["id"])
+    check("a reminder of a locked account does not fire at all", ran == [] and seen == {}, (ran, seen))
+    check("...nor one it recorded in kho-chung", ran2 == [] and seen2 == {}, (ran2, seen2))
+
+
+def test_stamp_turn_personal_mode_untouched():
+    ou._set_mode("personal")
+    try:
+        tok = org_scope.CURRENT.set(LAN)
+        try:
+            plain = turn_context.make("dashboard")
+            stamped = org_scope.stamp_turn(turn_context.make("dashboard"))
+        finally:
+            org_scope.CURRENT.reset(tok)
+    finally:
+        ou._set_mode("organization")
+    check("personal mode: stamp_turn leaves the turn dict exactly as turn_context.make built it",
+          "user_id" not in stamped and "role" not in stamped and set(stamped) == set(plain), stamped)
+    with TurnOf(LAN):
+        cur = turn_context.current()
+    check("organization mode: the turn carries user_id and role", cur.get("user_id") == LAN["id"]
+          and cur.get("role") == "staff", cur)
+
+
 if __name__ == "__main__":
     import traceback
     for _t in (test_turn_carries_user, test_forged_vault_ignored, test_forged_mode_capped,
@@ -653,7 +731,9 @@ if __name__ == "__main__":
                test_subscription_engine_refused, test_loop_runs_as_owner, test_kanban_job_runs_as_owner,
                test_reminder_runs_as_owner, test_ui_result_same_user_only, test_background_api_engine_only,
                test_kanban_no_api_key_reported, test_loop_no_api_key_reported, test_unowned_kho_loop_capped,
-               test_ui_action_only_to_turn_user, test_ws_staff_subscription_engine_refused):
+               test_ui_action_only_to_turn_user, test_ws_staff_subscription_engine_refused,
+               test_unowned_kho_reminder_capped, test_staff_script_reminder_refused, test_locked_owner_reminder_waits,
+               test_stamp_turn_personal_mode_untouched):
         try:
             _t()
         except Exception:  # noqa: BLE001 - one broken test must not hide the others

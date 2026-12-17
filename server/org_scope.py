@@ -200,7 +200,8 @@ def stamp_turn(turn: dict) -> dict:
     EVERY NEW PLACE THAT BUILDS A TURN MUST CALL THIS (turn_context.make / from_meta, then stamp_turn, then bind).
     turn_context.py cannot carry the keys itself (it is pinned by the native qualification evidence), so a turn built
     without it names nobody: its CLI engine's hub calls then run with no account, i.e. unscoped."""
-    turn.update(turn_identity())
+    if active():
+        turn.update(turn_identity())   # personal mode: the turn dict stays exactly as before
     return turn
 
 
