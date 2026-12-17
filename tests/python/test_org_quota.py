@@ -122,11 +122,46 @@ def test_connector_default_admin_only():
     bundled = {"fn": "javis_task", "source_type": "plugin", "source_id": "bundled:javis-task"}
     core = {"fn": "javis_read_file", "source_type": "builtin", "source_id": "javis-core"}
     kept = [t["fn"] for t in org_scope.allowed_tools(LAN, [pack, bundled, core])]
-    check("a pack plugin's tool is a connector (admin by default); bundled plugins and built-ins stay",
+    check("a pack plugin's tool is a connector (admin by default); an allowlisted bundled plugin and built-ins stay",
           kept == ["javis_task", "javis_read_file"], kept)
     set_org(connectors={"plugin:javis-task": {"who": "admin"}})
     kept = [t["fn"] for t in org_scope.allowed_tools(LAN, [bundled, core])]
-    check("...a bundled plugin the admin restricts by name is dropped", kept == ["javis_read_file"], kept)
+    check("...an allowlisted bundled plugin the admin restricts by name is dropped", kept == ["javis_read_file"], kept)
+    set_org(connectors={})
+
+
+def test_bundled_owner_credential_plugin():
+    plugins = ROOT / "system" / "plugins"
+    check("every allowlisted bundled plugin exists", all((plugins / s).is_dir() for s in org_scope.BUNDLED_STAFF_PLUGINS),
+          sorted(s for s in org_scope.BUNDLED_STAFF_PLUGINS if not (plugins / s).is_dir()))
+    for slug in ("meta-ads-graph", "meta-pages-graph", "messenger-health", "javis-github", "image-chatgpt",
+                 "javis-login", "youtube-read", "voice-note", "desktop-apps", "javis-job", "javis-connect"):
+        check(f"{slug} (owner credentials, outside service or the server) is not allowlisted",
+              slug not in org_scope.BUNDLED_STAFF_PLUGINS)
+    ads = {"fn": "meta_ads_insights", "source_type": "plugin", "source_id": "bundled:meta-ads-graph"}
+    set_org(connectors={})
+    check("staff do not get meta-ads-graph (the owner's Meta token) by default",
+          org_scope.allowed_tools(LAN, [ads]) == [] and org_scope.allowed_tools(ADMIN, [ads]) == [ads])
+    set_org(connectors={"plugin:meta-ads-graph": {"who": "staff"}})
+    check("...and do once the admin grants plugin:meta-ads-graph", org_scope.allowed_tools(LAN, [ads]) == [ads])
+    # Through the real hub and the real bundled plugins: youtube-read reaches an outside service, datetime-vn does not.
+    want = ["javis_youtube_read", "javis_now", "javis_read_file"]
+
+    def names(user):
+        tok = org_scope.CURRENT.set(user)
+        try:
+            _, route = asyncio.run(mcp_hub.discover_all(mode="auto", vault_root=LAN_DIR, force_refresh=True,
+                                                        tool_allowlist=want))
+        finally:
+            org_scope.CURRENT.reset(tok)
+        return set(route)
+    set_org(connectors={})
+    lan, admin = names(LAN), names(ADMIN)
+    check("hub: the admin sees javis_youtube_read", "javis_youtube_read" in admin, admin)
+    check("hub: lan does not see javis_youtube_read by default, but keeps javis_now",
+          "javis_youtube_read" not in lan and "javis_now" in lan, lan)
+    set_org(connectors={"plugin:youtube-read": {"who": "users", "users": [LAN["id"]]}})
+    check("hub: once granted to lan, she sees it", "javis_youtube_read" in names(LAN))
     set_org(connectors={})
 
 
@@ -368,7 +403,7 @@ def test_background_runs_count():
 
 if __name__ == "__main__":
     import traceback
-    for _t in (test_connector_default_admin_only, test_connector_users_list, test_quota_blocks_with_message,
+    for _t in (test_connector_default_admin_only, test_bundled_owner_credential_plugin, test_connector_users_list, test_quota_blocks_with_message,
                test_quota_over_ws, test_quota_resets_next_day, test_admin_unlimited, test_concurrent_counting,
                test_background_runs_count):
         try:

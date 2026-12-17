@@ -263,10 +263,30 @@ def engine_refusal() -> str:
 # "suggest"|"auto"}. The connector id comes from the hub's tool source metadata (route `source_type` / `source_id`):
 #     mcp:<connection id>   a connection of the MCP store (mcp_store id, stable across renames)
 #     plugin:<slug>         a plugin from a pack, the user's plugin folder or a brain's plugins/
-# A connector with no entry is the admin's. Bundled plugins (system/plugins: javis_task, javis_schedule, cbcc-*) ship
-# with the product and are built-in tools: kept for everyone unless the admin names one here. Built-in brain tools
-# (javis_read_file...) are never a connector.
+# A connector with no entry is the admin's, bundled plugins (system/plugins) included, except the ones in
+# BUNDLED_STAFF_PLUGINS. Built-in brain tools (javis_read_file...) are never a connector.
 _CONNECTOR_WHO = ("admin", "staff", "users")
+
+# Bundled plugins a staff or viewer account keeps with no entry in settings.org.connectors: each acts only inside the
+# turn's own brain (ctx.vault_root, already scoped to the account) and uses no owner credential and no outside
+# service. Every other bundled plugin (owner's accounts and tokens: meta-ads-graph, meta-pages-graph, messenger-health,
+# javis-github, image-chatgpt, javis-login; outside services: youtube-read, voice-note; the server machine or the
+# whole install: desktop-apps, javis-job, javis-connect, tool-audit, cbcc-zalo-guard's config) is the admin's until
+# the admin grants `plugin:<slug>`. An explicit entry overrides this list either way. Plugin hooks are not tools and
+# are not filtered (cbcc-an-toan and cbcc-zalo-guard keep guarding every turn).
+BUNDLED_STAFF_PLUGINS = frozenset({
+    "cbcc-an-toan",     # cbcc_an_toan: read-only view of approved models and a scan of the brain for classified files
+    "cbcc-ho-so",       # cbcc_ho_so: the account's own service profile, memory/facts in its brain
+    "cbcc-skill",       # cbcc_skill: appraisal skills in the brain's skills/
+    "cbcc-the-thuc",    # cbcc_kiem_the_thuc: measures a Word file's layout, read only
+    "datetime-vn",      # javis_now, javis_date_add: local time, pure stdlib
+    "javis-goal",       # javis_goal: goals of the brain, host-checked
+    "javis-mine",       # javis_mytask: the "Mine" tasks and appointments of the brain
+    "javis-schedule",   # javis_schedule: loops and reminders of the brain (staff runs are capped, task 5)
+    "javis-task",       # javis_task: Kanban jobs of the brain (staff jobs run as the account at auto)
+    "javis-ui",         # javis_ui: opens pages on the account's own dashboard (task 5)
+    "javis-workflow",   # javis_workflow: read the brain's workflow runs
+})
 _MODE_RANK = {"suggest": 0, "auto": 1}
 
 
@@ -291,9 +311,9 @@ def connector_rule(cid: str) -> dict | None:
     return rule if isinstance(rule, dict) else None
 
 
-def _may_use_connector(user: dict, rule: dict | None, bundled: bool) -> bool:
+def _may_use_connector(user: dict, rule: dict | None, allowed_by_default: bool) -> bool:
     if rule is None:
-        return bundled          # no entry: a bundled plugin stays, any other connector is the admin's
+        return allowed_by_default   # no entry: only an allowlisted bundled plugin stays, the rest is the admin's
     who = rule.get("who") if rule.get("who") in _CONNECTOR_WHO else "admin"
     if who == "staff":
         return user.get("role") == "staff"
@@ -336,8 +356,10 @@ def allowed_tools(user: dict | None, tools):
         if not cid:
             return True
         if cid not in seen:
-            bundled = t.get("source_type") == "plugin" and str(t.get("source_id") or "").startswith("bundled:")
-            seen[cid] = _may_use_connector(user, connector_rule(cid), bundled)
+            sid = str(t.get("source_id") or "")
+            default_ok = (t.get("source_type") == "plugin" and sid.startswith("bundled:")
+                          and sid.split(":", 1)[1] in BUNDLED_STAFF_PLUGINS)
+            seen[cid] = _may_use_connector(user, connector_rule(cid), default_ok)
         return seen[cid]
     return [t for t in items if _ok(t)]
 
