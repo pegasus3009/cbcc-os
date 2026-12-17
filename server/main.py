@@ -25061,6 +25061,8 @@ async def _chat_socket(ws, org_path: str = ""):
                            has_attachments=False, resume_attempt=0, goc_chat="", user_mid=0,
                            user_text=None, effort="", quota_counted=False):
             # `quota_counted`: the voice lane already counted this turn against the daily AI limit.
+            # Local import: tests exec run_turn from its source in a namespace without this module's globals.
+            import org_quota
             try:
                 _org_user = await asyncio.to_thread(_org_chat_user, brain, _socket_user)
             except org_scope.TurnRefused:
