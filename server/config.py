@@ -1723,17 +1723,46 @@ def _save_sessions():
         pass
 
 
-def new_session(ip: str = "", ua: str = "", remember: bool = True):
-    """A new sign-in session. remember=False is "Keep me signed in" left unticked (see _SHORT_SESSION_IDLE)."""
+def new_session(ip: str = "", ua: str = "", remember: bool = True, user_id: str = ""):
+    """A new sign-in session. remember=False is "Keep me signed in" left unticked (see _SHORT_SESSION_IDLE).
+
+    `user_id` (organization mode) is whose session it is. It lives in SESSION_META like the rest, so .sessions.json
+    stays {token: ts} for older versions; a session without it belongs to the first admin (org_scope.session_user)."""
     t = secrets.token_urlsafe(32)
     SESSIONS[t] = _time.time()
     _save_sessions()
     if ip or ua:
         note_session_device(t, ip, ua)
-    if not remember:
-        SESSION_META.setdefault(t, {})["remember"] = False
+    if not remember or user_id:
+        m = SESSION_META.setdefault(t, {})
+        if not remember:
+            m["remember"] = False
+        if user_id:
+            m["user_id"] = str(user_id)
         _save_session_meta()
     return t
+
+
+def session_user_id(token) -> str:
+    """The account a session belongs to, or "" (personal mode, or a session made before organization mode)."""
+    return str((SESSION_META.get(token) or {}).get("user_id") or "") if token else ""
+
+
+def drop_user_sessions(user_id, keep: str = "", unbound: bool = False) -> int:
+    """End every session of one account but `keep`. `unbound=True` also ends the sessions that carry no account,
+    which organization mode reads as the first admin's. Returns how many ended."""
+    uid = str(user_id or "")
+    if not uid:
+        return 0
+    gone = [t for t in list(SESSIONS) if t != keep
+            and (session_user_id(t) == uid or (unbound and not session_user_id(t)))]
+    for t in gone:
+        SESSIONS.pop(t, None)
+        SESSION_META.pop(t, None)
+    if gone:
+        _save_sessions()
+        _save_session_meta()
+    return len(gone)
 
 
 # "Keep me signed in" left unticked (2026-11-14). The owner asked for it to sign in on someone else's device: the
@@ -2094,6 +2123,7 @@ def provision_admin_from_env():
         cfg["auth"] = {**kept_totp(cfg), "username": user, "password_hash": h, "salt": salt,
                        "env_applied": marker}
         write_settings(cfg)
+        _org_first_admin_password(h, salt)
         return "created"
     applied = a.get("env_applied") if isinstance(a.get("env_applied"), dict) else {}
     if applied.get("hash"):
@@ -2128,8 +2158,20 @@ def provision_admin_from_env():
     a["env_applied"] = marker
     cfg["auth"] = a
     write_settings(cfg)
+    _org_first_admin_password(a["password_hash"], a["salt"])
     clear_sessions()
     return "reset"
+
+
+def _org_first_admin_password(password_hash: str, salt: str) -> None:
+    """Organization mode logs in from users.json, so an env reset must reach the first admin there too."""
+    try:
+        import org_users   # lazy: org_users imports config
+        if org_users.org_active():
+            org_users.set_first_admin_hash(password_hash, salt)
+    except Exception as e:  # noqa: BLE001
+        print(f"[auth] env password not applied to the first admin in users.json: {type(e).__name__}: {e}",
+              file=__import__('sys').stderr)
 
 
 def restore_admin_from_env() -> str:

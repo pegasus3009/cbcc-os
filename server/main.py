@@ -11,6 +11,8 @@ import port_guard
 port_guard.claim_port()
 import brain_seed_i18n   # file hạt giống của brain mới theo ngôn ngữ người dùng
 import brain_create   # brain name sanitizer + template hook shared with org_users (no main import)
+import org_users      # organization mode: accounts, roles, activation codes (users.json)
+import org_scope      # organization mode: the user a session belongs to
 import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0.219.0)
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
 import brain_order   # thứ tự brain trong bảng chọn: chủ tự sắp, còn lại theo tên hiển thị (0.431.0)
@@ -350,6 +352,8 @@ if (os.getenv("JAVIS_DEV_CORS", "") or "").strip().lower() in ("1", "true", "yes
 _AUTH_PUBLIC_PREFIX = ("/static/", "/s/", "/hooks/")
 # /brand-logo: hiện trên màn đăng nhập (trước session). /tls-check: Caddy gọi (không đăng nhập được).
 _AUTH_PUBLIC_EXACT = ("/", "/favicon.ico", "/health", "/auth/status", "/auth/login", "/auth/setup",
+                      # /auth/activate: organization mode, a new account sets its password with a one-use code.
+                      "/auth/activate",
                       # /robots.txt (2026-11-09): crawlers must read it with no session, see bot_shield.py.
                       "/robots.txt",
                       "/brand-logo", "/brand-theme.css", "/tls-check",
@@ -1968,10 +1972,11 @@ def _sec(request, event: str, **kw) -> None:
         print(f"[security_log] {event}: {type(e).__name__}: {e}", file=sys.stderr)
 
 
-def _new_login_session(request, user: str = "", how: str = "", remember: bool = True) -> str:
-    """A session for a successful sign-in, recorded with its device; a network never seen before is an alert."""
+def _new_login_session(request, user: str = "", how: str = "", remember: bool = True, user_id: str = "") -> str:
+    """A session for a successful sign-in, recorded with its device; a network never seen before is an alert.
+    `user_id` binds it to an account (organization mode)."""
     ip, ua = security_log.request_meta(request)
-    tok = cfgmod.new_session(ip, ua, remember=remember)
+    tok = cfgmod.new_session(ip, ua, remember=remember, user_id=user_id)
     try:
         new_net = security_log.note_login_network(ip)
         security_log.record("login_new_network" if new_net else "login_ok", ip=ip, ua=ua, user=user, detail=how)
@@ -1995,6 +2000,8 @@ async def auth_status(request: Request):
     has_session = cfgmod.valid_session(request.cookies.get("javis_session", ""))
     # authed: có session thật; HOẶC bản local không bắt buộc login + chưa đặt mật khẩu (giữ UX cũ).
     authed = has_session or (not enabled and not require)
+    if org_users.org_active(cfg):
+        return _org_auth_status(request, enabled, require, authed)
     return {"needs_setup": not enabled, "auth_required": enabled or require,
             "require_login": require, "authed": authed,
             # The password is gone but an owner had one: the account form is shut here (see auth_setup), so the
@@ -2013,6 +2020,26 @@ async def auth_status(request: Request):
             # Đây chỉ là LỜI NHẮC cho giao diện mở sẵn màn bật, không phải một cơ chế bảo mật.
             "totp_suggested": (_env_bat("JAVIS_SETUP_2FA") and not cfgmod.totp_enabled(cfg)),
             "username": (cfg.get("auth", {}).get("username", "") if authed else "")}
+
+
+def _org_auth_status(request: Request, enabled: bool, require: bool, authed: bool) -> dict:
+    """/auth/status in organization mode: 2FA and the name are the CALLER's. Before sign-in nobody is known, so the
+    2FA fields say nothing (the login answer asks for the code with needs_2fa, per account)."""
+    u = org_scope.session_user(request.cookies.get("javis_session", "")) if authed else None
+    on = bool(u) and org_users.totp_enabled(u)
+    return {"needs_setup": not enabled, "auth_required": enabled or require, "require_login": require,
+            "authed": authed, "setup_locked": False,
+            "totp_enabled": on, "totp_broken": bool(u) and org_users.totp_broken(u),
+            "totp_recovery_left": (org_users.totp_recovery_left(u) if u else None),
+            "totp_suggested": False, "username": (u or {}).get("username", "")}
+
+
+@app.get("/auth/me")
+async def auth_me(request: Request):
+    """Who is signed in. `user` is null in personal mode (one owner, no accounts)."""
+    u = org_scope.session_user(request.cookies.get("javis_session", ""))
+    return {"mode": org_users.mode(),
+            "user": ({k: u.get(k) for k in ("id", "username", "display_name", "role", "is_editor")} if u else None)}
 
 
 @app.post("/auth/setup")
@@ -2077,6 +2104,90 @@ def _login_fail(ip):
     _LOGIN_FAILS[ip] = rec
 
 
+async def _org_login(request: Request, ip: str, username: str, password: str, code: str, remember: str):
+    """/auth/login in organization mode: the account comes from users.json, its 2FA is its own.
+
+    Unknown user, locked user, account not activated yet and wrong password all get the SAME reply, byte for byte,
+    and the same cost (org_users.verify_login hashes for unknown names too): the reply must not tell which usernames
+    exist. Which one it was goes to the security log only."""
+    u = org_users.verify_login(username, password)
+    if u is None:
+        known = org_users.by_username(username)
+        _sec(request, "login_fail", user=username,
+             detail=("unknown username" if known is None else "locked" if known.get("status") != "active"
+                     else "not activated" if not known.get("has_password") else "wrong password"))
+        _login_fail(ip)
+        await asyncio.sleep(0.5)
+        return JSONResponse({"ok": False, "error": localefmt.chu("Sai tài khoản hoặc mật khẩu.",
+                                                                 "Wrong username or password.")}, status_code=401)
+    broken = org_users.totp_broken(u)
+    if org_users.totp_enabled(u) or broken:
+        ma = (code or "").strip()
+        if not ma:
+            return JSONResponse({"ok": False, "needs_2fa": True,
+                                 "error": (localefmt.chu("Máy chủ không giải mã được khoá 2FA - nhập MÃ KHÔI PHỤC "
+                                                         "để vào.",
+                                                         "The server cannot decrypt the 2FA key - enter a RECOVERY CODE "
+                                                         "to sign in.")
+                                           if broken else localefmt.chu("Nhập mã xác thực 2 lớp.",
+                                                                        "Enter your two-factor code."))},
+                                status_code=401)
+        buoc = totp.kiem(org_users.totp_secret(u), ma, buoc_da_dung=org_users.totp_last_step(u))
+        if buoc is not None:
+            org_users.totp_set(u["id"], last_step=buoc)
+        elif org_users.totp_use_recovery(u["id"], ma):
+            _sec(request, "login_recovery_code", user=u["username"],
+                 detail=f"recovery codes left={org_users.totp_recovery_left(u)}")
+        else:
+            _sec(request, "login_2fa_fail", user=u["username"])
+            _login_fail(ip)
+            await asyncio.sleep(0.5)
+            return JSONResponse({"ok": False, "needs_2fa": True,
+                                 "error": localefmt.chu("Mã xác thực không đúng hoặc đã dùng rồi.",
+                                                        "The code is wrong or has already been used.")},
+                                status_code=401)
+    _LOGIN_FAILS.pop(ip, None)
+    org_users.mark_login(u["id"])
+    how = "password+2fa" if (org_users.totp_enabled(u) or broken) else "password"
+    keep = str(remember or "").strip().lower() not in ("0", "false", "no", "off")
+    return _session_cookie(JSONResponse({"ok": True}),
+                           _new_login_session(request, u["username"], how, keep, user_id=u["id"]),
+                           request, remember=keep)
+
+
+@app.post("/auth/activate")
+async def auth_activate(request: Request, code: str = Form(""), password: str = Form("")):
+    """Organization mode: a new account (or one the admin reset) sets its own password with a one-use code.
+    Public like /auth/login and limited by the same counter. Gives no session: the person signs in next."""
+    ip = security_log.client_ip(request) or "?"
+    if _login_locked(ip):
+        return JSONResponse({"ok": False, "error": localefmt.chu("Quá nhiều lần sai - thử lại sau ít phút.",
+                                                                 "Too many failed attempts - try again in a few minutes.")},
+                            status_code=429)
+    password = cfgmod.clean_password(password)
+    # The password is checked before the code, so a short one never tells whether a code is live.
+    if len(password) < org_users.MIN_PASSWORD_LEN:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Mật khẩu tối thiểu 8 ký tự",
+                                                                 "Password must be at least 8 characters")},
+                            status_code=400)
+    try:
+        if not org_users.org_active():
+            raise org_users.OrgError("code_invalid")
+        u = org_users.activate(code, password)
+    except org_users.OrgError:
+        _sec(request, "activate_fail")
+        _login_fail(ip)
+        await asyncio.sleep(0.5)
+        return JSONResponse({"ok": False, "error": localefmt.chu("Mã kích hoạt không đúng hoặc đã hết hạn.",
+                                                                 "The activation code is wrong or has expired.")},
+                            status_code=400)
+    _LOGIN_FAILS.pop(ip, None)
+    # A reset of a live account: its old sessions end, like any password change.
+    org_users.drop_sessions(u["id"])
+    _sec(request, "account_activated", user=u.get("username", ""))
+    return {"ok": True}
+
+
 @app.post("/auth/login")
 async def auth_login(request: Request, username: str = Form(...), password: str = Form(...),
                      code: str = Form(""), remember: str = Form("1")):
@@ -2099,6 +2210,8 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
         cfg = cfgmod.read_settings()
     if not cfgmod.auth_enabled(cfg):
         return {"ok": True, "note": localefmt.chu("auth chưa bật", "auth is not enabled")}
+    if org_users.org_active(cfg):
+        return await _org_login(request, ip, username, password, code, remember)
     if not cfgmod.username_matches(username, cfg) or not cfgmod.verify_password(password, cfg):
         _sec(request, "login_fail", user=username,
              detail="unknown username" if not cfgmod.username_matches(username, cfg) else "wrong password")
@@ -2179,6 +2292,19 @@ def _doi_phien_that(request: Request):
     return None
 
 
+def _org_caller(request: Request):
+    """Organization mode: (the signed-in account, None), or (None, a 403) when the session has no live account.
+    Personal mode: (None, None), and the route goes on exactly as before."""
+    if not org_users.org_active():
+        return None, None
+    u = org_scope.session_user(request.cookies.get("javis_session", ""))
+    if u is None:
+        return None, JSONResponse({"ok": False, "error": localefmt.chu("Thao tác này phải đăng nhập bằng trình duyệt.",
+                                                                       "This action requires signing in from a browser.")},
+                                  status_code=403)
+    return u, None
+
+
 def _ten_hien_thi(cfg=None) -> str:
     """Tên NGƯỜI để hiện trong app Authenticator, sau tên workspace: "CBCC OS: Minh Quý".
 
@@ -2199,6 +2325,7 @@ def _ten_hien_thi(cfg=None) -> str:
 # người dùng chứng minh app của họ sinh đúng mã là để lại một secret nửa vời trong file cấu
 # hình; restart giữa chừng thì nó nằm đó mãi mà chẳng ai dùng.
 _TOTP_CHO = {}          # {"secret": str, "ts": float}
+_TOTP_PENDING_BY_USER = {}      # organization mode, one pending secret per account: {user_id: {"secret", "ts"}}
 _TOTP_CHO_TTL = 15 * 60
 
 
@@ -2207,14 +2334,20 @@ async def auth_2fa_start(request: Request):
     """Sinh secret MỚI (chưa bật) + QR để quét. Gọi lại là sinh cái khác, cái cũ bỏ đi."""
     if (loi := _doi_phien_that(request)) is not None:
         return loi
+    me, loi = _org_caller(request)
+    if loi is not None:
+        return loi
     cfg = cfgmod.read_settings()
-    if cfgmod.totp_enabled(cfg):
+    if (org_users.totp_enabled(me) if me else cfgmod.totp_enabled(cfg)):
         return JSONResponse({"ok": False, "error": localefmt.chu("2FA đang bật rồi - tắt trước nếu muốn đổi.", "2FA is already on - turn it off first to change it.")},
                             status_code=400)
     secret = totp.sinh_secret()
-    _TOTP_CHO.clear()
-    _TOTP_CHO.update(secret=secret, ts=time.time())
-    uri = totp.otpauth_uri(secret, _ten_hien_thi(cfg),
+    if me:
+        _TOTP_PENDING_BY_USER[me["id"]] = {"secret": secret, "ts": time.time()}
+    else:
+        _TOTP_CHO.clear()
+        _TOTP_CHO.update(secret=secret, ts=time.time())
+    uri = totp.otpauth_uri(secret, (me.get("display_name") or me["username"]) if me else _ten_hien_thi(cfg),
                            cfg.get("workspace_name") or "CBCC OS")
     return {"ok": True, "secret": secret, "uri": uri, "qr_svg": totp.qr_svg(uri)}
 
@@ -2224,7 +2357,10 @@ async def auth_2fa_enable(request: Request, code: str = Form(...)):
     """Xác nhận bằng một mã đúng rồi mới BẬT. Trả mã khôi phục đúng MỘT lần."""
     if (loi := _doi_phien_that(request)) is not None:
         return loi
-    cho = dict(_TOTP_CHO)
+    me, loi = _org_caller(request)
+    if loi is not None:
+        return loi
+    cho = dict(_TOTP_PENDING_BY_USER.get(me["id"]) or {}) if me else dict(_TOTP_CHO)
     if not cho.get("secret") or time.time() - float(cho.get("ts") or 0) > _TOTP_CHO_TTL:
         return JSONResponse({"ok": False, "error": localefmt.chu("Phiên bật 2FA đã hết hạn - bấm Bật lại.", "The 2FA setup session expired - click Enable again.")},
                             status_code=400)
@@ -2236,6 +2372,11 @@ async def auth_2fa_enable(request: Request, code: str = Form(...)):
             "Wrong code. Check the time on your phone, "
             "then enter the code it shows now.")}, status_code=400)
     ma_khoi_phuc = totp.sinh_ma_khoi_phuc()
+    if me:
+        org_users.totp_set(me["id"], secret=cho["secret"], enabled=True, recovery=ma_khoi_phuc, last_step=buoc)
+        _TOTP_PENDING_BY_USER.pop(me["id"], None)
+        _sec(request, "2fa_enabled", user=me["username"])
+        return {"ok": True, "recovery": ma_khoi_phuc}
     cfgmod.totp_set(secret=cho["secret"], enabled=True, recovery=ma_khoi_phuc, last_step=buoc)
     _TOTP_CHO.clear()
     _sec(request, "2fa_enabled")
@@ -2251,6 +2392,11 @@ async def auth_2fa_disable(request: Request, password: str = Form(...), code: st
     """
     if (loi := _doi_phien_that(request)) is not None:
         return loi
+    me, loi = _org_caller(request)
+    if loi is not None:
+        return loi
+    if me:
+        return await _org_2fa_disable(request, me, password, code)
     cfg = cfgmod.read_settings()
     if not cfgmod.totp_enabled(cfg):
         return {"ok": True, "note": localefmt.chu("2FA vốn đã tắt", "2FA was already off")}
@@ -2265,11 +2411,38 @@ async def auth_2fa_disable(request: Request, password: str = Form(...), code: st
     return {"ok": True}
 
 
+async def _org_2fa_disable(request: Request, me: dict, password: str, code: str):
+    """/auth/2fa/disable for the caller's own account: its password AND a code of its own 2FA."""
+    if not org_users.totp_enabled(me):
+        return {"ok": True, "note": localefmt.chu("2FA vốn đã tắt", "2FA was already off")}
+    if not org_users.password_ok(me["id"], password):
+        return JSONResponse({"ok": False, "error": localefmt.chu("Sai mật khẩu.", "Wrong password.")}, status_code=401)
+    ma = (code or "").strip()
+    if totp.kiem(org_users.totp_secret(me), ma, buoc_da_dung=org_users.totp_last_step(me)) is None \
+            and not org_users.totp_use_recovery(me["id"], ma):
+        return JSONResponse({"ok": False, "error": localefmt.chu("Mã xác thực không đúng.", "Wrong verification code.")}, status_code=401)
+    org_users.totp_set(me["id"], secret="", enabled=False, recovery=[], last_step=0)
+    _sec(request, "2fa_disabled", user=me["username"])
+    return {"ok": True}
+
+
 @app.post("/auth/2fa/recovery")
 async def auth_2fa_recovery(request: Request, password: str = Form(...)):
     """Sinh LẠI bộ mã khôi phục (bộ cũ hết hiệu lực ngay). Dùng khi lỡ mất tờ giấy cũ."""
     if (loi := _doi_phien_that(request)) is not None:
         return loi
+    me, loi = _org_caller(request)
+    if loi is not None:
+        return loi
+    if me:
+        if not org_users.totp_enabled(me):
+            return JSONResponse({"ok": False, "error": localefmt.chu("2FA chưa bật.", "2FA is not on.")}, status_code=400)
+        if not org_users.password_ok(me["id"], password):
+            return JSONResponse({"ok": False, "error": localefmt.chu("Sai mật khẩu.", "Wrong password.")}, status_code=401)
+        ma_khoi_phuc = totp.sinh_ma_khoi_phuc()
+        org_users.totp_set(me["id"], recovery=ma_khoi_phuc)
+        _sec(request, "2fa_recovery_regenerated", user=me["username"])
+        return {"ok": True, "recovery": ma_khoi_phuc}
     cfg = cfgmod.read_settings()
     if not cfgmod.totp_enabled(cfg):
         return JSONResponse({"ok": False, "error": localefmt.chu("2FA chưa bật.", "2FA is not on.")}, status_code=400)
@@ -2279,6 +2452,30 @@ async def auth_2fa_recovery(request: Request, password: str = Form(...)):
     cfgmod.totp_set(secret=None, recovery=ma_khoi_phuc)
     _sec(request, "2fa_recovery_regenerated")
     return {"ok": True, "recovery": ma_khoi_phuc}
+
+
+async def _org_password(request: Request, me: dict, current_password: str, password: str, username: str):
+    """/auth/password for the caller's own account. Only the caller's other sessions end (not everyone's), and this
+    device gets a new one. The username names the account's brain folder, so it does not change here."""
+    if not org_users.password_ok(me["id"], current_password):
+        await asyncio.sleep(0.5)
+        return JSONResponse({"ok": False, "error": localefmt.chu("Sai mật khẩu hiện tại.", "Wrong current password.")}, status_code=401)
+    ten = (username or "").strip().lower()
+    if ten and ten != me["username"]:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Không đổi được tên đăng nhập trong chế độ tổ chức.",
+                                                                 "The username cannot be changed in organization mode.")},
+                            status_code=400)
+    password = cfgmod.clean_password(password)
+    if not password:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Không có gì để đổi.", "Nothing to change.")}, status_code=400)
+    if len(password) < org_users.MIN_PASSWORD_LEN:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Mật khẩu tối thiểu 8 ký tự", "Password must be at least 8 characters")}, status_code=400)
+    org_users.set_password(me["id"], password)
+    _sec(request, "password_changed", user=me["username"])
+    keep = cfgmod.session_remembered(request.cookies.get("javis_session", ""))
+    tok = cfgmod.new_session(*security_log.request_meta(request), remember=keep, user_id=me["id"])
+    org_users.drop_sessions(me["id"], keep=tok)
+    return _session_cookie(JSONResponse({"ok": True, "username": me["username"]}), tok, request, remember=keep)
 
 
 @app.post("/auth/password")
@@ -2299,6 +2496,11 @@ async def auth_password(request: Request, current_password: str = Form(""),
     """
     if (loi := _doi_phien_that(request)) is not None:
         return loi
+    me, loi = _org_caller(request)
+    if loi is not None:
+        return loi
+    if me:
+        return await _org_password(request, me, current_password, password, username)
     cfg = cfgmod.read_settings()
     if not cfgmod.auth_enabled(cfg):
         return JSONResponse({"ok": False, "error": localefmt.chu("Chưa có tài khoản nào - đặt mật khẩu lần đầu đã.", "No account yet - set the first password first.")},

@@ -166,7 +166,7 @@ def enable(new_mode: str) -> dict:
             _save(data)
         brain_create.seed(brain_create.brains_dir() / SHARED_BRAIN)
         _set_mode(new_mode)
-        return _public(first_admin_raw(_load()))
+        return _public(_first_admin_raw(_load()))
 
 
 def disable() -> None:
@@ -209,7 +209,7 @@ def _by_username_raw(data: dict, name) -> dict | None:
     return None
 
 
-def first_admin_raw(data: dict) -> dict | None:
+def _first_admin_raw(data: dict) -> dict | None:
     admins = [u for u in data["users"] if u.get("role") == "admin"]
     admins.sort(key=lambda u: (u.get("status") != "active", u.get("created") or 0))
     return admins[0] if admins else None
@@ -217,7 +217,7 @@ def first_admin_raw(data: dict) -> dict | None:
 
 def first_admin() -> dict | None:
     with _lock:
-        u = first_admin_raw(_load())
+        u = _first_admin_raw(_load())
         return _public(u) if u else None
 
 
@@ -310,7 +310,11 @@ def activate(code: str, password: str) -> dict:
         u["password_hash"], u["salt"] = config.hash_password(password)
         data["codes"] = [c for c in live if c is not hit]
         _save(data)
-        return _public(u)
+        first = _first_admin_raw(data) is u
+        out = _public(u)
+    if first:
+        _mirror_password(u["password_hash"], u["salt"])
+    return out
 
 
 # ---- roles, locking, deleting ----
@@ -338,13 +342,17 @@ def set_editor(user_id: str, is_editor: bool) -> dict:
 
 
 def lock(user_id: str) -> dict:
+    """Lock the account and end all its sessions at once."""
     with _lock:
         data = _load()
         u = _need(data, user_id)
         _guard_last_admin(data, u)
+        first = _first_admin_raw(data) is u
         u["status"] = "locked"
         _save(data)
-        return _public(u)
+        out = _public(u)
+    drop_sessions(user_id, was_first=first)
+    return out
 
 
 def unlock(user_id: str) -> dict:
@@ -374,22 +382,43 @@ def delete(user_id: str, archive_days: int) -> None:
             (dest / "archive.json").write_text(json.dumps(
                 {"user_id": u["id"], "username": u.get("username"), "brain": src.name,
                  "purge_after": int(time.time()) + max(0, int(archive_days)) * 86400}), encoding="utf-8")
+        first = _first_admin_raw(data) is u
         data["users"] = [x for x in data["users"] if x is not u]
         data["codes"] = [c for c in data["codes"] if c.get("user_id") != user_id]
         _save(data)
+    drop_sessions(user_id, was_first=first)
 
 
 # ---- login ----
+_DUMMY_SALT = secrets.token_hex(16)
+
+
+def _password_matches(u: dict | None, password) -> bool:
+    """Like config.verify_password: the password as typed, then without surrounding whitespace. An account that
+    cannot log in (unknown, locked, not activated) still costs the same hashes, so timing does not tell them apart."""
+    cands = list(dict.fromkeys((str(password or ""), config.clean_password(password))))
+    usable = (u is not None and bool(u.get("password_hash")) and u.get("status") == "active"
+              and bool(config.clean_password(password)))
+    hit = False
+    for cand in cands:
+        h, _ = config.hash_password(cand, u.get("salt") if usable else _DUMMY_SALT)
+        if usable and secrets.compare_digest(h, str(u["password_hash"])):
+            hit = True
+    return usable and hit
+
+
 def verify_login(username: str, password: str) -> dict | None:
     """The account for a username and password, or None (unknown, locked, not activated or wrong password)."""
     with _lock:
         u = _by_username_raw(_load(), username)
-    if u is None or not u.get("password_hash") or u.get("status") != "active" or not password:
-        return None
-    h, _ = config.hash_password(str(password), u.get("salt"))
-    if not secrets.compare_digest(h, str(u["password_hash"])):
-        return None
-    return _public(u)
+    return _public(u) if _password_matches(u, password) else None
+
+
+def password_ok(user_id: str, password: str) -> bool:
+    """The account's own current password (an active account only)."""
+    with _lock:
+        u = _find(_load(), user_id)
+    return _password_matches(u, password)
 
 
 def set_password(user_id: str, password: str) -> None:
@@ -399,6 +428,46 @@ def set_password(user_id: str, password: str) -> None:
         u = _need(data, user_id)
         u["password_hash"], u["salt"] = config.hash_password(password)
         _save(data)
+        first = _first_admin_raw(data) is u
+    if first:
+        _mirror_password(u["password_hash"], u["salt"])
+
+
+def set_first_admin_hash(password_hash: str, salt: str) -> bool:
+    """The env recovery path (config.provision_admin_from_env): settings["auth"] already holds this hash."""
+    with _lock:
+        data = _load()
+        u = _first_admin_raw(data)
+        if u is None:
+            return False
+        u["password_hash"], u["salt"] = password_hash, salt
+        _save(data)
+        return True
+
+
+def drop_sessions(user_id: str, keep: str = "", was_first: bool | None = None) -> int:
+    """End an account's sessions but `keep`. For the first admin this also ends the sessions with no account
+    attached (made before organization mode), since those read as the first admin's."""
+    if was_first is None:
+        fa = first_admin()
+        was_first = bool(fa) and fa["id"] == user_id
+    return config.drop_user_sessions(user_id, keep=keep, unbound=bool(was_first))
+
+
+# ---- the first admin mirrors settings["auth"] ----
+# settings["auth"] stays the owner's account: the env recovery path compares against it and an older version (or a
+# switch back to personal mode) logs in from it. So whenever the first admin's password or 2FA changes here, it changes
+# there too. Called after _lock is released: config takes its settings lock, and the env path holds that lock while
+# it calls set_first_admin_hash, so holding both here could deadlock.
+def _mirror_password(password_hash: str, salt: str) -> None:
+    with config._SETTINGS_LOCK:
+        cfg = config.read_settings()
+        a = dict(cfg.get("auth") or {})
+        if not a.get("password_hash"):
+            return
+        a["password_hash"], a["salt"] = password_hash, salt
+        cfg["auth"] = a
+        config.write_settings(cfg)
 
 
 def mark_login(user_id: str) -> None:
@@ -445,7 +514,22 @@ def totp_last_step(user) -> int:
             return 0
 
 
-def totp_set(user_id: str, secret="", enabled=None, recovery=None, last_step=None) -> dict:
+def totp_broken(user) -> bool:
+    """2FA is on with a stored secret that no longer decrypts (lost .secret_key): like config.totp_hong, the login
+    gate must then still ask, and only a recovery code (hashed, not encrypted) gets through."""
+    with _lock:
+        u = _find(_load(), _uid(user))
+        t = _totp_of(u) if u else {}
+        return bool(t.get("enabled")) and bool(str(t.get("secret") or "").strip()) and not totp_secret(user)
+
+
+def totp_recovery_left(user) -> int:
+    with _lock:
+        u = _find(_load(), _uid(user))
+        return len(_totp_of(u).get("recovery") or []) if u else 0
+
+
+def totp_set(user_id: str, secret=None, enabled=None, recovery=None, last_step=None) -> dict:
     """Write the 2FA state. A parameter left as None keeps its old value; `recovery` is a list of plain codes, stored hashed."""
     with _lock:
         data = _load()
@@ -459,7 +543,11 @@ def totp_set(user_id: str, secret="", enabled=None, recovery=None, last_step=Non
         if last_step is not None:
             t["last_step"] = int(last_step)
         _save(data)
-        return {"enabled": bool(t.get("enabled")), "recovery_left": len(t.get("recovery") or [])}
+        first = _first_admin_raw(data) is _find(data, user_id)
+        out = {"enabled": bool(t.get("enabled")), "recovery_left": len(t.get("recovery") or [])}
+    if first:
+        config.totp_set(secret=secret, enabled=enabled, recovery=recovery, last_step=last_step)
+    return out
 
 
 def totp_use_recovery(user_id: str, code: str) -> bool:
@@ -483,5 +571,10 @@ def totp_use_recovery(user_id: str, code: str) -> bool:
             if secrets.compare_digest(h, str(m.get("hash") or "")):
                 left.pop(i)
                 _save(data)
-                return True
-    return False
+                first = _first_admin_raw(data) is u
+                break
+        else:
+            return False
+    if first:
+        config.totp_dung_ma_khoi_phuc(code)
+    return True
