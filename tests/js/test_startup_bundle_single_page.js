@@ -99,7 +99,11 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    a lazy group (the block <script id="javis-lazy"> in index.html).
 // CBCC OS: 3261 KB, not Javis's 3260. Javis 0.704.1 alone measures 3,338,193 bytes (47 under 3260 KB); CBCC's own lines in
 //    the start-up files (update source, branding) add about 300 bytes, so the same sync lands 247 bytes over.
-const CEILING = 3261 * 1024;
+// Organization mode (2026-12-17): 3264 KB. The rail must know the account's role before it draws, so console.js asks
+//    GET /auth/me at start-up and filters the rail (about 2,200 bytes), app.js offers account activation on the sign-in
+//    box (about 180) and the rail icon of the Organization page is vendored (about 250). Everything else (the page,
+//    the activation form, the staff Account page) is in the lazy group "org".
+const CEILING = 3264 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

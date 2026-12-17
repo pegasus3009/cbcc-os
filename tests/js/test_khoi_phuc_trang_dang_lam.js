@@ -45,6 +45,7 @@ function navCase(seed, expected) {
     renderPage: id => rendered.push(id),
     refreshModelUi() {}, parkQuickSet() {}, recomputeGraph() {},
     _pageLeave: null,
+    _orgPageShown: () => true,   // organization mode off: every page shows
   };
   vm.createContext(ctx);
   vm.runInContext(fn(consoleJs, "navigateTo") + "\n" + fn(consoleJs, "khoiPhucTrang"), ctx);

@@ -5502,6 +5502,8 @@ async function initAuthGate() {
   // gọi API thật sự (chat, file...) tự lộ ra nếu phiên đã hết hạn thật.
   if (!s) return;
   if (s.authed) { _authedThisPage = true; initSetup(); return; }
+  // Organization mode: "Activate account" on the sign-in box (org.js).
+  if (s.org && window.JavisNapCham) window.JavisNapCham.goi("org", () => window.JavisOrg.activateForm());
   if (s.needs_setup && s.setup_locked) {
     // The owner's password went missing (owner incident 2026-11-22): the server refuses a new account from here, so
     // show the sign-in page with the way back instead of a form anyone could have filled in. One short line stays out;

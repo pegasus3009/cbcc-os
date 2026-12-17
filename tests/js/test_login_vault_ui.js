@@ -87,12 +87,12 @@ check("upload refuses files over 1 MB", /MAX_FILE = 1024 \* 1024/.test(lvSrc) &&
 const cons = D("console.js");
 check("sidebar: Connections group has logins", /ids: \["mcp", "packs", "channels", "logins"\]/.test(cons));
 // Owner, 2026-10-28: choosing the brain is Javis's own setting, not an outside connection: Models sits under System.
-check("sidebar: Models is in the System group", /ids: \["models", "settings", "share", "account"\], foot: true/.test(cons));
+check("sidebar: Models is in the System group", /ids: \["models", "settings", "share", "account", "org"\], foot: true/.test(cons));
 check("sidebar: logins has the cookie icon", /logins: "cookie"/.test(cons));
 check("page is called Cookies in both languages", VI["page.logins.label"] === "Cookies" && EN["page.logins.label"] === "Cookies");
 check("cookie and file-up icons are vendored", /"cookie":/.test(D("vendor/lucide-icons.js")) && /"file-up":/.test(D("vendor/lucide-icons.js")));
 check("page delegates to login-vault.js", /id === "logins"[\s\S]{0,200}JavisLoginVault\.mount\(el\)/.test(cons));
-check("voice commands know the page", /"logins", "pet", "share"\]/.test(D("ui-actions.js")) && /"logins", "pet", "share",/.test(R("server/ui_targets.py")));
+check("voice commands know the page", /"logins", "pet", "share"(, "org")?\]/.test(D("ui-actions.js")) && /"logins", "pet", "share",/.test(R("server/ui_targets.py")));
 check("index.html loads the module", /login-vault\.js\?v=\d+/.test(D("index.html")));
 const ww = D("web-watch.js");
 check("watch form offers a sign-in", ww.includes('id="wwLogin"') && ww.includes("login_id:"));

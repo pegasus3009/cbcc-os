@@ -1,0 +1,58 @@
+/* Organization page (org.js), loaded with it in the lazy group "org". Colours come only from style.css tokens. */
+.org-page { max-width: 980px; }
+.org-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+.org-page .gcard .gcard-btn, .org-page .gcard-btn { width: auto; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.org-page .js-input { font-size: 16px; min-height: 44px; }
+.org-card { max-width: none; }
+.org-create { max-width: 560px; margin-bottom: 12px; }
+.org-sub { display: block; font-size: 13px; color: var(--text3); font-weight: 400; }
+.org-sub-h { margin: 16px 0 4px; font-size: 14px; color: var(--text2); }
+.org-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.org-num { width: 120px; flex: none; }
+.org-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text2); }
+.org-inline select { width: auto; }
+.org-check { min-height: 44px; cursor: pointer; }
+.org-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.org-danger { color: var(--danger-ink); border-color: var(--danger-line); }
+
+/* Users table */
+.org-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.org-table th { text-align: left; font-size: 13px; font-weight: 600; color: var(--text3); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.org-table td { padding: 10px 8px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+.org-table tr:last-child td { border-bottom: 0; }
+.org-u-act { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.org-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text2); white-space: nowrap; }
+.org-role-admin { color: var(--accent-ink); border-color: var(--accent-line); background: var(--accent-wash); }
+.org-st-active { color: var(--green); border-color: var(--ok-line); background: var(--ok-wash); }
+.org-st-locked { color: var(--danger-ink); border-color: var(--danger-line); background: var(--danger-wash); }
+
+/* The one-time code */
+.org-code { border: 1px solid var(--accent-line); background: var(--accent-wash); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.org-code-lbl { font-size: 14px; color: var(--text2); margin-bottom: 8px; }
+.org-code-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.org-code-val { font-family: var(--mono); font-size: 18px; letter-spacing: .04em; padding: 6px 10px; border-radius: 8px; background: var(--surface-1); border: 1px solid var(--border); word-break: break-all; user-select: all; }
+.org-icon-btn { padding: 0 12px; }
+
+/* Quota and connector rows */
+.org-q { gap: 8px; }
+.org-q-name { flex: 1 1 180px; min-width: 0; }
+.org-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+.org-conn:last-child { border-bottom: 0; }
+.org-conn-name { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.org-conn-users { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.org-conn-users[hidden] { display: none; }
+
+/* Phone: the table becomes one card per person, each cell labelled. */
+@media (max-width: 860px) {
+  .org-table thead { display: none; }
+  .org-table, .org-table tbody, .org-table tr, .org-table td { display: block; width: 100%; }
+  .org-table tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .org-table tr:last-child { border-bottom: 0; }
+  .org-table td { border: 0; padding: 4px 0; }
+  .org-table td[data-l] { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+  .org-table td[data-l]::before { content: attr(data-l); min-width: 130px; font-size: 13px; color: var(--text3); }
+  .org-u-act { padding-top: 8px; }
+}
+
+/* A staff account browses the Store but never installs or removes (UX only; POST /packs* is admin-only on the server). */
+body.org-ro .kho-btn, body.org-ro [data-kho-zip], body.org-ro #pkCai { display: none !important; }

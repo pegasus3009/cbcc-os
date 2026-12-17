@@ -20,7 +20,7 @@ import unicodedata
 PAGES = (
     "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
     "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "channels", "mcp", "plugins",
-    "packs", "logs", "account", "usage", "logins", "pet", "share",
+    "packs", "logs", "account", "usage", "logins", "pet", "share", "org",
 )
 
 # Bí danh người dùng hay nói, ánh xạ về id trang. Thường hoá không dấu trước khi tra, nên viết
@@ -43,6 +43,7 @@ ALIASES = {
     "shared links": "share", "quan ly chia se": "share",
     "tu hoc": "tasks", "self improve": "tasks", "hoc": "learn",
     "viec dinh ky": "tasks", "nhac hen": "tasks",
+    "to chuc": "org", "organization": "org", "nguoi dung": "org", "tai khoan nguoi dung": "org",
     "webhook": "webhooks", "webhooks": "webhooks", "hook": "webhooks",
     # 2026-11-09: the page is labelled "Tích hợp" (Integrations) and also holds the API tokens of the CLI.
     "tich hop": "webhooks", "integration": "webhooks", "integrations": "webhooks", "token api": "webhooks",

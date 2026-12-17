@@ -25,6 +25,7 @@ const ctx = {
   window: {}, document: { body: { classList: { toggle() {} } } },
   _pageLeave: null, renderPage: id => rendered.push([id, nav.settingsTab]),
   refreshModelUi() {}, parkQuickSet() {}, recomputeGraph() {}, _tabHoiThoaiCho: "",
+  _orgPageShown: () => true,   // organization mode off: every page shows
 };
 vm.createContext(ctx);
 vm.runInContext(fn("navigateTo"), ctx);

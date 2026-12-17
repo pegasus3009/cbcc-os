@@ -29,7 +29,9 @@ function check(name, cond, extra) {
 
 // Javis's own sign-in boxes: the sign-in screen, the setup wizard, the settings block, the Account page, 2FA off.
 const ALLOWED = ["authPass", "wzPass", "wzPass2", "setAuthCur", "setAuthPass", "setAuthPass2",
-                 "acCur", "acPass", "acPass2", "tfaPw"];
+                 "acCur", "acPass", "acPass2", "tfaPw",
+                 // Organization mode: the account activation form on the sign-in box sets the account's own password.
+                 "actPass", "actPass2"];
 
 const files = fs.readdirSync(DASH).filter(f => /\.(js|html)$/.test(f) && !/\.min\./.test(f));
 const stray = [];

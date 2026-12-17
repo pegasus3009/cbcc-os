@@ -69,6 +69,7 @@
     share: "share-2",
     // 0.251.0: login vault, the owner's stored sign-ins (login-vault.js). 0.261.0: renamed Cookies, cookie icon.
     logins: "cookie",
+    org: "building-2",   // organization mode: the admin's page (org.js)
   };
   // Cỡ icon rail do CSS lo (.rail-ico svg { width: 19px }), độ ưu tiên chọn tử
   // cao hơn .ic nên không cần truyền cỡ ở đây.
@@ -113,7 +114,7 @@
   const RAIL_ITEMS = [
     "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
     "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "channels", "mcp", "plugins",
-    "packs", "logs", "account", "usage", "logins", "pet", "share",
+    "packs", "logs", "account", "usage", "logins", "pet", "share", "org",
   ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));
 
   // ---- Gom rail thành nhóm theo chức năng (dễ tìm hơn danh sách phẳng 18 mục) ----
@@ -135,7 +136,7 @@
     { id: "nang_luc", get label() { return t("nav.group.nang_luc"); },    icon: GICON.nang_luc,    ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal", "browser"] },
     { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "webhooks"] },
     { id: "ket_noi", get label() { return t("nav.group.ket_noi"); },     icon: GICON.ket_noi,     ids: ["mcp", "packs", "channels", "logins"] },
-    { id: "he_thong", get label() { return t("nav.group.he_thong"); },    icon: GICON.he_thong,    ids: ["models", "settings", "share", "account"], foot: true },
+    { id: "he_thong", get label() { return t("nav.group.he_thong"); },    icon: GICON.he_thong,    ids: ["models", "settings", "share", "account", "org"], foot: true },
   ];
   const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));
   // Rows that stand ALONE at the very top of the rail, outside every group: no header, never folded, always on screen.
@@ -159,13 +160,23 @@
   // "coding" (0.347.0): coding happens in any chat with a folder attached, so the Coding page left
   // the rail with the Code group; its id still opens it.
   const RAIL_AN = new Set(["chatbots", "usage", "pet", "logs", "coding"]);
+  // Organization mode: GET /auth/me ({mode, user}; user null in personal mode). Page org is an admin's outside personal
+  // mode; staff and viewers see JavisOrg.orgRailFilter's pages. UX only: server/org_policy.py is the gate.
+  let _me = null;
+  let _mePromise = null;
+  function _orgPageShown(id) {
+    if (id === "org") return !!(_me && _me.user && _me.user.role === "admin" && _me.mode !== "personal");
+    if (!_me || !_me.user || _me.user.role === "admin") return true;
+    const O = window.JavisOrg;
+    return O ? O.orgRailFilter([{ id }], _me).length > 0 : true;
+  }
   // Trả về [{label, foot, items:[...]}], bỏ id không tồn tại. Mục nào chưa xếp nhóm → dồn vào "Khác".
   function railGroups() {
     const seen = new Set(RAIL_TOP);
-    const top = RAIL_TOP.map(id => RAIL_BY_ID[id]).filter(Boolean);
+    const top = RAIL_TOP.filter(_orgPageShown).map(id => RAIL_BY_ID[id]).filter(Boolean);
     const groups = RAIL_GROUPS.map(g => {
       const items = (g.ids || [])
-        .map(id => { seen.add(id); return RAIL_AN.has(id) ? null : RAIL_BY_ID[id]; })
+        .map(id => { seen.add(id); return RAIL_AN.has(id) || !_orgPageShown(id) ? null : RAIL_BY_ID[id]; })
         .filter(Boolean);
       return { label: g.label, icon: g.icon || "", foot: !!g.foot, items };
     }).filter(g => g.items.length);
@@ -174,7 +185,7 @@
     // nào, nên `seen` không bao giờ chứa nó, nên nó rơi vào nhánh "dồn vào nhóm cuối" và
     // hiện ra ở cuối nhóm Hệ thống - đúng chỗ chẳng ai ngờ (chủ repo thấy 21/09). Chú thích
     // của RAIL_AN thì vẫn khẳng định nó đã bị ẩn.
-    const rest = RAIL_ITEMS.filter(i => !seen.has(i.id) && !RAIL_AN.has(i.id));
+    const rest = RAIL_ITEMS.filter(i => !seen.has(i.id) && !RAIL_AN.has(i.id) && _orgPageShown(i.id));
     if (rest.length) {
       const foot = groups.find(g => g.foot);
       if (foot) foot.items.push(...rest); else groups.push({ label: t("nav.group.khac"), foot: false, items: rest });
@@ -198,7 +209,7 @@
   //
   // `page.<id>.title` cho phép tiêu đề trang KHÁC nhãn trên rail khi cần (rail chật nên
   // "Việc", trang rộng nên "Việc (Kanban)"); thiếu key đó thì tự rơi về `page.<id>.label`.
-  const VIEW_META = Object.fromEntries(["home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "webhooks", "chatbots", "conversations", "learn", "models", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins"].map(id => [id, {
+  const VIEW_META = Object.fromEntries(["home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "webhooks", "chatbots", "conversations", "learn", "models", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins", "org"].map(id => [id, {
     icon: VIEW_ICON[id],
     get label() {
       const rieng = t(`page.${id}.title`);
@@ -440,6 +451,7 @@
     let tab = oldTab || (id === "settings" ? arguments[2] || "general" : null);
     if (tab && !["general", "voice", "pet", "usage", "updates"].includes(tab)) tab = "general";
     if (oldTab) id = "settings";
+    if (!_orgPageShown(id)) { id = "home"; tab = null; }   // a page this account does not see
     if (store.active === id && (!tab || store.settingsTab === tab)) return;
     // A page holding unsaved edits (the mascot menu card) asks first: OK drops them, Cancel stays on the page.
     if (window.JavisLeaveGuard && !window.JavisLeaveGuard.ok()) return;
@@ -640,6 +652,7 @@
     // 2026-11-23: studio.js and workspace.js load with "congviec", so every page in STUDIO_PAGES waits for it too.
     skills: ["congviec"],
     browser: ["browser"],
+    org: ["org"],
   };
   // Performance (2026-11-05): pointing at (or touching) a page in the side rail starts loading that page's code, so by the
   // time the click lands it is usually there. Costs nothing on a group that is already loaded.
@@ -744,6 +757,7 @@
     }
     if (id === "channels") return renderChannels(el);
     if (id === "account")  return renderAccount(el);
+    if (id === "org") return window.JavisOrg.render(el);   // lazy group "org" is loaded above
     if (id === "files")    return renderFiles(el);
     if (id === "coding")   return renderCoding(el);
     if (CODE_PAGES.includes(id)) return renderCode(el, id);
@@ -8094,6 +8108,9 @@
   // ---- Trang Tài khoản: workspace + đăng nhập ----
   async function renderAccount(el) {
     el.innerHTML = `<div class="pg-loading pg-page">${esc(t("common.loading"))}</div>`;
+    // A staff or viewer account: only its own account (org.js); /settings is admin-only for it.
+    const me = await _mePromise;
+    if (me && me.user && me.user.role !== "admin") return _goiNhom("org", () => window.JavisOrg.accountSelf(el, me.user, renderTfa));
     const s = await freshSettings();
     const auth = s.auth || {};
     // 2026-11-09 (owner): Security has its own tab: account state, 2FA, devices signed in, sign-in history.
@@ -8133,6 +8150,7 @@
           ${auth.has_password ? '<div class="ac-forgot" id="acForgot"></div>' : ""}
         </div>
       </div>
+      <div id="acOrgHost"></div>
       </div>
       <div id="acPanelSecurity" role="tabpanel" ${acTab === "security" ? "" : "hidden"}>
         <div class="cview-section">
@@ -8168,6 +8186,8 @@
         </div>
       </div>
       </div>`;
+    // Personal mode: the card that turns organization mode on (org.js).
+    if (me && me.mode === "personal") _goiNhom("org", () => window.JavisOrg.accountCard(el.querySelector("#acOrgHost")));
     el.querySelectorAll("[data-ac-tab]").forEach(b => {
       b.onclick = () => {
         const key = b.dataset.acTab;
@@ -11782,6 +11802,22 @@
     b.hidden = false;
   }
 
+  // Staff and viewers wait for org.js (the rail filter); then the rail redraws and a page they do not see goes home.
+  async function _loadMe() {
+    let me = null;
+    try { const r = await fetch("/auth/me"); if (r.ok) me = await r.json(); } catch (e) {}
+    const ro = !!(me && me.user && me.user.role !== "admin");
+    if (ro) await window.JavisNapCham.cho("org");
+    _me = me;
+    document.body.classList.toggle("org-ro", ro);   // org.css: no Store install buttons for staff
+    try {
+      const store = Alpine.store("nav");
+      store.i18nTick++;
+      if (!_orgPageShown(store.active)) navigateTo("home");
+    } catch (e) {}
+    return me;
+  }
+
   function boot() {
     document.body.classList.add("has-rail");
     // Áp lại trạng thái thu gọn panel Vault ĐÃ LƯU ngay lúc tải trang (nút bấm gắn trong
@@ -11830,6 +11866,7 @@
       _neLichSu = []; _neViTri = -1; _neVeNutLui();
     });
 
+    _mePromise = _loadMe();   // organization mode: the account decides the rail
     // Cột trái = Vault explorer (luôn có trong DOM ở màn home) → nạp cây ngay khi khởi động
     renderVaultTree();
     initRailTooltip();   // tooltip nhanh cho rail thu gọn

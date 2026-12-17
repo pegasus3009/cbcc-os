@@ -73,6 +73,7 @@ def test_personal_login_unchanged():
           r.status_code == 401 and r.json()["error"] in ("Sai tài khoản hoặc mật khẩu.", "Wrong username or password."))
     r = client().post("/auth/activate", data={"code": "x" * 22, "password": "whatever-123"})
     check("personal: activate refused", r.status_code == 400)
+    check("personal: /auth/status has no org flag (byte-for-byte as before)", "org" not in client().get("/auth/status").json())
 
 
 def test_legacy_session_is_first_admin():
@@ -99,6 +100,8 @@ def test_unbound_session_refused_in_org():
 
 def test_activate_route():
     user, code = ou.create("lan", "Lan", "staff")
+    st = client().get("/auth/status").json()
+    check("signed out, /auth/status says organization mode so the sign-in box offers activation", st.get("org") is True)
     r = client().post("/auth/activate", data={"code": code, "password": "short"})
     check("weak password refused without spending the code", r.status_code == 400)
     r = client().post("/auth/activate", data={"code": code, "password": LAN_PW})

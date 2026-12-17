@@ -2050,7 +2050,9 @@ def _org_auth_status(request: Request, enabled: bool, require: bool, authed: boo
             "authed": authed, "setup_locked": False,
             "totp_enabled": on, "totp_broken": bool(u) and org_users.totp_broken(u),
             "totp_recovery_left": (org_users.totp_recovery_left(u) if u else None),
-            "totp_suggested": False, "username": (u or {}).get("username", "")}
+            "totp_suggested": False, "username": (u or {}).get("username", ""),
+            # The sign-in box offers "Activate account" (a one-use code from the admin) only in organization mode.
+            "org": True}
 
 
 @app.get("/auth/me")

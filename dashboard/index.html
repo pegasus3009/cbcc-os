@@ -41,7 +41,7 @@
   <!-- Biến --ic-* cho icon dùng trong content: của CSS. Phải đứng TRƯỚC style.css
        vì style.css tham chiếu các biến này. -->
   <link rel="stylesheet" href="/static/vendor/lucide-icons.css?v=1">
-  <link rel="stylesheet" href="/static/style.css?v=186">
+  <link rel="stylesheet" href="/static/style.css?v=187">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
   <link rel="stylesheet" href="/static/console.css?v=150">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
@@ -921,6 +921,8 @@
     <div class="folder-modal auth-modal">
       <div class="fm-head"><img src="/brand-logo" alt="" style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;object-fit:cover"><span id="authTitle" data-i18n="auth.title">Đăng nhập Civi</span></div>
       <div class="auth-body">
+        <div class="auth-part" id="authLoginPart">
+        <div class="auth-note" id="authActDone" hidden data-i18n="org.activate_done">Đã kích hoạt. Đăng nhập bằng tên tài khoản và mật khẩu vừa đặt.</div>
         <!-- Civi's own sign-in fields sit in a form of their own (Javis 0.703.2). Outside one, a password manager treats every box on the page
              as one form and offers the saved password on a search box. display: contents keeps the layout as it was. -->
         <form class="cred-form" onsubmit="return false">
@@ -955,6 +957,23 @@
           <span data-i18n="auth.reset2">(Mac:</span> <code>reset-auth.command</code><span data-i18n="auth.reset3">).</span>
           <span data-i18n="auth.reset4">Mật khẩu cũ bị xoá, mở lại Civi rồi vào Tài khoản đặt mật khẩu mới.</span>
           <div class="auth-reset-srv" data-i18n="auth.reset_server">Chạy trên máy chủ (Docker, Hostinger): đổi JAVIS_ADMIN_PASSWORD trong Environment rồi Redeploy. Civi đặt lại mật khẩu theo giá trị mới, 2FA giữ nguyên.</div>
+        </div>
+        <!-- Organization mode: a new account sets its own password with the one-use code from the admin. Shown only when
+             /auth/status says the install runs in organization mode (app.js). -->
+        <div class="auth-help" id="authActivateLinkRow" hidden><span id="authActivateLink" data-i18n="org.activate">Kích hoạt tài khoản</span></div>
+        </div>
+        <div class="auth-part" id="authActivatePart" hidden>
+          <form class="cred-form" onsubmit="return false">
+          <input id="actCode" autocomplete="one-time-code" autocapitalize="off" spellcheck="false"
+                 placeholder="Mã kích hoạt" data-i18n-ph="org.activate_code_ph">
+          <div class="auth-pw">
+            <input id="actPass" type="password" placeholder="Mật khẩu mới" data-i18n-ph="org.activate_pw_ph" autocomplete="new-password">
+          </div>
+          <input id="actPass2" type="password" placeholder="Nhập lại mật khẩu" data-i18n-ph="org.activate_pw2_ph" autocomplete="new-password">
+          </form>
+          <button class="fm-use" id="actSubmit" data-i18n="org.activate_submit">Kích hoạt</button>
+          <div class="auth-err" id="actErr"></div>
+          <div class="auth-help"><span id="actBack" data-i18n="org.activate_back">Quay lại đăng nhập</span></div>
         </div>
       </div>
     </div>
@@ -1125,6 +1144,10 @@
  "avatarupload": [
   "/static/avatar-upload.js?v=1"
  ],
+ "org": [
+  "/static/org.css?v=1",
+  "/static/org.js?v=1"
+ ],
  "nhiemvu": [
   "/static/date-range.css?v=1",
   "/static/tasks.css?v=10",
@@ -1138,7 +1161,7 @@
   <script src="/static/i18n/index.js?v=2"></script>
   <!-- Start-up screen logic (2026-11-09): right after the dictionary, before the page modules. -->
   <script src="/static/boot-splash.js?v=1"></script>
-  <script src="/static/vendor/lucide-icons.js?v=20"></script>
+  <script src="/static/vendor/lucide-icons.js?v=21"></script>
   <script src="/static/icons.js?v=3"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
@@ -1230,13 +1253,13 @@
   <!-- Kéo đổi bề rộng cột ở trang đồ thị và trang Trò chuyện (0.148.0): nạp TRƯỚC app.js và console.js. -->
   <script src="/static/col-resize.js?v=2"></script>
   <script src="/static/ui-context.js?v=1"></script>
-  <script src="/static/ui-actions.js?v=3"></script>
+  <script src="/static/ui-actions.js?v=4"></script>
   <!-- Voice V2: nghe nói thẳng (Live), app.js gọi lười khi bấm mic ở chế độ Live. -->
   <script src="/static/voice-live.js?v=7"></script>
   <script src="/static/screen-awake.js?v=1"></script>
   <script src="/static/incoming-call.js?v=1"></script>
   <script src="/static/call-bar.js?v=1"></script>
-  <script src="/static/app.js?v=167"></script>
+  <script src="/static/app.js?v=168"></script>
   <!-- Pinned answers bar above the main chat, Partners and Chat (chat-pins.js, 2026-11-24). After app.js: it reads
        window.JavisChatPinHost. -->
   <script src="/static/chat-pins.js?v=1"></script>
@@ -1308,7 +1331,7 @@
   <script src="/static/login-vault.js?v=3"></script>
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Connections page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=220"></script>
+  <script src="/static/console.js?v=221"></script>
   <script src="/static/mobile-chat.js?v=17"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=5"></script>
