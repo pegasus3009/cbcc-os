@@ -8104,6 +8104,7 @@
   "sec.ev.github_disconnected": "GitHub disconnected",
   "sec.ev.agent_secret_blocked": "AI assistant blocked near a secret file",
   "sec.ev.org_denied": "Account blocked from a page its role cannot use",
+  "sec.ev.org_brain_denied": "Account blocked from a brain it may not use",
   "sec.d_unknown_user": "unknown username",
   "sec.d_wrong_pw": "wrong password",
   "sec.d_pw": "with password",

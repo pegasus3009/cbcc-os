@@ -9,6 +9,10 @@
  ],
  [
   "GET",
+  "/brains/{brain_name}/{path:path}"
+ ],
+ [
+  "GET",
   "/chat/plan"
  ],
  [

@@ -54,6 +54,8 @@ EVENTS: Dict[str, str] = {
     "agent_secret_blocked": "warn",
     # Organization mode: a staff or viewer account asked for a route its role may not use (org_policy.check).
     "org_denied": "warn",
+    # Organization mode: a staff or viewer account named a brain it may not use or write (org_scope.resolve_brain).
+    "org_brain_denied": "warn",
     # 2026-11-22: someone tried to create an account after the owner's password vanished (main.auth_setup), and a save
     # that would have dropped the owner's password was refused (config.write_settings).
     "setup_blocked": "alert",

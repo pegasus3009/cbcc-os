@@ -291,6 +291,8 @@ def _make_router() -> APIRouter:
     async def packs_uninstall_plan(request: Request, id: str = "", brain: str = ""):
         if not _DEPS.co_phien(request):
             return _tu_choi()
+        if brain:
+            _DEPS.brain_root(brain)   # organization mode: 403 for a brain the caller may not use
         plan = pack_install.ke_hoach_go(id.strip())
         # #1308: the items sit in the brain that was open at install time. Name it, and say when that is not the
         # brain open now, so nobody removes assistants from a brain they are not looking at without being told.
@@ -329,6 +331,8 @@ def _make_router() -> APIRouter:
         token không bao giờ nên rơi vào JavaScript."""
         if not _DEPS.co_phien(request):
             return _tu_choi()
+        if brain:
+            _DEPS.brain_root(brain)   # organization mode: 403 for a brain the caller may not use
         d = await packs_store.lay(lam_moi=bool(refresh))
         # Dịch vụ mà APP đang cấp. Gói trong kho cấp đúng id đó thì BỎ thẻ của kho đi: `packs.py`
         # từ chối cài một connector trùng id với kho gốc (một gói ship `id: pancake-pos` kèm

@@ -40,6 +40,7 @@ import limit_resume       # mượn hằng trừ hao / trần chờ của khung 
 import memory_control
 import plugins_host
 import once_ledger
+import org_scope       # organization mode: which brains the current request may see
 import task_store
 import turn_context
 from task_store import TaskStore, VALID_STATUS, agent_prefix as _agent_prefix
@@ -380,6 +381,9 @@ class TasksFeature:
             except Exception:
                 pass
         values.extend(self.store.board_roots())
+        # Organization mode: a staff or viewer request sees its own boards only (filtered before resolving, so other
+        # people's boards are skipped quietly instead of each logging a denied brain).
+        values = org_scope.visible_roots(values)
         roots: list[str] = []
         seen: set[str] = set()
         for value in values:

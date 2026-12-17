@@ -282,6 +282,15 @@ import voice_persona  # a voice call from a partner's chat speaks as that partne
 import voice_call     # nút mic là gọi Javis: tự chọn ChatGPT Live / Live API / Cơ bản (0.65.18)
 
 app = FastAPI(title="CBCC OS")
+
+
+@app.exception_handler(org_scope.BrainDenied)
+async def _org_brain_denied(request, exc):
+    """Organization mode: a staff or viewer account named a brain it may not use. org_scope.resolve_brain has already
+    logged `org_brain_denied` with the user and the value; the answer never says whose brain it was."""
+    return JSONResponse({"error": "forbidden"}, status_code=403)
+
+
 _CHAT_RUNTIME = ChatRuntime()
 # 16/11/2026: a chat job that is over closes its row in the ledger of turns in flight (kept during shutdown).
 _CHAT_RUNTIME.on_finish = turn_ledger.end
@@ -874,7 +883,9 @@ def _gop_memory_lac_chu_hoa(root: Path, mem: Path) -> None:
 def _brain_memory_dir(brain: str) -> Path:
     """Folder bộ nhớ TRONG brain đang chọn, đã tạo sẵn khung và tự lành nếu lạc chữ hoa."""
     base = Path(__file__).parent.parent
-    if not brain or brain == "brain":
+    if org_scope.CURRENT.get() is not None:   # organization mode: through the scoped resolver, never around it
+        root = Path(_brain_root(brain))
+    elif not brain or brain == "brain":
         root = _default_brain_dir()
     else:
         root = Path(brain) if os.path.isdir(brain) else _default_brain_dir()
@@ -10246,6 +10257,7 @@ def memory_items(brain: str = Query("brain")):
 @app.post("/memory/edit")
 def memory_edit(payload: dict = Body(None)):
     p = payload or {}
+    _brain_root_w(str(p.get("brain") or "brain"))   # organization mode: may this account write here (else 403)
     try:
         return {"ok": True, **memory_control.edit_memory(_brain_memory_dir(str(p.get("brain") or "brain")),
                                                           str(p.get("slug") or ""), str(p.get("body") or ""),
@@ -10261,6 +10273,7 @@ def memory_forget(payload: dict = Body(None)):
     """Forget one memory of this brain: the file and its index line go, a fingerprint stays so it is not re-learnt.
     Chats are not touched."""
     p = payload or {}
+    _brain_root_w(str(p.get("brain") or "brain"))   # organization mode: may this account write here (else 403)
     try:
         return {"ok": True, **memory_control.forget_memory(_brain_memory_dir(str(p.get("brain") or "brain")),
                                                             str(p.get("slug") or ""))}
@@ -10275,6 +10288,7 @@ def memory_forget(payload: dict = Body(None)):
 def memory_learning(payload: dict = Body(None)):
     """Switch saving NEW memories on or off for one brain; what is remembered stays in use."""
     p = payload or {}
+    _brain_root_w(str(p.get("brain") or "brain"))   # organization mode: may this account write here (else 403)
     on = memory_control.set_learning(_brain_memory_dir(str(p.get("brain") or "brain")), bool(p.get("enabled")))
     return {"ok": True, "learning": on}
 
@@ -10293,8 +10307,9 @@ def profile_set(payload: dict = Body(None)):
 @app.get("/memory/stats")
 def memory_stats(brain: str = Query("brain")):
     """Đếm số ký ức đã học trong vault đang chọn."""
+    md = _brain_memory_dir(brain)   # outside the try: a denied brain (organization mode) is a 403, not 0 facts
     try:
-        facts_dir = _brain_memory_dir(brain) / "facts"
+        facts_dir = md / "facts"
         facts = len(list(facts_dir.glob("*.md")))
     except Exception:
         facts = 0
@@ -10309,6 +10324,7 @@ async def reflect(brain: str = Form("brain")):
     fork READ-ONLY cô lập (0 MCP, không Bash/Web) → manifest → Python tin cậy ghi; fail-closed
     qua git (git-init khi bấm) + secret-scan trước commit. force_write=True vì đây là chủ đích
     của user (ghi bất kể mode dry-run), caps = memory+wiki (skill giữ off, dựng ở Phase 3)."""
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     if not find_claude_cli():
         return {"ok": False, "error": claude_cli.cau_thieu_cli("claude", "Claude")}
     g = git_brain.ensure_git_repo(_brain_root(brain))   # consent thủ công → git-init để undo được
@@ -10422,9 +10438,24 @@ brain_ident.set_default_dir(_default_brain_dir)
 
 
 def _brain_root(brain: str) -> str:
+    if org_scope.CURRENT.get() is not None:   # organization mode: the caller's brains only (org_scope.resolve_brain)
+        return org_scope.resolve_brain(org_scope.CURRENT.get(), brain, write=org_scope.WRITE_INTENT.get(),
+                                       fallback=_brain_root_legacy)
+    return _brain_root_legacy(brain)
+
+
+def _brain_root_legacy(brain: str) -> str:
     if not brain or brain == "brain":
         return str(_default_brain_dir())
     return brain if _BRAIN_IS_DIR.get(brain) else str(_default_brain_dir())
+
+
+def _brain_root_w(brain: str) -> str:
+    """_brain_root for a route that WRITES in the brain: in organization mode a staff account writes kho-chung only as
+    an editor, and a viewer never writes (org_scope.BrainDenied, a 403). Same as _brain_root in personal mode."""
+    if org_scope.CURRENT.get() is not None:
+        return org_scope.resolve_brain(org_scope.CURRENT.get(), brain, write=True, fallback=_brain_root_legacy)
+    return _brain_root_legacy(brain)
 
 
 def _cwd_luot_chat(row, brain: str) -> str:
@@ -10567,6 +10598,8 @@ def _brain_keys(brain) -> list:
     """
     raw = str(brain or "").strip()
     if not raw:
+        if org_scope.confined():   # organization mode: "every brain" is the caller's own brain for staff and viewers
+            return _brain_keys("brain")
         return []
     root = _brain_root(raw)
     try:
@@ -11073,7 +11106,7 @@ def _list_brains_sync() -> dict:
         default_resolved = default
     out = []
     try:
-        for p in sorted(base.iterdir(), key=lambda x: x.name.lower()):
+        for p in org_scope.visible_roots(sorted(base.iterdir(), key=lambda x: x.name.lower())):   # org: caller's only
             if not p.is_dir() or p.name.startswith("."):
                 continue
             try:
@@ -12706,6 +12739,8 @@ def _files_ceiling(brain: str) -> Path:
     <đường dẫn tuyệt đối> = trần tuỳ ý (phải chứa brain). KHÔNG đặt: localhost → ổ đĩa (chủ máy
     tin cậy), bind public → khoá brain (fail-closed, tránh hở cả ổ đĩa qua web)."""
     broot = Path(_brain_root(brain)).resolve()
+    if org_scope.confined():   # organization mode: a staff or viewer account never browses above its brain
+        return broot
     env = os.getenv("JAVIS_FILES_ROOT", "").strip()
     ceil = None
     if env:
@@ -13099,6 +13134,7 @@ async def files_md_hong_sua(brain: str = Form("brain"), paths: str = Form("")):
 
     Ghi bằng _atomic_write_text nên không có cảnh file bị cắt nửa chừng. Brain có bật sao lưu
     git thì mọi thay đổi vẫn lần lại được như mọi lần sửa khác."""
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     from starlette.concurrency import run_in_threadpool
     chi = None
     if (paths or "").strip():
@@ -13146,6 +13182,7 @@ def files_read(brain: str = Query("brain"), path: str = Query(...)):
 
 @app.post("/files/write")
 async def files_write(brain: str = Form("brain"), path: str = Form(...), content: str = Form("")):
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     try:
         f = _safe_path(brain, path)
     except ValueError as e:
@@ -13157,6 +13194,7 @@ async def files_write(brain: str = Form("brain"), path: str = Form(...), content
 
 @app.post("/files/mkdir")
 async def files_mkdir(brain: str = Form("brain"), path: str = Form(""), name: str = Form(...)):
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     try:
         d = _safe_path(brain, (path.rstrip("/") + "/" + _sanitize_filename(name)).lstrip("/"))
     except ValueError as e:
@@ -13167,6 +13205,7 @@ async def files_mkdir(brain: str = Form("brain"), path: str = Form(""), name: st
 
 @app.post("/files/delete")
 async def files_delete(brain: str = Form("brain"), path: str = Form(...)):
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     try:
         p = _safe_path(brain, path)
     except ValueError as e:
@@ -13186,6 +13225,7 @@ async def files_delete(brain: str = Form("brain"), path: str = Form(...)):
 
 @app.post("/files/rename")
 async def files_rename(brain: str = Form("brain"), path: str = Form(...), newname: str = Form(...)):
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     try:
         p = _safe_path(brain, path)
         parent_rel = str(Path(path).parent).replace("\\", "/")
@@ -13230,6 +13270,7 @@ async def files_upload(file: UploadFile = File(...), brain: str = Form("brain"),
                        path: str = Form(""), folder: str = Form("")):
     """Tải file vào brain. Đưa `folder` (tên logic) thì server tự tìm đúng thư mục thật;
     không thì dùng `path` như cũ (tương đối TRẦN duyệt)."""
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     if folder:
         mau = _THU_MUC_LOGIC.get(folder.strip().lower())
         if not mau:
@@ -14043,6 +14084,7 @@ async def brain_file_compat(brain_name: str, path: str, dl: int = Query(0)):
         return JSONResponse({"error": localefmt.chu("Tên brain không hợp lệ", "Invalid brain name")}, status_code=400)
     base = Path(BRAINS_DIR).resolve()
     root = (base / safe_name).resolve()
+    _brain_root(str(base / safe_name))   # organization mode: 403 unless the caller may read this brain
     if root.parent != base or not root.is_dir():
         return JSONResponse({"error": localefmt.chu("Không tìm thấy brain", "Brain not found")}, status_code=404)
     return raw_file_response(str(root), path, dl=bool(dl))
@@ -14263,6 +14305,7 @@ async def files_taskadd(brain: str = Form("brain"), text: str = Form(...),
     """Thêm MỘT dòng task "- [ ] ..." vào cuối file (nút "+ Việc" trên khối dataview/tasks).
     `path` bỏ trống thì rơi về hộp thư việc mặc định: "<thư mục Dashboard>/Task Inbox.md".
     Đây là chỗ DUY NHẤT sinh ra file đó - brain mới không còn được rải sẵn nó nữa. `due` dạng YYYY-MM-DD thì gắn "📅 due" kiểu obsidian-tasks."""
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     text = " ".join((text or "").split())
     if not text:
         return JSONResponse({"error": localefmt.chu("Nội dung việc trống", "The task text is empty")}, status_code=400)
@@ -14303,6 +14346,7 @@ async def files_taskcheck(brain: str = Form("brain"), path: str = Form(...),
     dòng theo nội dung, không thấy DUY NHẤT thì trả 409 để client tải lại. Task kiểu
     obsidian-tasks (có 📅/⏳/🛫/🔁) khi tick xong tự gắn "✅ YYYY-MM-DD", untick thì gỡ
     - giống plugin Tasks; checklist thường thì giữ nguyên chữ."""
+    _brain_root_w(brain)   # organization mode: may this account write in this brain (else 403)
     try:
         f = _safe_serve_path(brain, path)
     except ValueError as e:
@@ -18438,8 +18482,8 @@ def _viec_all_sync():
     out = []
     seen = set()
     try:
-        brain_dirs = sorted((p for p in base.iterdir() if p.is_dir() and not p.name.startswith(".")),
-                            key=lambda x: x.name.lower())
+        brain_dirs = org_scope.visible_roots(sorted(   # organization mode: the caller's brains only
+            (p for p in base.iterdir() if p.is_dir() and not p.name.startswith(".")), key=lambda x: x.name.lower()))
     except Exception:
         brain_dirs = []
     for p in brain_dirs:
@@ -18456,7 +18500,7 @@ def _viec_all_sync():
     # brain legacy trong loop_config). Trước đây chỉ quét list_brains() nên loop tạo qua chat vào
     # brain ngoài VẪN CHẠY (scheduler quét) mà KHÔNG hiện ở tab Việc → đúng triệu chứng khách báo.
     try:
-        extra = loop_feature.scheduler_brains()
+        extra = org_scope.visible_roots(loop_feature.scheduler_brains())
     except Exception:
         extra = []
     for bident in extra:

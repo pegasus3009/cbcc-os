@@ -1103,6 +1103,7 @@ class MyTasks:
         @router.get("/my-tasks/calendar")
         async def my_tasks_calendar(brain: str = Query("brain"), days: int = Query(14)):
             """Read-only events from a connected calendar MCP, today 00:00 for `days` days (cached 5 minutes)."""
+            self.deps.brain_root(brain)   # organization mode: 403 for a brain the caller may not use
             if not self.deps.calendar:
                 return {"ok": True, "connected": False, "events": []}
             tz = self.deps.tz() if self.deps.tz else None

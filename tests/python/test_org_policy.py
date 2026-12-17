@@ -108,6 +108,13 @@ def test_level_table():
           org_policy.level_for("GET", "/packs") == "self" and org_policy.level_for("POST", "/packs/install") == "admin")
     check("level_for: HEAD follows GET", org_policy.level_for("HEAD", "/files/read") == "viewer")
     check("level_for: /brains/new admin", org_policy.level_for("POST", "/brains/new") == "admin")
+    check("level_for: GET /brains/<brain>/<file> is viewer (the brain is scoped in org_scope)",
+          org_policy.level_for("GET", "/brains/lan/notes/a.md") == "viewer"
+          and org_policy.level_for("GET", "/brains/{brain_name}/{path:path}") == "viewer")
+    check("level_for: the install-wide GET /brains/* routes stay admin",
+          all(org_policy.level_for("GET", p) == "admin" for p in
+              ("/brains/ties", "/brains/export/status", "/brains/export/file", "/brains/import/status", "/brains/lan",
+               "/brains/lan/")))
     check("allowed: admin anything, staff self, viewer viewer",
           org_policy.allowed("admin", "admin") and org_policy.allowed("staff", "self")
           and not org_policy.allowed("staff", "admin") and org_policy.allowed("viewer", "viewer")

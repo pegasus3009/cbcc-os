@@ -1528,6 +1528,7 @@ class RemindersFeature:
 
         @router.get("/reminders")
         def reminders_list(brain: str = Query("brain")):
+            self.deps.brain_root(brain)   # organization mode: 403 for a brain the caller may not use (not an empty list)
             rems = sorted(self._load(brain).get("reminders", []),
                           key=lambda r: float(r.get("due_at", 0)))
             tz = VN_TZ()            # once for the whole request, not once per reminder

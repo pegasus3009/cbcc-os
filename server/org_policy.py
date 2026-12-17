@@ -85,6 +85,7 @@ POLICY: list[tuple[str, str, str]] = [
     ("GET", "/files/read", "viewer"),
     ("GET", "/files/search", "viewer"),
     ("GET", "/brains", "viewer"),
+    ("GET", "/brains/{brain}/*", "viewer"),   # old file links /brains/<brain>/<file>; the brain is scoped (task 4)
     ("*", "/auth/me", "viewer"),
     ("*", "/auth/logout", "viewer"),
     ("*", "/auth/password", "viewer"),
@@ -92,7 +93,19 @@ POLICY: list[tuple[str, str, str]] = [
 ]
 
 
+# GET routes that share the shape /brains/<x>/<y> with the old file links but are install-wide: the "{brain}"
+# segment never matches these names (a brain folder of that name is shadowed by those routes anyway).
+_BRAIN_SEGMENT_RESERVED = ("export", "import")
+
+
 def _match(pattern: str, path: str) -> bool:
+    if "/{brain}/" in pattern:
+        # "<prefix>/{brain}/*": one brain segment, then at least one more segment.
+        head, _, _rest = pattern.partition("{brain}/")
+        if not path.startswith(head):
+            return False
+        seg, slash, tail = path[len(head):].partition("/")
+        return bool(seg) and bool(slash) and bool(tail) and seg not in _BRAIN_SEGMENT_RESERVED
     if pattern.endswith("*"):
         return path.startswith(pattern[:-1])
     if pattern.endswith("/"):
@@ -143,6 +156,7 @@ def check(request) -> JSONResponse | None:
     u = _request_user(request)
     request.state.org_user = u
     org_scope.CURRENT.set(u)
+    org_scope.WRITE_INTENT.set(str(request.method or "").upper() not in ("GET", "HEAD", "OPTIONS"))
     if u is not None and allowed(u.get("role"), level_for(request.method, path)):
         return None
     ip, ua = security_log.request_meta(request)
@@ -160,6 +174,7 @@ def ws_allowed(ws, path: str) -> bool:
     if u is None:
         return False
     org_scope.CURRENT.set(u)
+    org_scope.WRITE_INTENT.set(True)   # a socket message runs a turn, which writes in its brain
     if allowed(u.get("role"), level_for("WS", path)):
         return True
     ip = ""
