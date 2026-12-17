@@ -30202,8 +30202,8 @@ async def _tg_answer(text, meta=None, progress=None, channel="telegram", bot=Non
         # cannot answer anyone until the owner signs in again, and `_chat_provider_bot` sends the bot's next turns to
         # the main route anyway once the card is marked. The customer never sees the routing line.
         _tried = []
-        while (isinstance(out, str) and not isinstance(out, org_quota.Refusal) and not _hop_acted[0]
-               and len(_tried) < REROUTE_MAX_HOPS):
+        while (isinstance(out, str) and not isinstance(out, org_quota.Refusal)
+               and not _hop_acted[0] and len(_tried) < REROUTE_MAX_HOPS):
             _acc = _tg_turn_account(sess, prov)
             if (not bot or chatbot_store.quota_fallback_on(bot)) and _tg_quota_out(out, prov, kind, api_key, mcfg,
                                                                                   account=_acc):

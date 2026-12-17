@@ -140,7 +140,8 @@ sdk = (ROOT / "server" / "claude_sdk_engine.py").read_text(encoding="utf-8")
 check("claude_sdk_engine builds options off the event loop", "options = await asyncio.to_thread(self._options)" in sdk
       and "options = self._options()" not in sdk)
 main_src = (ROOT / "server" / "main.py").read_text(encoding="utf-8")
-check("the chat socket registers a drop hook that closes it", "_CHAT_RUNTIME.add_client(client_id, send_client, _drop_client)"
+# Organization mode adds a `can_see` argument after the drop hook; the hook itself is what this pins.
+check("the chat socket registers a drop hook that closes it", "_CHAT_RUNTIME.add_client(client_id, send_client, _drop_client"
       in main_src)
 check("the server starts the watchdog and exposes /health/loop", "loop_watch.start(state_dir=" in main_src
       and '@app.get("/health/loop")' in main_src)
