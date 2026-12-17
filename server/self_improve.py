@@ -72,6 +72,7 @@ import aux_engine   # engine viec nen theo model phu nguoi dung chon
 import job_scorecard
 import turn_context
 import org_scope   # organization mode: a loop runs as the account that owns it
+import org_quota   # organization mode: a staff loop run counts against its owner's daily AI limit
 import memory_control   # #1165: background writers are not stamped with a chat source
 import channel_context   # bóc khối JAVIS_* trước khi báo Telegram - kênh chữ, không phải web
 
@@ -977,6 +978,8 @@ class LoopFeature:
             except org_scope.TurnRefused:
                 return {"ok": False, "error": localefmt.chu("Tài khoản sở hữu việc này đã bị khoá hoặc xoá",
                                                             "The account that owns this job is locked or deleted")}
+            if not (await asyncio.to_thread(org_quota.check_and_count, owner))[0]:
+                return {"ok": False, "error": org_quota.refusal_for(owner)}   # one turn per run, owner's limit
             loop = {**loop, "mode": org_scope.cap_mode(loop["mode"], owner)}
             unowned_shared = owner is None and org_scope.in_shared_brain(self.deps.brain_root(brain))
             if unowned_shared:

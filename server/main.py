@@ -14,6 +14,7 @@ import brain_create   # brain name sanitizer + template hook shared with org_use
 import org_users      # organization mode: accounts, roles, activation codes (users.json)
 import org_scope      # organization mode: the user a session belongs to
 import org_policy     # organization mode: default-deny route policy per role
+import org_quota      # organization mode: daily AI turn limit per account
 import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0.219.0)
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
 import brain_order   # thứ tự brain trong bảng chọn: chủ tự sắp, còn lại theo tên hiển thị (0.431.0)
@@ -25037,11 +25038,14 @@ async def _chat_socket(ws, org_path: str = ""):
 
         async def run_turn(conv_sid, user_message, brain, turn_tag, runtime_trace=None,
                            has_attachments=False, resume_attempt=0, goc_chat="", user_mid=0,
-                           user_text=None, effort=""):
+                           user_text=None, effort="", quota_counted=False):
+            # `quota_counted`: the voice lane already counted this turn against the daily AI limit.
             try:
                 _org_user = await asyncio.to_thread(_org_chat_user, brain, _socket_user)
             except org_scope.TurnRefused:
                 await _org_turn_refused(send_raw, conv_sid)
+                return
+            if not quota_counted and not await _org_quota_ok(send_raw, conv_sid, _org_user):
                 return
             _org_tok = org_scope.CURRENT.set(_org_user)
             _trace_token = context_runtime.bind_trace(runtime_trace)
@@ -25193,6 +25197,8 @@ async def _chat_socket(ws, org_path: str = ""):
             except org_scope.TurnRefused:
                 await _org_turn_refused(send_raw, conv_sid)
                 return
+            if not await _org_quota_ok(send_raw, conv_sid, _org_user):
+                return
             org_scope.CURRENT.set(_org_user)   # this turn's own task: nothing to reset for the caller
             _trace_token = context_runtime.bind_trace(runtime_trace)
             _luot_token = turn_context.bind(org_scope.stamp_turn(
@@ -25282,6 +25288,14 @@ async def _chat_socket(ws, org_path: str = ""):
                 await send_raw({"type": "turn_done", "session_id": conv_sid})
                 _CHAT_RUNTIME.finish_job(conv_sid, asyncio.current_task())
                 return
+            # Organization mode: the voice lane is an AI turn too, counted once here (run_turn below is told so).
+            try:
+                _voice_user = await asyncio.to_thread(_org_chat_user, brain, _socket_user)
+            except org_scope.TurnRefused:
+                await _org_turn_refused(send_raw, conv_sid)
+                return
+            if not await _org_quota_ok(send_raw, conv_sid, _voice_user):
+                return
 
             hist = []
             try:
@@ -25306,7 +25320,8 @@ async def _chat_socket(ws, org_path: str = ""):
                 # Kho phiên và bong bóng giữ câu gốc; chỉ lời gửi bộ não chính kèm ghi chú để
                 # nó tự hiểu từ nghe nhầm mà không giải thích ra (voice_brain.GHI_CHU_CAU_NGHE).
                 await run_turn(conv_sid, original_message + "\n\n" + voice_brain.GHI_CHU_CAU_NGHE,
-                               brain, turn_tag, runtime_trace, user_mid=user_mid, user_text=_loi_goc)
+                               brain, turn_tag, runtime_trace, user_mid=user_mid, user_text=_loi_goc,
+                               quota_counted=True)
 
             async def _ap_dien_giai(nghe):
                 """Nhận câu bộ não giọng HIỂU theo ngữ cảnh, nhưng chỉ khi đó là sửa từ nghe nhầm
@@ -25406,7 +25421,8 @@ async def _chat_socket(ws, org_path: str = ""):
                                     f"Bộ não giọng nói lỗi ({e}), dùng bộ não chính...",
                                     f"Voice brain error ({e}), using the main brain..."),
                                 "session_id": conv_sid})
-                await run_turn(conv_sid, user_message, brain, turn_tag, runtime_trace, user_mid=user_mid)
+                await run_turn(conv_sid, user_message, brain, turn_tag, runtime_trace, user_mid=user_mid,
+                               quota_counted=True)
                 return
             # Bộ não giọng vừa trả lời trót lọt: lỗi cũ (nếu có) không còn đúng, thôi khoe ở Cài đặt.
             voice_brain.xoa_loi_lan_nhanh()
@@ -29975,12 +29991,22 @@ def _org_chat_user(brain, socket_user):
     return org_scope.background_owner(root) or current
 
 
-async def _org_turn_refused(send_raw, conv_sid) -> None:
-    """A dashboard turn of a locked or deleted account: said once in the chat, then the turn ends."""
-    await send_raw({"type": "error", "session_id": conv_sid, "content": localefmt.chu(
+async def _org_turn_refused(send_raw, conv_sid, text: str = "") -> None:
+    """A dashboard turn that may not run (its account is locked or deleted, or `text`: why else): said once in the
+    chat, then the turn ends."""
+    await send_raw({"type": "error", "session_id": conv_sid, "content": text or localefmt.chu(
         "Tài khoản sở hữu hội thoại này đã bị khoá hoặc xoá.", "The account that owns this chat is locked or deleted.")})
     await send_raw({"type": "turn_done", "session_id": conv_sid})
     _CHAT_RUNTIME.finish_job(conv_sid, asyncio.current_task())
+
+
+async def _org_quota_ok(send_raw, conv_sid, user) -> bool:
+    """Organization mode: count this dashboard turn against `user`'s daily AI limit (org_quota). Past the limit the
+    chat shows why and the turn ends: False. An admin, the system and personal mode: always True, nothing counted."""
+    ok, _left = await asyncio.to_thread(org_quota.check_and_count, user)
+    if not ok:
+        await _org_turn_refused(send_raw, conv_sid, org_quota.refusal_for(user))
+    return ok
 
 
 def _tg_signin_card(prov: str, kind: str, api_key) -> str:
@@ -34674,8 +34700,14 @@ async def _cli_turn(message: str, brain: str, session: str, host: str, progress=
     `_cli_sess_key`, so no plain session can collide with an agent one. The reply still names the
     plain session the client sent.
 
-    `project_id`: a valid result of `_cli_project`, attached to the conversation before the turn."""
+    `project_id`: a valid result of `_cli_project`, attached to the conversation before the turn.
+
+    Organization mode: the turn counts against the account's daily AI limit; past it the answer is the limit message
+    (a str, so the client shows it as a failed turn) and no engine runs."""
     key = _cli_sess_key(session)
+    _org_user = org_scope.CURRENT.get()
+    if not (await asyncio.to_thread(org_quota.check_and_count, _org_user))[0]:
+        return org_quota.refusal_for(_org_user), key
     sess = _tg_session(key)
     if brain:
         # Brain do client chọn, ghi vào phiên RAM y như lệnh /brain của Telegram. Không ghi thì

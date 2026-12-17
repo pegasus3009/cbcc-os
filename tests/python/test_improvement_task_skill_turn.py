@@ -182,7 +182,8 @@ class TaskSkillTurnTests(unittest.IsolatedAsyncioTestCase):
                     'org_scope': SimpleNamespace(CURRENT=contextvars.ContextVar('org_current_user', default=None),
                                                  TurnRefused=type('TurnRefused', (Exception,), {}),
                                                  stamp_turn=lambda turn: turn),
-                    '_org_chat_user': lambda *_: None, '_org_turn_refused': nothing, '_socket_user': None}
+                    '_org_chat_user': lambda *_: None, '_org_turn_refused': nothing, '_socket_user': None,
+                    '_org_quota_ok': lambda *_: __import__('asyncio').sleep(0, True)}
                 exec(code, env)
                 with patch.object(TC, 'reset', side_effect=close_turn):
                     await env['run_turn']('session-owner', 'fixture request', str(self.brain), 'fixture-tag',

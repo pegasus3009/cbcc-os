@@ -41,6 +41,7 @@ import memory_control
 import plugins_host
 import once_ledger
 import org_scope       # organization mode: which brains the current request may see
+import org_quota       # organization mode: a staff job counts against its owner's daily AI limit
 import task_store
 import turn_context
 from task_store import TaskStore, VALID_STATUS, agent_prefix as _agent_prefix
@@ -705,13 +706,18 @@ class TasksFeature:
                 "Tài khoản sở hữu việc này đã bị khoá hoặc xoá.", "The account that owns this job is locked or deleted."),
                 transient=False)
             return
+        refused = ""
         if owner is not None and not aux_engine.org_api_providers():
-            # A staff account's job runs only on an API engine, and none has a key: refused, and reported like any
-            # job that could not run (the card, the chat it came from, the inbox).
+            # A staff account's job runs only on an API engine, and none has a key.
+            refused = aux_engine.org_no_api_message()
+        elif not (await asyncio.to_thread(org_quota.check_and_count, owner))[0]:
+            refused = org_quota.refusal_for(owner)     # one turn per job run, the owner's daily limit
+        if refused:
+            # Refused, and reported like any job that could not run (the card, the chat it came from, the inbox).
             tok = org_scope.CURRENT.set(owner)
             try:
                 final = await asyncio.to_thread(self.store.block, str(task["id"]), worker_id, "capability",
-                                                aux_engine.org_no_api_message(), transient=False)
+                                                refused, transient=False)
                 await self._asnapshot(str(task.get("brain_root") or ""))
                 if final and final.get("status") == "blocked":
                     await self._report(final)

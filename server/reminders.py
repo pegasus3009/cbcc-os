@@ -62,6 +62,7 @@ import once_ledger       # outside actions of one firing run once, across retrie
 import work_log          # one line per finished run, for the Tasks page stats (0.428.0)
 import turn_context
 import org_scope        # organization mode: a staff account's reminder runs as that account
+import org_quota        # organization mode: a staff task reminder counts against the daily AI limit
 import memory_control   # #1165: background writers are not stamped with a chat source
 
 
@@ -967,6 +968,9 @@ class RemindersFeature:
             return
         if owner is not None:
             rem = {**rem, "muc_quyen": org_scope.cap_mode(muc_quyen_cua(rem), owner)}
+            if rem.get("mode") == "task" and not (await asyncio.to_thread(org_quota.check_and_count, owner))[0]:
+                # Past the owner's daily AI limit: no AI run, the reminder delivers the limit message instead.
+                rem = {**rem, "mode": "notify", "text": org_quota.refusal_for(owner)}
         elif org_scope.in_shared_brain(self.deps.brain_root(brain)):
             # A kho-chung reminder with no recorded owner: any editor may have written reminders.json, so it gets a
             # staff reminder's limits (no `full`; a script is refused in `_fire_run`). It still runs as the system.

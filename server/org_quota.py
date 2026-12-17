@@ -1,0 +1,110 @@
+"""Organization mode: the daily AI turn limit of a staff or viewer account.
+
+Every user turn that starts an engine for such an account (a dashboard chat on /ws, POST /chat, /chat/stream) and every
+background run it owns (a loop cycle, a Kanban job, a task reminder) calls `check_and_count` once. The limit is the
+account's `quota_turns_per_day` in users.json, else settings["org"]["quota_turns_per_day"] (default 100); 0 means no
+limit. An admin, the system and personal mode are never limited and never counted.
+
+Counters live in STATE_DIR/org_usage.json as {"<local date>": {"<user id>": turns}}, the date in Asia/Ho_Chi_Minh, so
+the limit resets at local midnight. Only today's key is kept. Every write happens under one lock and replaces the file
+atomically, so concurrent turns can neither lose a count nor pass the limit together.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import config
+import localefmt
+import org_users
+
+DEFAULT_TURNS = 100
+TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+UNLIMITED = -1          # "turns left" for an account with no limit
+_lock = threading.Lock()
+
+
+def _path() -> Path:
+    return Path(config.STATE_DIR) / "org_usage.json"
+
+
+def today() -> str:
+    """The local date (Asia/Ho_Chi_Minh) the counters are kept under, e.g. "2026-12-17"."""
+    return datetime.now(TZ).date().isoformat()
+
+
+def _read() -> dict:
+    try:
+        data = json.loads(_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write(data: dict) -> None:
+    p = _path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + f".{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def limit(user: dict) -> int:
+    """The account's turns per day: its own `quota_turns_per_day`, else the organization's, else 100. 0 = no limit."""
+    fresh = org_users.get(str(user.get("id") or "")) or user
+    own = fresh.get("quota_turns_per_day")
+    if own is None:
+        own = (config.read_settings().get("org") or {}).get("quota_turns_per_day", DEFAULT_TURNS)
+    try:
+        return max(0, int(own))
+    except (TypeError, ValueError):
+        return DEFAULT_TURNS
+
+
+def _limited(user: dict | None) -> bool:
+    return bool(user) and org_users.org_active() and user.get("role") != "admin"
+
+
+def used_today(user_id: str) -> int:
+    """The turns this account has used today (for usage views)."""
+    with _lock:
+        return int((_read().get(today()) or {}).get(str(user_id), 0) or 0)
+
+
+def check_and_count(user: dict | None) -> tuple[bool, int]:
+    """(allowed, turns left today) for one turn of `user`, counting it when allowed.
+
+    Admin, the system (None), personal mode and a limit of 0: (True, UNLIMITED), nothing counted. A refused turn is not
+    counted; its left is 0."""
+    if not _limited(user):
+        return True, UNLIMITED
+    n = limit(user)
+    if n == 0:
+        return True, UNLIMITED
+    uid = str(user.get("id") or "")
+    with _lock:
+        day = today()
+        counts = _read().get(day)
+        counts = dict(counts) if isinstance(counts, dict) else {}
+        used = int(counts.get(uid, 0) or 0)
+        if used >= n:
+            return False, 0
+        counts[uid] = used + 1
+        _write({day: counts})          # other days dropped: the limit is per local day
+        return True, n - used - 1
+
+
+def refusal(n: int) -> str:
+    """What the turn past the limit says in the chat (never a silent stop)."""
+    return localefmt.chu(
+        "Bạn đã dùng hết lượt AI hôm nay ({n} lượt). Hạn mức đặt lại lúc 0 giờ. Nhờ quản trị tăng hạn mức nếu cần.",
+        "You have used today's AI turns ({n}). The limit resets at midnight. Ask your admin to raise it if needed.",
+        n=n)
+
+
+def refusal_for(user: dict) -> str:
+    return refusal(limit(user))

@@ -127,7 +127,7 @@ def _turn_namespace(rt, engine_calls, gates):
         _engine_outcome_reset=_noop, _engine_outcome_exception=_noop, _engine_outcome_turn=_noop,
         _engine_outcome_pop=lambda *_a: {},
         # organization mode (org phase 1): who the turn runs as; personal mode here, so nobody
-        org_scope=main.org_scope, _org_chat_user=main._org_chat_user, _org_turn_refused=main._org_turn_refused,
+        org_scope=main.org_scope, _org_chat_user=main._org_chat_user, _org_turn_refused=main._org_turn_refused, _org_quota_ok=main._org_quota_ok,
         _socket_user=None,
     )
     exec(compile(ast.Module(body=[_fn("run_turn"), _fn("_start_steer_turn")], type_ignores=[]), "main-turn", "exec"),

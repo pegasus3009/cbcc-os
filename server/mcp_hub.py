@@ -2396,11 +2396,14 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         if owner_browser and browser_login.is_browser_spec(raw.get("spec")):
             continue
         conn = raw["conn"]
+        # Organization mode: a staff or viewer turn runs this connection's tools at its `max_mode` at most.
+        conn_mode = mode if org_user is None else org_scope.connector_mode(
+            org_user, org_scope.connector_id("mcp", conn.get("id") or conn.get("namespace")), mode)
         connector = mcp_catalog.with_server_read_only(mcp_catalog.get(conn.get("connector_id")),
                                                       {"url": (raw.get("spec") or {}).get("url") or conn.get("url")})
         # A gated Team step (0.207.0) lists like full: an outside action must be callable so the gate can stop it and
         # turn it into an approval request, and run it once approved. The call itself is still capped (`_guard`).
-        eff = mcp_catalog.effective_perm(conn.get("perm"), "full" if mode == team_gate.HUB_MODE else mode)
+        eff = mcp_catalog.effective_perm(conn.get("perm"), "full" if conn_mode == team_gate.HUB_MODE else conn_mode)
         # Tool ĐA HÀNH ĐỘNG (schema có tham số arg_rules.param, vd action của Pancake) → coi là
         # "read" lúc LIST để còn liệt kê được; chặn thật lúc call (đã có args). Tool thường →
         # phân loại tĩnh theo tool_meta/heuristic.
@@ -2419,7 +2422,7 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
             continue
         tools_spec.append(t)
         route[t["fn"]] = {
-            "call": _guard(raw, t["fn"], mode), "conn": conn, "tool": raw["tool"],
+            "call": _guard(raw, t["fn"], conn_mode), "conn": conn, "tool": raw["tool"],
             # Metadata dùng bởi Registry/Resolver shadow; không tham gia dispatch.
             "source_type": "mcp", "source_id": conn.get("id") or conn.get("namespace"),
             "effect": cls,
@@ -2478,6 +2481,8 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         import plugins_host
         if include_plugins:
             p_tools, p_route = await asyncio.to_thread(plugins_host.plugin_tools, mode, vault_root)
+            if org_user is not None:
+                p_route = await _org_capped_plugins(org_user, mode, vault_root, p_route)
             for t in p_tools:
                 fn = t["fn"]
                 if fn in route:
@@ -2503,7 +2508,7 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
             route.pop(fn, None)
     # Organization mode: the same cut, before the lazy tier, for what a staff or viewer account may not use.
     if org_user is not None:
-        keep = set(org_scope.allowed_tools(org_user, list(route)))
+        keep = {t["fn"] for t in org_scope.allowed_tools(org_user, [{**ent, "fn": fn} for fn, ent in route.items()])}
         tools_spec = [t for t in tools_spec if t.get("fn") in keep]
         for fn in [fn for fn in route if fn not in keep]:
             route.pop(fn, None)
@@ -2550,6 +2555,25 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     if cache is _cache:
         _prune_cache()
     return tools_spec, route
+
+
+async def _org_capped_plugins(org_user, mode, vault_root, p_route):
+    """`p_route` with each plugin tool whose connector has a lower `max_mode` for this staff or viewer account rebuilt
+    at that level (plugins_host checks the level per call, so the tool is listed the same and refused when it acts
+    above it)."""
+    import plugins_host
+    lower: dict = {}
+    for fn, ent in p_route.items():
+        cid = org_scope.connector_id(ent.get("source_type"), ent.get("source_id"))
+        m = org_scope.connector_mode(org_user, cid, mode)
+        if m != mode:
+            lower.setdefault(m, []).append(fn)
+    for m, fns in lower.items():
+        _, capped = await asyncio.to_thread(plugins_host.plugin_tools, m, vault_root)
+        for fn in fns:
+            if fn in capped:
+                p_route[fn] = capped[fn]
+    return p_route
 
 
 def _stale_servable(ent) -> bool:

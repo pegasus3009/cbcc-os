@@ -117,7 +117,8 @@ namespace = dict(asyncio=asyncio, sys=sys, time=time, uuid=uuid, voice_brain=pro
                  org_scope=types.SimpleNamespace(CURRENT=contextvars.ContextVar("org_current_user", default=None),
                                                  TurnRefused=type("TurnRefused", (Exception,), {}),
                                                  stamp_turn=lambda turn: turn),
-                 _org_chat_user=lambda *a: None, _org_turn_refused=_noop, _socket_user=None)
+                 _org_chat_user=lambda *a: None, _org_turn_refused=_noop, _socket_user=None,
+                 _org_quota_ok=lambda *a: __import__("asyncio").sleep(0, True))
 _tree = ast.parse((SERVER / "main.py").read_text(encoding="utf-8"))
 _nodes = [next(n for n in ast.walk(_tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == name)
           for name in ("run_turn", "run_voice_turn", "_start_resumed_turn")]

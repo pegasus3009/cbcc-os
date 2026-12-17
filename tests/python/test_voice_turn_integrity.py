@@ -57,7 +57,11 @@ class VoiceTurnIntegrity(unittest.IsolatedAsyncioTestCase):
                              store=store, send_raw=send, run_turn=fallback, _persist_turn=persist,
                              _CHAT_RUNTIME=types.SimpleNamespace(finish_job=lambda *a: None),
                              ui_targets=types.SimpleNamespace(normalize_target=lambda a, t: t),
-                             ui_bridge=types.SimpleNamespace(request=ui_request))
+                             ui_bridge=types.SimpleNamespace(request=ui_request),
+                             # organization mode (org phase 1): personal mode here, nobody and no limit
+                             org_scope=types.SimpleNamespace(TurnRefused=type('TurnRefused', (Exception,), {})),
+                             _org_chat_user=lambda *a: None, _org_turn_refused=persist, _socket_user=None,
+                             _org_quota_ok=lambda *a: asyncio.sleep(0, True))
             tree = ast.parse((SERVER / 'main.py').read_text(encoding='utf-8'))
             handler = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == 'run_voice_turn')
             exec(compile(ast.Module(body=[handler], type_ignores=[]), 'voice-handler', 'exec'), namespace)

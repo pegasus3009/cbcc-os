@@ -258,19 +258,88 @@ def engine_refusal() -> str:
         "an API model for this account.")
 
 
+# ---- connectors (task 6) ----
+# settings["org"]["connectors"][<connector id>] = {"who": "admin"|"staff"|"users", "users": [ids], "max_mode":
+# "suggest"|"auto"}. The connector id comes from the hub's tool source metadata (route `source_type` / `source_id`):
+#     mcp:<connection id>   a connection of the MCP store (mcp_store id, stable across renames)
+#     plugin:<slug>         a plugin from a pack, the user's plugin folder or a brain's plugins/
+# A connector with no entry is the admin's. Bundled plugins (system/plugins: javis_task, javis_schedule, cbcc-*) ship
+# with the product and are built-in tools: kept for everyone unless the admin names one here. Built-in brain tools
+# (javis_read_file...) are never a connector.
+_CONNECTOR_WHO = ("admin", "staff", "users")
+_MODE_RANK = {"suggest": 0, "auto": 1}
+
+
+def connector_id(source_type, source_id) -> str:
+    """The connector a hub tool comes from ("" for a built-in tool), from its route's source metadata."""
+    st, sid = str(source_type or ""), str(source_id or "")
+    if st == "mcp" and sid:
+        return "mcp:" + sid
+    if st == "plugin" and sid:
+        return "plugin:" + sid.split(":", 1)[-1]     # plugins_host: "<bundled|pack|user|vault>:<slug>"
+    return ""
+
+
+def _connectors() -> dict:
+    got = (config.read_settings().get("org") or {}).get("connectors")
+    return got if isinstance(got, dict) else {}
+
+
+def connector_rule(cid: str) -> dict | None:
+    """The admin's entry for this connector, or None when there is none."""
+    rule = _connectors().get(cid)
+    return rule if isinstance(rule, dict) else None
+
+
+def _may_use_connector(user: dict, rule: dict | None, bundled: bool) -> bool:
+    if rule is None:
+        return bundled          # no entry: a bundled plugin stays, any other connector is the admin's
+    who = rule.get("who") if rule.get("who") in _CONNECTOR_WHO else "admin"
+    if who == "staff":
+        return user.get("role") == "staff"
+    if who == "users":
+        return str(user.get("id") or "") in {str(x) for x in (rule.get("users") or [])}
+    return False
+
+
+def connector_mode(user: dict | None, cid: str, mode: str) -> str:
+    """The level this connector's tools run at in a turn at `mode`: a staff or viewer turn is capped at the connector's
+    `max_mode` (never widened). An admin, the system and a connector with no max_mode keep `mode`."""
+    if not cid or not confined(user):
+        return mode
+    cap = str((connector_rule(cid) or {}).get("max_mode") or "")
+    m = str(mode or "").strip().lower()
+    if cap in _MODE_RANK and m in _MODE_RANK and _MODE_RANK[cap] < _MODE_RANK[m]:
+        return cap
+    return mode
+
+
 def allowed_tools(user: dict | None, tools):
     """The hub tools this user may see and call: the single place the hub filters tools by user. `tools` is a list of
-    tool specs ({"fn": ...}) or of names; the same kind comes back, order kept. An admin and the system see
-    everything; a staff or viewer account never sees the owner-only tools (mcp_hub.OWNER_ONLY_TOOLS)."""
+    tool specs or route entries ({"fn", "source_type", "source_id", ...}) or of names; the same kind comes back, order
+    kept. An admin and the system see everything. A staff or viewer account never sees the owner-only tools
+    (mcp_hub.OWNER_ONLY_TOOLS), nor the tools of a connector it may not use (settings["org"]["connectors"]). A bare
+    name carries no source, so only the owner-only rule applies to it."""
     items = list(tools or [])
     if not confined(user):
         return items
     import mcp_hub
     hidden = mcp_hub.OWNER_ONLY_TOOLS
+    seen: dict = {}
 
-    def _name(t):
-        return t.get("fn") if isinstance(t, dict) else t
-    return [t for t in items if _name(t) not in hidden]
+    def _ok(t) -> bool:
+        if not isinstance(t, dict):
+            return t not in hidden
+        if t.get("fn") in hidden:
+            return False
+        cid = connector_id(t.get("source_type"), t.get("source_id"))
+        if not cid:
+            return True
+        if cid not in seen:
+            bundled = t.get("source_type") == "plugin" and str(t.get("source_id") or "").startswith("bundled:")
+            seen[cid] = _may_use_connector(user, connector_rule(cid), bundled)
+        return seen[cid]
+    return [t for t in items if _ok(t)]
 
 
 def hub_vault(user: dict, raw: str) -> str:
