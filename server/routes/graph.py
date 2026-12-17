@@ -24,6 +24,7 @@ from fastapi import APIRouter, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 
 import config as cfgmod
+import org_policy
 from graph_builder import graph_with_etag, _color_for, _top_folder, doc_wikilink
 
 
@@ -282,6 +283,9 @@ def _make_router() -> APIRouter:
         Lưới an toàn: quét thưa _GRAPH_SPARSE_RESCAN giây/lần trong to_thread - bắt các thay
         đổi mà sự kiện không phủ (vault trên ổ mạng, sự kiện rơi khi burst quá lớn)."""
         if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
+            await ws.close(code=1008)
+            return
+        if not org_policy.ws_allowed(ws, "/ws/graph"):   # admin-only in organization mode (org_policy.py)
             await ws.close(code=1008)
             return
         await ws.accept()

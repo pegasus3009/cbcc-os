@@ -8103,6 +8103,7 @@
   "sec.ev.github_changed": "Đổi sang tài khoản GitHub khác",
   "sec.ev.github_disconnected": "Đã ngắt GitHub",
   "sec.ev.agent_secret_blocked": "Chặn trợ lý AI chạm file bí mật",
+  "sec.ev.org_denied": "Tài khoản bị chặn ở trang không được phép",
   "sec.d_unknown_user": "sai tên đăng nhập",
   "sec.d_wrong_pw": "sai mật khẩu",
   "sec.d_pw": "bằng mật khẩu",

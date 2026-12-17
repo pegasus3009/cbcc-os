@@ -21,6 +21,7 @@ import browser_panel
 import config as cfgmod
 import localefmt
 import login_vault
+import org_policy
 
 MAX_PACKET = 100_000      # characters in one WebSocket message from the dashboard
 MAX_DELETE = 500
@@ -83,7 +84,7 @@ def _make_router() -> APIRouter:
 
     @router.websocket("/ws/browser")
     async def browser_ws(ws: WebSocket, brain: str = Query("brain")):
-        if not _DEPS.has_session(ws):
+        if not _DEPS.has_session(ws) or not org_policy.ws_allowed(ws, "/ws/browser"):   # admin-only in org mode
             await ws.close(code=1008)
             return
         await ws.accept()

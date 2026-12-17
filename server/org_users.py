@@ -11,6 +11,7 @@ This module never imports main (main reaches it from the request path): brain cr
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -53,9 +54,23 @@ def _path() -> Path:
     return Path(config.STATE_DIR) / "users.json"
 
 
+# The last users.json read, keyed by the file's identity: org mode asks for the caller's account on every request,
+# so the file is parsed again only when it changed (_save replaces it, so its inode and mtime change).
+_CACHE: dict = {"key": None, "data": None}
+
+
 def _load() -> dict:
+    """users.json as a fresh dict the caller may change (a deep copy of the cached parse)."""
+    p = _path()
     try:
-        data = json.loads(_path().read_text(encoding="utf-8"))
+        st = p.stat()
+        key = (str(p), st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        key = None
+    if key is not None and key == _CACHE["key"]:
+        return copy.deepcopy(_CACHE["data"])
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = {}
     if not isinstance(data, dict):
@@ -64,6 +79,8 @@ def _load() -> dict:
         data["users"] = []
     if not isinstance(data.get("codes"), list):
         data["codes"] = []
+    if key is not None:
+        _CACHE["key"], _CACHE["data"] = key, copy.deepcopy(data)
     return data
 
 
@@ -135,10 +152,12 @@ def _set_mode(m: str) -> None:
 
 def enable(new_mode: str) -> dict:
     """Switch to organization/community mode. The first time, the owner of `settings["auth"]` becomes the first admin
-    (same hash, salt and 2FA) and the shared brain `kho-chung` is created. Later calls only change the mode."""
+    (same hash, salt and 2FA), pinned as users.json "owner_id", and the shared brain `kho-chung` is created. Later
+    calls only change the mode."""
     if new_mode not in MODES or new_mode == "personal":
         raise OrgError("bad_mode")
     with config._SETTINGS_LOCK, _lock:   # LOCK ORDER (top of module): settings, then _lock
+        from_personal = not org_active()
         data = _load()
         if not data["users"]:
             cfg = config.read_settings()
@@ -166,12 +185,19 @@ def enable(new_mode: str) -> dict:
             }
             brain_create.seed(default_dir)
             data["users"].append(user)
+            data["owner_id"] = user["id"]
+            _save(data)
+        elif not _owner_raw(data):
+            # users.json written before the owner was pinned: the earliest admin is the one settings["auth"] holds.
+            data["owner_id"] = (_first_admin_raw(data) or {}).get("id", "")
             _save(data)
         brain_create.seed(brain_create.brains_dir() / SHARED_BRAIN)
-        first = _first_admin_raw(_load())
-        # Every session signed in so far is the owner's: bind it to the first admin BEFORE the mode flips, so nobody
-        # is signed out by the switch. From then on a session with no account is refused (org_scope.session_user).
-        config.bind_unbound_sessions(first["id"])
+        first = _owner_raw(_load()) or _first_admin_raw(_load())
+        # Every session signed in so far is the owner's: bind it to the owner BEFORE the mode flips, so nobody is
+        # signed out by the switch. Only when leaving personal mode: between organization and community, a session
+        # with no account is a stray one and stays refused (org_scope.session_user).
+        if from_personal:
+            config.bind_unbound_sessions(first["id"])
         _set_mode(new_mode)
         return _public(first)
 
@@ -222,9 +248,24 @@ def _first_admin_raw(data: dict) -> dict | None:
     return admins[0] if admins else None
 
 
+def _owner_raw(data: dict) -> dict | None:
+    """The owner pinned at enable() (users.json "owner_id"): the account settings["auth"] mirrors and the env recovery
+    path resets. Never another admin, even when the owner is locked or a later admin exists."""
+    oid = data.get("owner_id")
+    return _find(data, oid) if oid else None
+
+
+def _is_owner(data: dict, u: dict | None) -> bool:
+    return u is not None and _owner_raw(data) is u
+
+
 def first_admin() -> dict | None:
+    """The owner while active, else the earliest active admin: who an API token acts as in organization mode."""
     with _lock:
-        u = _first_admin_raw(_load())
+        data = _load()
+        u = _owner_raw(data)
+        if not u or not _is_active_admin(u):
+            u = _first_admin_raw(data)
         return _public(u) if u else None
 
 
@@ -317,7 +358,7 @@ def activate(code: str, password: str) -> dict:
         u["password_hash"], u["salt"] = config.hash_password(password)
         data["codes"] = [c for c in live if c is not hit]
         _save(data)
-        first = _first_admin_raw(data) is u
+        first = _is_owner(data, u)
         out = _public(u)
     if first:
         _mirror_password(u["password_hash"], u["salt"])
@@ -433,16 +474,17 @@ def set_password(user_id: str, password: str) -> None:
         u = _need(data, user_id)
         u["password_hash"], u["salt"] = config.hash_password(password)
         _save(data)
-        first = _first_admin_raw(data) is u
+        first = _is_owner(data, u)
     if first:
         _mirror_password(u["password_hash"], u["salt"])
 
 
 def set_first_admin_hash(password_hash: str, salt: str) -> bool:
-    """The env recovery path (config.provision_admin_from_env): settings["auth"] already holds this hash."""
+    """The env recovery path (config.provision_admin_from_env): settings["auth"] already holds this hash. Resets the
+    pinned owner only, whoever else is admin."""
     with _lock:
         data = _load()
-        u = _first_admin_raw(data)
+        u = _owner_raw(data)
         if u is None:
             return False
         u["password_hash"], u["salt"] = password_hash, salt
@@ -455,9 +497,10 @@ def drop_sessions(user_id: str, keep: str = "") -> int:
     return config.drop_user_sessions(user_id, keep=keep)
 
 
-# ---- the first admin mirrors settings["auth"] ----
+# ---- the owner mirrors settings["auth"] ----
 # settings["auth"] stays the owner's account: the env recovery path compares against it and an older version (or a
-# switch back to personal mode) logs in from it. So whenever the first admin's password or 2FA changes here, it changes
+# switch back to personal mode) logs in from it. So whenever the owner's (users.json "owner_id", pinned at enable;
+# never another admin) password or 2FA changes here, it changes
 # there too. Called after _lock is released: config takes its settings lock, and the env path holds that lock while
 # it calls set_first_admin_hash, so holding both here could deadlock.
 def _mirror_password(password_hash: str, salt: str) -> None:
@@ -544,7 +587,7 @@ def totp_set(user_id: str, secret=None, enabled=None, recovery=None, last_step=N
         if last_step is not None:
             t["last_step"] = int(last_step)
         _save(data)
-        first = _first_admin_raw(data) is _find(data, user_id)
+        first = _is_owner(data, _find(data, user_id))
         out = {"enabled": bool(t.get("enabled")), "recovery_left": len(t.get("recovery") or [])}
     if first:
         config.totp_set(secret=secret, enabled=enabled, recovery=recovery, last_step=last_step)
@@ -572,7 +615,7 @@ def totp_use_recovery(user_id: str, code: str) -> bool:
             if secrets.compare_digest(h, str(m.get("hash") or "")):
                 left.pop(i)
                 _save(data)
-                first = _first_admin_raw(data) is u
+                first = _is_owner(data, u)
                 break
         else:
             return False

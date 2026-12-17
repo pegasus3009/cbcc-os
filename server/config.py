@@ -1504,8 +1504,14 @@ def require_login():
 
 
 def gate_active():
-    """Có cần kiểm tra session trước khi cho truy cập không (đã đặt mật khẩu HOẶC bắt buộc login)."""
-    return auth_enabled() or require_login()
+    """Có cần kiểm tra session trước khi cho truy cập không (đã đặt mật khẩu HOẶC bắt buộc login).
+
+    Organization mode always needs a sign-in: accounts live in users.json, so an empty settings["auth"] (the owner's
+    password cleared) must never open the install to anyone."""
+    if auth_enabled() or require_login():
+        return True
+    import org_users   # lazy: org_users imports config
+    return org_users.org_active()
 
 
 def clean_password(password) -> str:

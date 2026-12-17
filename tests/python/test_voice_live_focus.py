@@ -50,6 +50,7 @@ class LiveFocusTests(unittest.IsolatedAsyncioTestCase):
                 async def close(self): pass
             provider = Provider()
             namespace = dict(asyncio=asyncio, json=json, WebSocket=Socket, Query=lambda x: x,
+                             org_policy=types.SimpleNamespace(ws_allowed=lambda *a: True),
                              cfgmod=types.SimpleNamespace(gate_active=lambda: False, read_settings=lambda: {}),
                              voice_live=types.SimpleNamespace(make_provider=lambda *a, **k: provider),
                              voice_call=types.SimpleNamespace(live_settings=lambda c: c, select_call_engine=lambda c: {"engine": "live"}),

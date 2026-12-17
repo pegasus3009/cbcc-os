@@ -13,6 +13,7 @@ import brain_seed_i18n   # file hạt giống của brain mới theo ngôn ngữ
 import brain_create   # brain name sanitizer + template hook shared with org_users (no main import)
 import org_users      # organization mode: accounts, roles, activation codes (users.json)
 import org_scope      # organization mode: the user a session belongs to
+import org_policy     # organization mode: default-deny route policy per role
 import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0.219.0)
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
 import brain_order   # thứ tự brain trong bảng chọn: chủ tự sắp, còn lại theo tên hiển thị (0.431.0)
@@ -498,6 +499,8 @@ async def _auth_guard(request: Request, call_next):
                     renewed = request.cookies.get("javis_session", "")
             except Exception:  # noqa: BLE001
                 pass
+        if not public and (deny := org_policy.check(request)):   # organization mode only, see org_policy.py
+            return deny
     resp = await call_next(request)
     # Re-issue the 30-day cookie for a renewed session. Checked after call_next: this request may be /auth/logout,
     # which ends the session, and the cookie must not come back then.
@@ -2210,10 +2213,11 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
     cfg = cfgmod.read_settings()
     if not cfgmod.auth_enabled(cfg) and cfgmod.restore_admin_from_env():
         cfg = cfgmod.read_settings()
-    if not cfgmod.auth_enabled(cfg):
-        return {"ok": True, "note": localefmt.chu("auth chưa bật", "auth is not enabled")}
+    # Organization mode first: users.json is the login source there, whatever settings["auth"] holds.
     if org_users.org_active(cfg):
         return await _org_login(request, ip, username, password, code, remember)
+    if not cfgmod.auth_enabled(cfg):
+        return {"ok": True, "note": localefmt.chu("auth chưa bật", "auth is not enabled")}
     if not cfgmod.username_matches(username, cfg) or not cfgmod.verify_password(password, cfg):
         _sec(request, "login_fail", user=username,
              detail="unknown username" if not cfgmod.username_matches(username, cfg) else "wrong password")
@@ -2746,6 +2750,9 @@ async def auth_sessions_revoke(request: Request, id: str = Form(""), others: str
     if (loi := _doi_phien_that(request)) is not None:
         return loi
     tok = request.cookies.get("javis_session", "")
+    me = org_scope.session_user(tok)
+    if me is not None and me.get("role") != "admin":
+        return _revoke_own_sessions(request, me, tok, id, others)
     if others:
         n = max(0, len(cfgmod.SESSIONS) - (1 if tok in cfgmod.SESSIONS else 0))
         cfgmod.clear_sessions(keep=tok)
@@ -2762,6 +2769,29 @@ async def auth_sessions_revoke(request: Request, id: str = Form(""), others: str
     if ok:
         _sec(request, "sessions_revoked", detail=f"one device ({id[:8]})")
     return {"ok": ok, "ended": 1 if ok else 0}
+
+
+def _revoke_own_sessions(request: Request, me: dict, tok: str, sid: str, others: str):
+    """/auth/sessions/revoke for a non-admin in organization mode: only the caller's own sessions, never anyone
+    else's (the install-wide device list, /auth/security, is admin-only)."""
+    if others:
+        n = org_users.drop_sessions(me["id"], keep=tok)
+        _sec(request, "sessions_revoked", user=me.get("username", ""), detail=f"own other devices ({n})")
+        return {"ok": True, "ended": n}
+    if not sid:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Thiếu thiết bị cần đăng xuất.",
+                                                                 "No device given.")}, status_code=400)
+    if tok and cfgmod.session_id(tok) == sid:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Đây là thiết bị đang dùng: bấm Đăng xuất.",
+                                                                 "This is the device you are using: use Log out.")},
+                            status_code=400)
+    mine = next((t for t in list(cfgmod.SESSIONS)
+                 if cfgmod.session_id(t) == sid and cfgmod.session_user_id(t) == me["id"]), None)
+    if mine is None:
+        return {"ok": False, "ended": 0}
+    cfgmod.drop_session(mine)
+    _sec(request, "sessions_revoked", user=me.get("username", ""), detail=f"one own device ({sid[:8]})")
+    return {"ok": True, "ended": 1}
 
 
 # ============================================================
@@ -22228,6 +22258,9 @@ async def voice_live_ws(ws: WebSocket, session_id: str = Query(""), brain: str =
     if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
         await ws.close(code=1008)
         return
+    if not org_policy.ws_allowed(ws, "/ws/voice-live"):
+        await ws.close(code=1008)
+        return
     await ws.accept()
     # False once the call has ended (hang-up, silence, a dropped line). From then on nothing is sent on the socket:
     # a handoff still running finishes on its own and posts its answer to the chat (issue 1315, `_voice_after_call`).
@@ -22988,16 +23021,23 @@ async def websocket_endpoint(ws: WebSocket):
     if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
         await ws.close(code=1008)
         return
+    if not org_policy.ws_allowed(ws, "/ws"):
+        await ws.close(code=1008)
+        return
     await ws.accept()
-    await _chat_socket(ws)
+    await _chat_socket(ws, org_path="/ws")
 
 
-async def _chat_socket(ws):
+async def _chat_socket(ws, org_path: str = ""):
     """Vòng nhận tin của khung chat, tách khỏi `websocket_endpoint` (0.440.0) chỉ để server
     tự gọi được nó: Civi Gate (`chat_bridge`) đưa tin của ChatGPT/Claude vào hội thoại bằng
     một kết nối ẢO đi đúng con đường này, nên lượt đó chạy y hệt khi chủ gõ tay (chữ chạy trên
     mọi tab, nút Dừng, lưu kho, ghi nhật ký tự học). Cổng đăng nhập vẫn nằm ở endpoint: chỉ mã
-    trong tiến trình mới gọi thẳng được hàm này."""
+    trong tiến trình mới gọi thẳng được hàm này.
+
+    `org_path` (organization mode): the real /ws endpoint passes its path, and every received message re-checks the
+    session and its account (org_policy.ws_allowed), so a lock or a revoked session closes an open socket with 1008
+    on its next message. The in-process Gate connection passes none: it carries no cookie."""
     # WebSocket chỉ là subscriber. Job chat sống trong _CHAT_RUNTIME nên đóng/F5 tab
     # không huỷ job; kết nối mới nhận snapshot để xem hoặc Stop tiếp.
     conn_tag = f"chat:{uuid.uuid4().hex[:8]}"
@@ -25518,6 +25558,9 @@ async def _chat_socket(ws):
 
         while True:
             raw = await _real_ws.receive_text()
+            if org_path and not org_policy.ws_allowed(_real_ws, org_path):
+                await _real_ws.close(code=1008)
+                break
             try:
                 payload = json.loads(raw)
             except ValueError:
@@ -26022,6 +26065,9 @@ async def terminal_close(session: str = Form(...)):
 async def terminal_ws(ws: WebSocket, session: str = Query(""), brain: str = Query("brain"),
                       cols: int = Query(80), rows: int = Query(24)):
     if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
+        await ws.close(code=1008)
+        return
+    if not org_policy.ws_allowed(ws, "/ws/terminal"):
         await ws.close(code=1008)
         return
     await ws.accept()

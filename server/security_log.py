@@ -52,6 +52,8 @@ EVENTS: Dict[str, str] = {
     "env_2fa_reset": "alert",
     "auth_changed_outside": "alert",
     "agent_secret_blocked": "warn",
+    # Organization mode: a staff or viewer account asked for a route its role may not use (org_policy.check).
+    "org_denied": "warn",
     # 2026-11-22: someone tried to create an account after the owner's password vanished (main.auth_setup), and a save
     # that would have dropped the owner's password was refused (config.write_settings).
     "setup_blocked": "alert",

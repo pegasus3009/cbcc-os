@@ -199,6 +199,7 @@ class LiveRouteMixin:
         names.update(live_overrides)
         namespace = dict(
             asyncio=asyncio, json=json, sys=sys, WebSocket=Socket, Query=lambda x: x, lang_mod=lang, localefmt=localefmt,
+            org_policy=types.SimpleNamespace(ws_allowed=lambda *a: True),
             cfgmod=types.SimpleNamespace(gate_active=lambda: False,
                                          read_settings=lambda: {"voice": {"live_provider": "chatgpt"}}),
             voice_live=types.SimpleNamespace(
