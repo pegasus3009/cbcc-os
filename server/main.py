@@ -10,6 +10,7 @@ Civi KHÔNG gọi Anthropic API trực tiếp. Mọi reasoning + tool calling đ
 import port_guard
 port_guard.claim_port()
 import brain_seed_i18n   # file hạt giống của brain mới theo ngôn ngữ người dùng
+import brain_create   # brain name sanitizer + template hook shared with org_users (no main import)
 import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0.219.0)
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
 import brain_order   # thứ tự brain trong bảng chọn: chủ tự sắp, còn lại theo tên hiển thị (0.431.0)
@@ -10666,6 +10667,9 @@ def _ensure_brain_scaffold(root):
         print(f"[javis index] {e}", file=__import__('sys').stderr)
 
 
+brain_create.register_scaffold(_ensure_brain_scaffold)
+
+
 def _ensure_default_brain():
     """Seed brain mặc định (<BRAINS_DIR>/Brain Default) lúc khởi động → deploy mới có ngay 'bộ não
     Civi khởi đầu', không hiện banner 'cấu trúc chưa chuẩn'."""
@@ -10783,10 +10787,7 @@ async def brain_migrate(brain: str = Form("brain")):
     return {"ok": True, "root": str(root), "moved": moved, "skipped": skipped}
 
 
-def _safe_brain_name(name: str) -> str:
-    name = (name or "").strip().strip(".")
-    name = re.sub(r'[\\/:*?"<>|]+', "", name)
-    return name[:60].strip()
+_safe_brain_name = brain_create.safe_brain_name   # shared with org_users, which cannot import main
 
 
 _BRAINS_MD_CAP = 5000       # trần đếm .md mỗi brain cho dropdown chọn brain
