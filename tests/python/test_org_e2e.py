@@ -209,27 +209,60 @@ def test_staff_chats_viewer_cannot():
 # ---- 5. lan reaches nothing of the admin's ----
 def test_staff_sees_nothing_of_admin():
     admin_name = Path(ADMIN_DIR).name
-    named = {
-        "files/read": LAN_CL.get("/files/read", params={"brain": ADMIN_DIR, "path": "admin-note.md"}),
-        "files/list": LAN_CL.get("/files/list", params={"brain": ADMIN_DIR}),
-        "files/search": LAN_CL.get("/files/search", params={"brain": ADMIN_DIR, "q": QUERY}),
-        "brains/<admin>/file": LAN_CL.get(f"/brains/{admin_name}/admin-note.md"),
-        "files/read ../": LAN_CL.get("/files/read", params={"brain": "brain",
-                                                            "path": f"../{admin_name}/admin-note.md"}),
-        "sessions/<id>": LAN_CL.get(f"/sessions/{OLD['session']}"),
-        "sessions?brain": LAN_CL.get("/sessions", params={"brain": ADMIN_DIR}),
-        "sessions/search?brain": LAN_CL.get("/sessions/search", params={"q": QUERY, "brain": ADMIN_DIR}),
-        "kanban?brain": LAN_CL.get("/kanban", params={"brain": ADMIN_DIR}),
-        "kanban/task/show": LAN_CL.get("/kanban/task/show", params={"id": OLD["kanban"], "brain": "brain"}),
-        "my-tasks?brain": LAN_CL.get("/my-tasks", params={"brain": ADMIN_DIR}),
-        "my-tasks/update": LAN_CL.post("/my-tasks/update", json={"brain": "brain", "id": OLD["my_task"], "title": "x"}),
-        "reminders?brain": LAN_CL.get("/reminders", params={"brain": ADMIN_DIR}),
-        "reminders/stop": LAN_CL.post("/reminders/stop", data={"id": OLD["reminder"]}),
-    }
-    # A `..` path is refused as a bad path (400) before any brain is read.
-    bad = {k: r.status_code for k, r in named.items()
-           if r.status_code not in ((400, 403, 404) if k.endswith("../") else (403, 404)) or SECRET in r.text}
-    check(f"lan naming the admin's brain or rows: 403/404 on all {len(named)} routes", not bad, bad)
+    # A second reminder of the admin's, for the admin's own /reminders/stop control: stopping rem-admin-1 itself would
+    # leave nothing for lan's call to be refused on. /reminders/stop acts only on a reminder that is running now, so
+    # both are marked running for these calls; otherwise its {"ok": false} answer would prove nothing.
+    rems = main.reminders_feature._load(ADMIN_DIR)
+    rems["reminders"].append({"id": "rem-admin-ctl", "status": "pending", "text": "control", "mode": "notify",
+                              "due_at": time.time() + 3600})
+    main.reminders_feature._save(ADMIN_DIR, rems)
+    running = main.reminders_feature._dang_chay
+    running.update({"rem-admin-ctl", OLD["reminder"]})
+    # (row, method, path, request kwargs, what the admin's answer must hold, lan's exact status). The admin makes the
+    # very same call first: it must answer 200 with the item, so lan's 403 or 404 cannot come from a wrong URL or
+    # parameter shape. A brain named outright is 403; a row of the admin's named by id is 404, like an unknown id.
+    rows = [
+        ("files/read", "GET", "/files/read", {"params": {"brain": ADMIN_DIR, "path": "admin-note.md"}}, SECRET, 403),
+        ("files/list", "GET", "/files/list", {"params": {"brain": ADMIN_DIR}}, "admin-note.md", 403),
+        ("files/search", "GET", "/files/search", {"params": {"brain": ADMIN_DIR, "q": QUERY}}, SECRET, 403),
+        ("brains/<admin>/file", "GET", f"/brains/{admin_name}/admin-note.md", {}, SECRET, 403),
+        ("sessions/<id>", "GET", f"/sessions/{OLD['session']}", {}, SECRET, 404),
+        ("sessions?brain", "GET", "/sessions", {"params": {"brain": ADMIN_DIR}}, OLD["session"], 403),
+        ("sessions/search?brain", "GET", "/sessions/search", {"params": {"q": QUERY, "brain": ADMIN_DIR}}, SECRET,
+         403),
+        ("kanban?brain", "GET", "/kanban", {"params": {"brain": ADMIN_DIR}}, OLD["kanban"], 403),
+        ("kanban/task/show", "GET", "/kanban/task/show", {"params": {"id": OLD["kanban"], "brain": "brain"}}, SECRET,
+         404),
+        ("my-tasks?brain", "GET", "/my-tasks", {"params": {"brain": ADMIN_DIR}}, SECRET, 403),
+        # The admin's control rewrites the title it already has: the row stays as it was.
+        ("my-tasks/update", "POST", "/my-tasks/update",
+         {"json": {"brain": "brain", "id": OLD["my_task"], "title": f"todo {SECRET}"}}, ('"ok":true', SECRET), 404),
+        ("reminders?brain", "GET", "/reminders", {"params": {"brain": ADMIN_DIR}}, SECRET, 403),
+        ("reminders/stop", "POST", "/reminders/stop", {"data": {"id": "rem-admin-ctl"}}, ('"ok":true',), 404),
+    ]
+    try:
+        for name, method, path, kw, marker, want in rows:
+            markers = marker if isinstance(marker, tuple) else (marker,)
+            ctl = LEGACY.request(method, path, **kw)
+            shown = ctl.status_code == 200 and all(m in ctl.text for m in markers)
+            check(f"control {name}: the admin's same call answers 200 with the item", shown,
+                  (ctl.status_code, ctl.text[:160]))
+            if name == "reminders/stop":   # lan names the admin's other running reminder, with the same shape
+                kw = {"data": {"id": OLD["reminder"]}}
+            r = LAN_CL.request(method, path, **kw)
+            check(f"{name}: lan gets {want} and nothing of the admin's", shown and r.status_code == want
+                  and SECRET not in r.text, (r.status_code, r.text[:160]))
+        stopped = main.reminders_feature._stopped
+        check("reminders/stop: the admin's control stopped its run, lan's call stopped nothing",
+              "rem-admin-ctl" in stopped and OLD["reminder"] not in stopped, sorted(stopped))
+    finally:
+        running.difference_update({"rem-admin-ctl", OLD["reminder"]})
+        main.reminders_feature._stopped.difference_update({"rem-admin-ctl", OLD["reminder"]})
+    # A `..` path out of lan's own brain: refused as a bad path before any brain is read (the files/read control above
+    # shows the file is there for the admin).
+    r = LAN_CL.get("/files/read", params={"brain": "brain", "path": f"../{admin_name}/admin-note.md"})
+    check("files/read ../: lan's path out of her brain is refused", r.status_code in (400, 403, 404)
+          and SECRET not in r.text, r.status_code)
 
     for path in ("/files/search", "/sessions/search"):
         r = LEGACY.get(path, params={"q": QUERY})
