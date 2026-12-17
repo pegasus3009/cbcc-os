@@ -238,6 +238,30 @@ def test_env_recovery_org():
     main._LOGIN_FAILS.clear()
 
 
+def test_env_reset_2fa_org():
+    """I1: JAVIS_RESET_2FA in organization mode also turns the owner's 2FA off in users.json (the login source)."""
+    adm = client()
+    check("I1: the owner signs in", login(adm, "admin", "env-pass-999").status_code == 200)
+    secret, b, r = _enable_2fa(adm)
+    check("I1: the owner turns 2FA on", r.status_code == 200 and ou.totp_enabled(ou.first_admin()))
+    r = login(client(), "admin", "env-pass-999")
+    check("I1: the owner now needs a code", r.status_code == 401 and r.json().get("needs_2fa") is True)
+    lan_id = ou.by_username("lan")["id"]
+    ou.totp_set(lan_id, secret="JBSWY3DPEHPK3PXP", enabled=True)
+    os.environ["JAVIS_RESET_2FA"] = "2026-12-20"
+    try:
+        check("I1: the env reset reports it ran", c.reset_2fa_from_env() == "reset")
+    finally:
+        os.environ.pop("JAVIS_RESET_2FA", None)
+    check("I1: users.json no longer holds the owner's 2FA", not ou.totp_enabled(ou.first_admin()))
+    r = login(client(), "admin", "env-pass-999")
+    check("I1: the owner signs in with the password alone", r.status_code == 200 and r.json().get("ok") is True)
+    check("I1: settings and users.json agree", not c.totp_enabled(c.read_settings()))
+    check("I1: a staff account's 2FA is untouched", ou.totp_enabled(ou.get(lan_id)))
+    ou.totp_set(lan_id, secret="", enabled=False, recovery=[], last_step=0)
+    main._LOGIN_FAILS.clear()
+
+
 def test_review_fixes():
     uid = ou.by_username("lan")["id"]
     ou.totp_set(uid, secret="JBSWY3DPEHPK3PXP", enabled=True)
@@ -257,7 +281,7 @@ def test_review_fixes():
 for fn in (test_personal_login_unchanged, test_legacy_session_is_first_admin, test_unbound_session_refused_in_org,
            test_activate_route,
            test_org_login_per_user, test_password_change_scoped, test_first_admin_change_mirrors_auth,
-           test_2fa_per_user, test_lock_drops_sessions, test_env_recovery_org, test_review_fixes):
+           test_2fa_per_user, test_lock_drops_sessions, test_env_recovery_org, test_env_reset_2fa_org, test_review_fixes):
     fn()
 
 if _fails:

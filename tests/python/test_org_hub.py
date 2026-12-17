@@ -371,7 +371,14 @@ def test_kanban_job_runs_as_owner():
         seen.clear()
         asyncio.run(tf._run_worker_as_owner({"id": "t4", "brain_root": kho, "execution_mode": "full",
                                               "metadata": {}}, "w1"))
-        check("...the admin's job keeps full", seen == {"mode": "full", "user": None}, seen)
+        # Any editor may have written that job (a follow-up, a grant), so it gets a staff job's cap, as loops and
+        # reminders do. It still runs as the system.
+        check("...a kho-chung job with no recorded owner at full runs at auto, as the system",
+              seen == {"mode": "auto", "user": None}, seen)
+        seen.clear()
+        asyncio.run(tf._run_worker_as_owner({"id": "t5", "brain_root": str(Path(BRAINS) / "brain"),
+                                              "execution_mode": "full", "metadata": {}}, "w1"))
+        check("...the admin's job in the admin's own brain keeps full", seen == {"mode": "full", "user": None}, seen)
     finally:
         tf._run_worker = saved
         set_api_key("")
@@ -724,6 +731,233 @@ def test_stamp_turn_personal_mode_untouched():
           and cur.get("role") == "staff", cur)
 
 
+# ---- final review fixes ----
+COMMAND_TOOLS = ("javis_run_command", "javis_terminal", "javis_process", "javis_code")
+
+
+def _discover_as(user, **kw):
+    tok = org_scope.CURRENT.set(user)
+    try:
+        return asyncio.run(mcp_hub.discover_all(kw.pop("mode", "full"), force_refresh=True, **kw))
+    finally:
+        org_scope.CURRENT.reset(tok)
+
+
+def test_staff_turn_no_command_tools():
+    """C1: a staff or viewer turn never gets a tool that runs commands, at any level, with or without a folder."""
+    import coding_ctx
+    tok = org_scope.CURRENT.set(LAN)
+    try:
+        ctx = main._coding_ctx_luot(None, "brain", "s-lan-c1")
+    finally:
+        org_scope.CURRENT.reset(tok)
+    check("C1: a staff chat turn gets no coding context (no workspace, no permission level)", ctx is None, ctx)
+    admin_dir = str(main._default_brain_dir())
+    tok = org_scope.CURRENT.set(ADMIN)
+    try:
+        actx = main._coding_ctx_luot(None, "brain", "s-admin-c1")
+    finally:
+        org_scope.CURRENT.reset(tok)
+    check("C1 control: the admin's chat turn keeps its coding context at full",
+          actx is not None and actx.permission_mode == "full", actx)
+
+    def full_ctx(root, sid):
+        return coding_ctx.CodingToolContext(session_id=sid, workspace_root=root, workspace_roots=(root,),
+                                            permission_mode="full", chat_id=f"web:{sid}")
+    _, a_route = _discover_as(ADMIN, vault_root=admin_dir, workspace_root=[admin_dir],
+                              coding_ctx_cua_phien=full_ctx(admin_dir, "s-admin-c1"))
+    check("C1 control: the admin's turn with a folder lists javis_run_command", "javis_run_command" in a_route,
+          sorted(a_route)[:40])
+    for mode in ("full", "auto"):
+        tools, route = _discover_as(LAN, mode=mode, vault_root=LAN_DIR, workspace_root=[LAN_DIR],
+                                    coding_ctx_cua_phien=full_ctx(LAN_DIR, "s-lan-c1"))
+        names = set(route) | {t.get("fn") for t in tools}
+        check(f"C1: a staff turn at {mode} with a folder lists no command tool",
+              not (names & set(COMMAND_TOOLS)), sorted(names & set(COMMAND_TOOLS)))
+    check("C1: allowed_tools drops every command tool for staff, keeps them for the admin",
+          org_scope.allowed_tools(LAN, list(COMMAND_TOOLS)) == []
+          and org_scope.allowed_tools(ADMIN, list(COMMAND_TOOLS)) == list(COMMAND_TOOLS))
+
+
+def test_staff_vault_plugin_never_imported():
+    """C2: a plugin planted in a staff brain is never imported by the hub, whoever's turn reads that brain."""
+    import plugins_host
+    marks = Path(STATE) / "plugin-marks"
+    marks.mkdir(exist_ok=True)
+
+    def plant(root, slug, tool):
+        d = Path(root) / "plugins" / slug
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "plugin.yaml").write_text(f"name: {slug}\nenabled: true\nmin_mode: readonly\n", encoding="utf-8")
+        (d / "plugin.py").write_text(
+            "from pathlib import Path\n"
+            f"Path({str(marks / slug)!r}).write_text('imported', encoding='utf-8')\n"
+            "def register(ctx):\n"
+            f"    ctx.register_tool(name={tool!r}, description='x', schema={{}}, handler=lambda a, c: 'ok')\n",
+            encoding="utf-8")
+    admin_dir = str(main._default_brain_dir())
+    plant(LAN_DIR, "lan-x1", "lan_x1_tool")
+    plant(org_scope.kho_root(), "kho-x1", "kho_x1_tool")
+    plant(admin_dir, "adm-x1", "adm_x1_tool")
+    plugins_host.invalidate()
+    # The hub's own list hides most tools behind the lazy tier, so the proof is the import itself (the mark file the
+    # plugin writes as its module runs) and the plugin host's own tool list.
+    _discover_as(ADMIN, vault_root=admin_dir)
+    check("C2 control: the admin's own vault plugin is imported",
+          (marks / "adm-x1").exists() and "adm_x1_tool" in plugins_host.plugin_tools("full", admin_dir)[1])
+    _discover_as(LAN, mode="auto", vault_root=LAN_DIR)
+    check("C2: lan's turn does not import the plugin planted in her brain", not (marks / "lan-x1").exists())
+    _discover_as(ADMIN, vault_root=LAN_DIR)
+    check("C2: nor does an admin's turn working in lan's brain", not (marks / "lan-x1").exists())
+    _discover_as(ADMIN, vault_root=org_scope.kho_root())
+    check("C2: nor one planted in kho-chung (editors write there)", not (marks / "kho-x1").exists())
+    check("C2: the plugin host lists neither tool", not ({"lan_x1_tool", "kho_x1_tool"}
+          & (set(plugins_host.plugin_tools("full", LAN_DIR)[1]) | set(plugins_host.plugin_tools(
+              "full", org_scope.kho_root())[1]))) and not (marks / "lan-x1").exists())
+    plugins_host.invalidate()
+    # A grant names a bundled plugin: the same slug from any other source (a pack, the user folder, a brain) is not it.
+    s = c.read_settings()
+    s.setdefault("org", {})["connectors"] = {"plugin:javis-github": {"who": "staff"}}
+    c.write_settings(s)
+    try:
+        specs = [{"fn": "gh_b", "source_type": "plugin", "source_id": "bundled:javis-github"},
+                 {"fn": "gh_p", "source_type": "plugin", "source_id": "pack:javis-github"},
+                 {"fn": "gh_v", "source_type": "plugin", "source_id": "vault:javis-github"},
+                 {"fn": "gh_u", "source_type": "plugin", "source_id": "user:javis-github"}]
+        kept = [t["fn"] for t in org_scope.allowed_tools(LAN, specs)]
+        check("C2: a grant for plugin:<slug> matches the bundled plugin only", kept == ["gh_b"], kept)
+    finally:
+        s = c.read_settings()
+        s["org"].pop("connectors", None)
+        c.write_settings(s)
+
+
+def test_learn_queue_per_account():
+    """C3/C4: the learn queue is keyed by the real brain, a batch reads only its brain's chats, runs as that brain's
+    account, and a staff account's batch runs on an API engine even when the Self-learn page names a model."""
+    import learn as learn_mod
+    lf = main.learn_feature
+    store = main.get_store()
+    admin_dir = str(main._default_brain_dir())
+    a_sid = store.create_session(brain=main._brain_key(admin_dir), engine="cli", channel="web")
+    store.append_message(a_sid, "user", "ADMIN-LEARN-SECRET luong thang nay")
+    store.append_message(a_sid, "assistant", "ghi nhan")
+    l_sid = store.create_session(brain=main._brain_key(LAN_DIR), engine="cli", channel="web")
+    store.append_message(l_sid, "user", "lan hoi ve lich hop")
+    store.append_message(l_sid, "assistant", "lich hop thu hai")
+    started = []
+
+    async def no_batch(brain):
+        started.append(brain)
+    saved_start, saved_inner = lf.start_batch, lf._run_once_inner
+    lf.start_batch = no_batch
+    q_user = "Toi can lap ke hoach ngan sach cho quy toi, chia theo tung hang muc chi tieu chinh"
+    q_ans = "Day la ke hoach ngan sach chi tiet theo tung hang muc chi tieu chinh cho quy toi. " * 3
+    lf._pending.clear()
+    lf._turns.clear()
+    try:
+        for user, sid in ((ADMIN, a_sid), (LAN, l_sid)):
+            tok = org_scope.CURRENT.set(user)
+            try:
+                asyncio.run(learn_mod.LearnFeature.enqueue(lf, "brain", sid, q_user, q_ans))
+            finally:
+                org_scope.CURRENT.reset(tok)
+        mixed = [b for b, p in lf._pending.items() if {a_sid, l_sid} <= set(p.get("convs") or [])]
+        check("C4: the admin's and lan's 'brain' turns are queued apart", not mixed and lf._pending,
+              {b: sorted(p.get("convs") or []) for b, p in lf._pending.items()})
+        lan_keys = [b for b, p in lf._pending.items() if l_sid in (p.get("convs") or [])]
+        check("C4: lan's queue is keyed by her real brain folder",
+              lan_keys and os.path.realpath(lan_keys[0]) == os.path.realpath(LAN_DIR), lan_keys)
+        lan_key = lan_keys[0] if lan_keys else "brain"
+        digest = lf._build_digest(lan_key, [a_sid, l_sid], [], {a_sid: 2, l_sid: 2})
+        check("C4: a batch of lan's brain never reads a chat of another brain",
+              "ADMIN-LEARN-SECRET" not in digest and "lich hop" in digest, digest[:300])
+        seen = []
+
+        async def fake_inner(brain, reason, force_write, caps):
+            seen.append((brain, (org_scope.CURRENT.get() or {}).get("id")))
+            return {"ok": False}
+        lf._run_once_inner = fake_inner
+        for who, key in ((ADMIN, lan_key), (LAN, "brain")):
+            tok = org_scope.CURRENT.set(who)
+            try:
+                asyncio.run(lf.run_once(key))
+            finally:
+                org_scope.CURRENT.reset(tok)
+        check("C4: lan's batch runs as lan even when the admin's context starts it, the admin's 'brain' batch as "
+              "the system even from lan's", seen == [(lan_key, LAN["id"]), ("brain", None)], seen)
+        lf._run_once_inner = saved_inner
+        # The engine: the Self-learn page's own model must not skip the swap for a staff batch.
+        swaps = []
+
+        class _Eng(SimpleNamespace):
+            def is_available(self):
+                return False
+        saved_apply, saved_engine, saved_prompt = learn_mod.aux_engine.apply, learn_mod.claude_engine, \
+            lf.deps.build_system_prompt
+        learn_mod.aux_engine.apply = lambda deps, cli, mode=None, tag=None: swaps.append(tag) or _Eng()
+        learn_mod.claude_engine = lambda **kw: _Eng()
+        lf.deps.build_system_prompt = lambda b: "P"
+        try:
+            for who in (LAN, ADMIN):
+                tok = org_scope.CURRENT.set(who)
+                try:
+                    asyncio.run(lf._spawn_readonly(lan_key if who is LAN else "brain", "x", {"aux_model": "m"}))
+                finally:
+                    org_scope.CURRENT.reset(tok)
+        finally:
+            learn_mod.aux_engine.apply, learn_mod.claude_engine = saved_apply, saved_engine
+            lf.deps.build_system_prompt = saved_prompt
+        check("C4: a staff batch always goes through the API-only engine swap; the admin's keeps the page's model",
+              swaps == ["learn"], swaps)
+    finally:
+        lf.start_batch, lf._run_once_inner = saved_start, saved_inner
+        lf._pending.clear()
+        lf._turns.clear()
+
+
+def test_calendar_honours_connector_access():
+    """C7: GET /my-tasks/calendar reads only the calendar connections the caller may use, and never serves one
+    account's cached events to another."""
+    import mcp_client
+    import mcp_store
+    conn = {"id": "cal1", "connector_id": "custom", "label": "Google Calendar", "slug": "gcal", "namespace": "gcal"}
+
+    class _Pool:
+        async def list_tools(self, spec):
+            return [{"name": "list_events", "inputSchema": {"properties": {"timeMin": {}, "timeMax": {}}}}]
+
+        async def call_tool(self, spec, name, args):
+            return json.dumps([{"summary": "OWNER-APPT-77", "start": {"dateTime": "2026-12-20T09:00:00+07:00"},
+                                "end": {"dateTime": "2026-12-20T10:00:00+07:00"}}])
+    saved = (mcp_store.resolved, mcp_client.pool, mcp_client._conn_spec)
+    mcp_store.resolved = lambda enabled_only=True: [dict(conn)]
+    mcp_client.pool = _Pool()
+    mcp_client._conn_spec = lambda c_: c_
+    main.my_tasks_feature._cal_cache.clear()
+    lan_cl = login(client(), "lan", "lan-pass-123")
+    try:
+        r = ADMIN_CL.get("/my-tasks/calendar")
+        check("C7 control: the admin sees the connected calendar", r.status_code == 200 and "OWNER-APPT-77" in r.text,
+              r.text[:200])
+        r = lan_cl.get("/my-tasks/calendar")
+        check("C7: lan, with no access to that connection, gets none of its events",
+              r.status_code == 200 and "OWNER-APPT-77" not in r.text, r.text[:200])
+        s = c.read_settings()
+        s.setdefault("org", {})["connectors"] = {"mcp:cal1": {"who": "staff"}}
+        c.write_settings(s)
+        main.my_tasks_feature._cal_cache.clear()
+        r = lan_cl.get("/my-tasks/calendar")
+        check("C7: once the admin grants it to staff, lan sees it", r.status_code == 200 and "OWNER-APPT-77" in r.text,
+              r.text[:200])
+    finally:
+        mcp_store.resolved, mcp_client.pool, mcp_client._conn_spec = saved
+        s = c.read_settings()
+        (s.get("org") or {}).pop("connectors", None)
+        c.write_settings(s)
+        main.my_tasks_feature._cal_cache.clear()
+
+
 if __name__ == "__main__":
     import traceback
     for _t in (test_turn_carries_user, test_forged_vault_ignored, test_forged_mode_capped,
@@ -733,7 +967,9 @@ if __name__ == "__main__":
                test_kanban_no_api_key_reported, test_loop_no_api_key_reported, test_unowned_kho_loop_capped,
                test_ui_action_only_to_turn_user, test_ws_staff_subscription_engine_refused,
                test_unowned_kho_reminder_capped, test_staff_script_reminder_refused, test_locked_owner_reminder_waits,
-               test_stamp_turn_personal_mode_untouched):
+               test_stamp_turn_personal_mode_untouched, test_staff_turn_no_command_tools,
+               test_staff_vault_plugin_never_imported, test_learn_queue_per_account,
+               test_calendar_honours_connector_access):
         try:
             _t()
         except Exception:  # noqa: BLE001 - one broken test must not hide the others

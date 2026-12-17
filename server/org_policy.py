@@ -26,8 +26,9 @@ LEVELS = ("public", "viewer", "self", "admin")
 _RANK = {lvl: i for i, lvl in enumerate(LEVELS)}
 _ROLE_MAX = {"admin": "admin", "staff": "self", "viewer": "viewer"}
 
-# (method or "*", path pattern, level). A pattern is an exact path, or a prefix ending in "/" or "*".
-# "WS" is the method of a WebSocket route; "*" matches it too.
+# (method or "*", path pattern, level). A pattern is an exact path, a path with "{name}" segments (each matches one
+# non-empty segment; a last "{name:path}" matches the rest), or a prefix ending in "/" or "*". Prefer exact entries:
+# a prefix also opens every route added under it later. "WS" is the method of a WebSocket route; "*" matches it too.
 POLICY: list[tuple[str, str, str]] = [
     # ---- staff and admin: their own work ----
     # Listed route by route where a prefix would also open something install-wide or machine-level, which must stay
@@ -39,8 +40,55 @@ POLICY: list[tuple[str, str, str]] = [
     ("*", "/chat/stream", "self"),
     ("*", "/chat/suggest", "self"),
     ("*", "/ws", "self"),
-    ("*", "/sessions*", "self"),
-    ("*", "/projects*", "self"),
+    # Chats and projects, route by route: POST /projects/{project_id}/repos clones with the install's GitHub token and
+    # stays admin-only, and a route added here later is admin-only until it is listed.
+    ("GET", "/sessions", "self"),
+    ("POST", "/sessions/new", "self"),
+    ("POST", "/sessions/pin-order", "self"),
+    ("GET", "/sessions/search", "self"),
+    ("GET", "/sessions/unread-summary", "self"),
+    ("GET", "/sessions/{session_id}", "self"),
+    ("POST", "/sessions/{session_id}/archive", "self"),
+    ("GET", "/sessions/{session_id}/assets", "self"),
+    ("POST", "/sessions/{session_id}/assets/describe", "self"),
+    ("POST", "/sessions/{session_id}/assets/files", "self"),
+    ("POST", "/sessions/{session_id}/assets/files/{file_id}/delete", "self"),
+    ("POST", "/sessions/{session_id}/assets/files/{file_id}/pin", "self"),
+    ("POST", "/sessions/{session_id}/assets/links", "self"),
+    ("POST", "/sessions/{session_id}/assets/links/{link_id}/delete", "self"),
+    ("POST", "/sessions/{session_id}/assets/links/{link_id}/pin", "self"),
+    ("POST", "/sessions/{session_id}/compact", "self"),
+    ("POST", "/sessions/{session_id}/delete", "self"),
+    ("GET", "/sessions/{session_id}/messages", "self"),
+    ("POST", "/sessions/{session_id}/messages/{message_id}/pin", "self"),
+    ("POST", "/sessions/{session_id}/messages/{message_id}/reaction", "self"),
+    ("GET", "/sessions/{session_id}/meta", "self"),
+    ("POST", "/sessions/{session_id}/model", "self"),
+    ("POST", "/sessions/{session_id}/pin", "self"),
+    ("GET", "/sessions/{session_id}/pins", "self"),
+    ("POST", "/sessions/{session_id}/project", "self"),
+    ("POST", "/sessions/{session_id}/read", "self"),
+    ("POST", "/sessions/{session_id}/reasoning", "self"),
+    ("POST", "/sessions/{session_id}/rename", "self"),
+    ("POST", "/sessions/{session_id}/rewind", "self"),
+    ("POST", "/sessions/{session_id}/unread", "self"),
+    ("GET", "/projects", "self"),
+    ("POST", "/projects", "self"),
+    ("POST", "/projects/order", "self"),
+    ("GET", "/projects/{project_id}", "self"),
+    ("POST", "/projects/{project_id}/delete", "self"),
+    ("POST", "/projects/{project_id}/describe", "self"),
+    ("POST", "/projects/{project_id}/files", "self"),
+    ("POST", "/projects/{project_id}/files/{file_id}/delete", "self"),
+    ("POST", "/projects/{project_id}/files/{file_id}/pin", "self"),
+    ("POST", "/projects/{project_id}/links", "self"),
+    ("POST", "/projects/{project_id}/links/{link_id}/delete", "self"),
+    ("POST", "/projects/{project_id}/links/{link_id}/pin", "self"),
+    ("POST", "/projects/{project_id}/notes", "self"),
+    ("POST", "/projects/{project_id}/notes/{note_id}/delete", "self"),
+    ("POST", "/projects/{project_id}/notes/{note_id}/update", "self"),
+    ("POST", "/projects/{project_id}/pin", "self"),
+    ("POST", "/projects/{project_id}/update", "self"),
     ("*", "/files/delete", "self"),
     ("*", "/files/download", "self"),
     ("*", "/files/list", "self"),
@@ -59,9 +107,25 @@ POLICY: list[tuple[str, str, str]] = [
     ("*", "/files/upload", "self"),
     ("*", "/files/write", "self"),
     ("*", "/files/zip", "self"),
-    ("*", "/memory/*", "self"),
+    ("POST", "/memory/edit", "self"),
+    ("POST", "/memory/forget", "self"),
+    ("GET", "/memory/items", "self"),
+    ("POST", "/memory/learning", "self"),
+    ("GET", "/memory/stats", "self"),
     ("*", "/reflect", "self"),
-    ("*", "/my-tasks*", "self"),
+    ("GET", "/my-tasks", "self"),
+    ("POST", "/my-tasks", "self"),
+    ("GET", "/my-tasks/calendar", "self"),
+    ("POST", "/my-tasks/check", "self"),
+    ("POST", "/my-tasks/delete", "self"),
+    ("POST", "/my-tasks/mark", "self"),
+    ("POST", "/my-tasks/move", "self"),
+    ("GET", "/my-tasks/next", "self"),
+    ("POST", "/my-tasks/project", "self"),
+    ("POST", "/my-tasks/project/delete", "self"),
+    ("POST", "/my-tasks/restore", "self"),
+    ("POST", "/my-tasks/uncheck", "self"),
+    ("POST", "/my-tasks/update", "self"),
     ("*", "/reminders", "self"),
     ("*", "/reminders/cancel", "self"),
     ("*", "/reminders/clear", "self"),
@@ -76,10 +140,25 @@ POLICY: list[tuple[str, str, str]] = [
     ("*", "/kanban/hint/dismiss", "self"),
     ("*", "/kanban/nudge", "self"),
     ("*", "/kanban/panel/clear", "self"),
-    ("*", "/kanban/task*", "self"),
+    ("POST", "/kanban/task", "self"),
+    ("POST", "/kanban/task/acceptance", "self"),
+    ("POST", "/kanban/task/answer", "self"),
+    ("POST", "/kanban/task/cancel", "self"),
+    ("POST", "/kanban/task/delete", "self"),
+    ("POST", "/kanban/task/followup", "self"),
+    ("POST", "/kanban/task/grant", "self"),
+    ("POST", "/kanban/task/move", "self"),
+    ("POST", "/kanban/task/retry", "self"),
+    ("GET", "/kanban/task/show", "self"),
+    ("POST", "/kanban/task/verify", "self"),
     ("*", "/auth/sessions/revoke", "self"),   # the route itself keeps a non-admin to their own sessions
     ("*", "/brains", "self"),          # the list, filtered to the caller's brains in Task 4
-    ("GET", "/packs*", "self"),        # the store, read-only: installing is POST and stays admin-only
+    # the store, read-only: installing is POST and stays admin-only
+    ("GET", "/packs", "self"),
+    ("GET", "/packs/store", "self"),
+    ("GET", "/packs/token", "self"),
+    ("GET", "/packs/uninstall-plan", "self"),
+    ("GET", "/packs/{pid}/asset/{duong:path}", "self"),
     # ---- viewers too (and so staff and admin) ----
     ("GET", "/files/list", "viewer"),
     ("GET", "/files/read", "viewer"),
@@ -89,13 +168,31 @@ POLICY: list[tuple[str, str, str]] = [
     ("*", "/auth/me", "viewer"),
     ("*", "/auth/logout", "viewer"),
     ("*", "/auth/password", "viewer"),
-    ("*", "/auth/2fa/*", "viewer"),
+    ("POST", "/auth/2fa/disable", "viewer"),
+    ("POST", "/auth/2fa/enable", "viewer"),
+    ("POST", "/auth/2fa/recovery", "viewer"),
+    ("POST", "/auth/2fa/start", "viewer"),
 ]
 
 
 # GET routes that share the shape /brains/<x>/<y> with the old file links but are install-wide: the "{brain}"
 # segment never matches these names (a brain folder of that name is shadowed by those routes anyway).
 _BRAIN_SEGMENT_RESERVED = ("export", "import")
+
+
+def _match_segments(pat: list, got: list) -> bool:
+    """A pattern with "{name}" segments against a path, segment by segment."""
+    for i, seg in enumerate(pat):
+        if seg.startswith("{") and seg.endswith(":path}"):
+            return len(got) > i and all(got[i:])
+        if i >= len(got):
+            return False
+        if seg.startswith("{") and seg.endswith("}"):
+            if not got[i]:
+                return False
+        elif seg != got[i]:
+            return False
+    return len(got) == len(pat)
 
 
 def _match(pattern: str, path: str) -> bool:
@@ -106,6 +203,8 @@ def _match(pattern: str, path: str) -> bool:
             return False
         seg, slash, tail = path[len(head):].partition("/")
         return bool(seg) and bool(slash) and bool(tail) and seg not in _BRAIN_SEGMENT_RESERVED
+    if "{" in pattern:
+        return _match_segments(pattern.split("/"), path.split("/"))
     if pattern.endswith("*"):
         return path.startswith(pattern[:-1])
     if pattern.endswith("/"):

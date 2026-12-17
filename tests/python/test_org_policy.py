@@ -115,6 +115,21 @@ def test_level_table():
           all(org_policy.level_for("GET", p) == "admin" for p in
               ("/brains/ties", "/brains/export/status", "/brains/export/file", "/brains/import/status", "/brains/lan",
                "/brains/lan/")))
+    check("C5: POST /projects/{id}/repos (clones with the install's GitHub token) is admin-only",
+          org_policy.level_for("POST", "/projects/p1/repos") == "admin"
+          and org_policy.level_for("POST", "/projects/{project_id}/repos") == "admin")
+    check("C5: the other project routes stay open to staff",
+          all(org_policy.level_for(m, p) == "self" for m, p in (
+              ("GET", "/projects"), ("POST", "/projects"), ("GET", "/projects/p1"), ("POST", "/projects/p1/update"),
+              ("POST", "/projects/p1/links/l1/pin"), ("POST", "/projects/order"), ("GET", "/sessions/s1/messages"),
+              ("POST", "/sessions/s1/assets/files/f1/pin"), ("GET", "/my-tasks/calendar"),
+              ("POST", "/kanban/task/grant"))))
+    new_siblings = [(m, p) for m, p in (
+        ("POST", "/projects/p1/new-thing"), ("GET", "/projects/p1/x/y"), ("POST", "/projectsx"),
+        ("POST", "/sessions/s1/new-thing"), ("GET", "/sessions/s1/new-list"), ("POST", "/sessionsx"),
+        ("POST", "/my-tasks/new-thing"), ("GET", "/my-tasksx"), ("POST", "/kanban/task/new-thing"),
+        ("POST", "/kanban/taskx")) if org_policy.level_for(m, p) != "admin"]
+    check(f"C5: a route added later next to them is admin-only by default deny {new_siblings}", not new_siblings)
     check("allowed: admin anything, staff self, viewer viewer",
           org_policy.allowed("admin", "admin") and org_policy.allowed("staff", "self")
           and not org_policy.allowed("staff", "admin") and org_policy.allowed("viewer", "viewer")

@@ -5750,7 +5750,12 @@ def _coding_ctx_luot(row, brain=None, sid="", chat_id=""):
 
     Trả None khi không biết phiên nào (không có chỗ giữ trạng thái terminal). Chỗ gọi KHÔNG được
     truyền vào đây lượt của bot nói chuyện với khách: terminal không bao giờ thuộc về người lạ.
+
+    Organization mode: a staff or viewer turn gets no context at all (no folder, no permission level), so the hub
+    never offers it a tool that runs commands on the server.
     """
+    if org_scope.confined():
+        return None
     try:
         import coding_ctx
         if row and str(row.get("channel") or "").startswith("coding:"):
@@ -10327,10 +10332,11 @@ def profile_set(payload: dict = Body(None)):
 @app.get("/memory/stats")
 def memory_stats(brain: str = Query("brain")):
     """Đếm số ký ức đã học trong vault đang chọn."""
-    md = _brain_memory_dir(brain)   # outside the try: a denied brain (organization mode) is a 403, not 0 facts
     try:
-        facts_dir = md / "facts"
+        facts_dir = _brain_memory_dir(brain) / "facts"
         facts = len(list(facts_dir.glob("*.md")))
+    except org_scope.BrainDenied:
+        raise   # organization mode: a brain the caller may not use is a 403, not 0 facts
     except Exception:
         facts = 0
     return {"facts": facts}
@@ -10349,7 +10355,7 @@ async def reflect(brain: str = Form("brain")):
         return {"ok": False, "error": claude_cli.cau_thieu_cli("claude", "Claude")}
     g = git_brain.ensure_git_repo(_brain_root(brain))   # consent thủ công → git-init để undo được
     res = await learn_feature.run_once(
-        brain, reason="reflect", force_write=True,
+        learn_feature.key_for(brain), reason="reflect", force_write=True,   # organization mode: the caller's brain
         caps_override={"memory": True, "wiki": True, "skill": False})
     facts = 0
     try:
@@ -10584,11 +10590,36 @@ async def _org_fields(request, names) -> dict:
     return {n: v for n, v in out.items() if v}
 
 
+def _org_admin_hidden(stored_brain, user=None) -> bool:
+    """Organization mode, an admin caller (`user`, else the request's): this chat (its stored brain) is in a staff or
+    viewer account's own brain, so the admin sees its metadata only, never its text (spec 9.4)."""
+    u = user if user is not None else org_scope.CURRENT.get()
+    if u is None or org_scope.confined(u):
+        return False
+    return org_scope.admin_sees_metadata_only(u, _org_row_folder(stored_brain))
+
+
+def _org_admin_chat_refused(request) -> bool:
+    """An admin request naming another person's chat by id in the path (/sessions/<id>/...): refused like an unknown
+    chat, except GET /sessions/<id>/meta (the row without its messages; its title is blanked there)."""
+    parts = (request.scope.get("path") or "").split("/")
+    if parts[1:2] != ["sessions"] or len(parts) < 3 or not parts[2] or parts[2] in _org_path_literals("sessions"):
+        return False
+    if parts[3:] == ["meta"] and request.method in ("GET", "HEAD"):
+        return False
+    row = get_store().get_session(parts[2])
+    return bool(row) and _org_admin_hidden(row.get("brain"))
+
+
 async def _org_row_guard(request):
     """None = go on; else the 404/403 for a row (by id) the caller may not use. Organization mode, non-admins only.
     Every copy of an id field (query and body, repeated fields) must pass, and a required id that is absent or empty
-    in some copy is not let through on the strength of another copy."""
+    in some copy is not let through on the strength of another copy.
+
+    An admin: only another person's chat named by id in the path is refused (spec 9.4, _org_admin_chat_refused)."""
     if not org_scope.confined():
+        if org_scope.CURRENT.get() is not None and await asyncio.to_thread(_org_admin_chat_refused, request):
+            return _org_not_found()
         return None
     path = request.scope.get("path") or ""
     write = request.method not in ("GET", "HEAD")
@@ -10626,10 +10657,23 @@ async def _org_row_guard(request):
     return None
 
 
-def _org_ws_session_ok(sid) -> bool:
-    """/ws: a message naming a chat of another person's brain is refused (an unknown id is a new chat)."""
-    if not sid or not org_scope.confined():
+def _org_ws_session_ok(sid, page_chats=None) -> bool:
+    """/ws: a message naming a chat of another person's brain is refused (an unknown id is a new chat). For an admin,
+    a chat in a staff or viewer account's own brain is refused (spec 9.4: metadata only, so no turn reads it back),
+    unless this page started it: `page_chats`, the page's own set, gains every chat id that was new when it came."""
+    if not sid:
         return True
+    if not org_scope.confined():
+        if org_scope.CURRENT.get() is None or page_chats is None:
+            return True
+        sid = str(sid)
+        if sid in page_chats:
+            return True
+        row = get_store().get_session(sid)
+        if row is None:
+            page_chats.add(sid)
+            return True
+        return not _org_admin_hidden(row.get("brain"))
     return _org_row_ok("session", str(sid), True, {}) is not False
 
 
@@ -10678,7 +10722,7 @@ async def _seed_chat_repos(ws, row, brain: str, persona) -> None:
     Each repo is offered once per chat (a repo detached from the chat stays detached). A failure is said in one line
     and never stops the turn; the repo is tried again next turn."""
     sid = (row or {}).get("id") or ""
-    if not sid:
+    if not sid or org_scope.confined():   # organization mode: a clone uses the install's GitHub token, the admin's
         return
     try:
         import github_repos
@@ -10781,7 +10825,9 @@ def _brain_keys(brain) -> list:
         chuan = str(Path(root).resolve())
     except OSError:
         chuan = str(root)
-    keys = [raw]
+    # Organization mode, staff or viewer: only the folder the value resolved to. The raw value is never a key: rows
+    # saved before the key was normalised carry the shorthand "brain", which was the default brain, the admin's.
+    keys = [] if org_scope.confined() else [raw]
     for v in (str(root), chuan):
         if v and v not in keys:
             keys.append(v)
@@ -12659,6 +12705,9 @@ async def _repos_prepare(brain: str, have: list, names: list):
     """The list to store for a project or an assistant: the names kept as they are, the new ones checked and cloned
     (github_repos.prepare) so their chats only add a worktree. Returns (names, error JSONResponse or None)."""
     import github_repos
+    if org_scope.confined():
+        # Organization mode: a repo is cloned with the install's GitHub token, the admin's. Only an admin attaches one.
+        return None, JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
     low = {h.lower() for h in have}
     new = [n for n in names if n.lower() not in low]
     try:
@@ -23306,9 +23355,25 @@ async def _chat_socket(ws, org_path: str = ""):
             hit = _org_seen[sid] = bool(ok)
         return hit
 
-    _can_see_fn = _can_see if org_scope.confined(_org_user) else None
+    _org_page_chats: set = set()   # chats this admin page started itself (_org_ws_session_ok)
+
+    def _admin_can_see(sid: str) -> bool:
+        # An admin page: every chat but another person's (spec 9.4); a chat this page started, or that is not a row
+        # yet, is the admin's own.
+        if sid in _org_page_chats:
+            return True
+        hit = _org_seen.get(sid)
+        if hit is None:
+            row = get_store().get_session(sid)
+            if len(_org_seen) > 2000:
+                _org_seen.clear()
+            hit = _org_seen[sid] = not (row and _org_admin_hidden(row.get("brain"), user=_org_user))
+        return hit
+
+    _confined_page = org_scope.confined(_org_user)
+    _can_see_fn = _can_see if _confined_page else (_admin_can_see if _org_user is not None else None)
     _CHAT_RUNTIME.add_client(client_id, send_client, _drop_client, can_see=_can_see_fn,
-                             user_id=str((_org_user or {}).get("id") or "") if _can_see_fn else "")
+                             user_id=str((_org_user or {}).get("id") or "") if _confined_page else "")
     await send_client({
         "type": "hello",
         "stop_tag": conn_tag,
@@ -25857,7 +25922,7 @@ async def _chat_socket(ws, org_path: str = ""):
                 continue
             if not isinstance(payload, dict):
                 continue
-            if org_path and not await asyncio.to_thread(_org_ws_session_ok, payload.get("session_id")):
+            if org_path and not await asyncio.to_thread(_org_ws_session_ok, payload.get("session_id"), _org_page_chats):
                 # Organization mode: a chat of a brain this account may not use answers like an unknown chat.
                 _sid = str(payload.get("session_id") or "")[:64]
                 await send_client({"type": "error", "session_id": _sid, "content": localefmt.chu(
@@ -26484,11 +26549,24 @@ def sessions_list(brain: str = Query(None), limit: int = Query(50),
     keys = _brain_keys(brain)
     also = _agent_history_channels(brain, channel) if bots else []
     store = get_store()
-    return {"sessions": store.list_sessions(limit=limit, brain=keys, project=project or None, channel=channel or None,
-                                            also_channels=also, archived_only=bool(archived),
-                                            unread_first=bool(unread_first)),
+    rows = store.list_sessions(limit=limit, brain=keys, project=project or None, channel=channel or None,
+                               also_channels=also, archived_only=bool(archived), unread_first=bool(unread_first))
+    return {"sessions": _org_metadata_only(rows),
             "archived_count": store.count_archived(brain=keys, project=project or None, channel=channel or None,
                                                    also_channels=also)}
+
+
+def _org_metadata_only(rows: list) -> list:
+    """Organization mode, an admin caller: rows of another person's chats keep their metadata (id, times, counts,
+    channel) but lose the text, their title and first message (spec 9.4). Otherwise `rows` unchanged."""
+    if org_scope.CURRENT.get() is None or org_scope.confined():
+        return rows
+    for r in rows:
+        if _org_admin_hidden(r.get("brain")):
+            for k in ("title", "preview"):
+                if k in r:
+                    r[k] = ""
+    return rows
 
 
 def _agent_history_channels(brain, channel) -> list:
@@ -26610,9 +26688,11 @@ def sessions_search(q: str = Query(...), brain: str = Query(None), limit: int = 
 
     channel: bỏ trống = tìm mọi kênh (thanh tìm trang Trò chuyện); có giá trị = chỉ kênh đó
     (ô tìm ở cột lịch sử của một trợ lý / quy trình trên trang Cộng sự)."""
-    return {"results": get_store().search(q, limit=limit, brain=_brain_keys(brain),
-                                          channel=channel or None,
-                                          also_channels=_agent_history_channels(brain, channel) if bots else [])}
+    rows = get_store().search(q, limit=limit, brain=_brain_keys(brain), channel=channel or None,
+                              also_channels=_agent_history_channels(brain, channel) if bots else [])
+    if org_scope.CURRENT.get() is not None and not org_scope.confined():
+        rows = [r for r in rows if not _org_admin_hidden(r.get("brain"))]   # spec 9.4: no text of another's chat
+    return {"results": rows}
 
 
 def _unread_skip(skip: str) -> list:
@@ -27298,6 +27378,7 @@ def _sessions_meta_sync(session_id: str):
     sess = get_store().get_session(session_id)
     if not sess:
         return JSONResponse({"error": "not found"}, status_code=404)
+    _org_metadata_only([sess])   # an admin reading another person's chat: no title (spec 9.4)
     if javis_core.is_core_channel(sess.get("channel")):
         # 0.402.0: a Javis Core chat shows the pin of Javis Core, not an old stamp of this one chat.
         _cp = _core_pin(cfgmod.read_settings().get("model", {}))

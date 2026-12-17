@@ -232,7 +232,9 @@ def test_listings_filtered():
     r = STAFF.get("/sessions/unread-summary")
     check("GET /sessions/unread-summary as lan passes", r.status_code == 200)
     r = ADMIN.get("/sessions/search", params={"q": SECRET})
-    check("admin search still finds minh's chat", r.status_code == 200 and r.json()["results"])
+    # Spec 9.4: the admin sees only the metadata of another person's chats, never their text (search snippets).
+    check("admin search shows nothing of minh's chat", r.status_code == 200 and SECRET not in r.text
+          and sid not in {x.get("session_id") for x in r.json()["results"]})
     # tasks.py _brain_roots, under lan
     tok = org_scope.CURRENT.set(ou.get(LAN["id"]))
     try:
@@ -367,11 +369,90 @@ def test_by_id_path_routes():
     r = STAFF.post(f"/sessions/{ROWS['kho_session']}/rename", data={"title": "x"})
     check("...but not writable without is_editor", r.status_code == 404)
     r = ADMIN.get(f"/sessions/{ROWS['session']}")
-    check("admin reads minh's chat", r.status_code == 200 and SECRET in r.text)
+    check("admin cannot open minh's chat (spec 9.4: metadata only)", r.status_code == 404 and SECRET not in r.text)
     r = ADMIN.get(f"/projects/{ROWS['project']}")
     check("admin reads minh's project", r.status_code == 200)
     r = MINH_CL.get(f"/sessions/{ROWS['session']}")
     check("minh reads his own chat", r.status_code == 200 and SECRET in r.text)
+
+
+def test_repos_admin_only():
+    """C5: attaching GitHub repositories clones them with the install's token: admin-only, at the route and below."""
+    import github_repos
+    import asyncio
+    calls = []
+    saved = (github_repos.prepare, github_repos.seed_session, github_repos.seeded)
+    github_repos.prepare = lambda *a, **k: calls.append(("prepare", a)) or list(a[2])
+    github_repos.seed_session = lambda *a, **k: calls.append(("seed", a)) or {"attached": list(a[3])}
+    github_repos.seeded = lambda sid: []
+    try:
+        lp = STAFF.post("/projects", data={"name": "lan repo proj", "brain": "brain"}).json()["id"]
+        r = STAFF.post(f"/projects/{lp}/repos", data={"repos": "owner/private-repo"})
+        check("C5: lan's POST /projects/{own}/repos is 403 and clones nothing", r.status_code == 403 and not calls)
+        ap = ADMIN.post("/projects", data={"name": "admin repo proj", "brain": "brain"}).json()["id"]
+        r = ADMIN.post(f"/projects/{ap}/repos", data={"repos": "owner/private-repo"})
+        check("C5 control: the admin attaches a repo to a project", r.status_code == 200 and calls
+              and calls[0][0] == "prepare")
+        calls.clear()
+        out = _with(ou.get(LAN["id"]), lambda: asyncio.run(main._repos_prepare("brain", [], ["owner/private-repo"])))
+        check("C5: _repos_prepare refuses a staff caller", out[0] is None and out[1] is not None and not calls)
+        # A chat of lan's in a project that carries a repo (a kho-chung project the admin set up, say): no clone.
+        store = main.get_store()
+        kp = ADMIN.post("/projects", data={"name": "kho repo proj", "brain": KHO_DIR}).json()["id"]
+        store.set_project_repos(kp, ["owner/private-repo"])
+        ksid = store.create_session(brain=main._brain_key(KHO_DIR), engine="cli", channel="web")
+        store.set_project(ksid, kp)
+
+        class _WS:
+            async def send_text(self, _t):
+                pass
+        _with(ou.get(LAN["id"]), lambda: asyncio.run(main._seed_chat_repos(_WS(), store.get_session(ksid), KHO_DIR,
+                                                                            None)))
+        check("C5: a staff chat in a project with a repo clones nothing", not calls)
+    finally:
+        github_repos.prepare, github_repos.seed_session, github_repos.seeded = saved
+
+
+def test_admin_metadata_only():
+    """I2 (spec 9.4): the admin sees another person's chats as metadata (listed, with times), never their text: not
+    by id, not in search, not in the list's title or preview, not over /ws, not as live events."""
+    import asyncio
+    sid = ROWS["session"]
+    store = main.get_store()
+    store.rename(sid, f"tieu de {SECRET}")
+    for path in (f"/sessions/{sid}", f"/sessions/{sid}/messages", f"/sessions/{sid}/pins", f"/sessions/{sid}/assets"):
+        r = ADMIN.get(path)
+        check(f"I2: admin GET {path.replace(sid, '<minh>')} is 404, no text", r.status_code == 404
+              and SECRET not in r.text)
+    r = ADMIN.post(f"/sessions/{sid}/compact")
+    check("I2: admin cannot act on minh's chat content (compact)", r.status_code == 404)
+    r = ADMIN.get(f"/sessions/{sid}/meta")
+    check("I2: admin GET /sessions/<minh>/meta answers (metadata) without the text",
+          r.status_code == 200 and SECRET not in r.text)
+    for params in ({"brain": MINH_DIR}, {}):
+        r = ADMIN.get("/sessions", params=params)
+        ids = {x["id"] for x in r.json().get("sessions") or []} if r.status_code == 200 else set()
+        check(f"I2: admin's /sessions {sorted(params)} lists minh's chat, without its title or first message",
+              sid in ids and SECRET not in r.text)
+    r = ADMIN.get("/sessions/search", params={"q": SECRET, "brain": MINH_DIR})
+    check("I2: admin's search in minh's brain finds nothing", r.status_code == 200 and SECRET not in r.text)
+    r = MINH_CL.get(f"/sessions/{sid}")
+    check("I2: minh still reads his own chat", r.status_code == 200 and SECRET in r.text)
+    # Over /ws: a message naming minh's chat is refused, and live events of his chat never reach the admin's page.
+    ws = _ScriptedWS([{"action": "stop", "session_id": sid}], ADMIN.cookies.get("javis_session"), tail=0.6)
+
+    async def go():
+        async def pub():
+            await asyncio.sleep(0.3)
+            await main._CHAT_RUNTIME.publish({"type": "stream", "session_id": sid, "content": f"live {SECRET}"})
+            await main._CHAT_RUNTIME.publish({"type": "stream", "session_id": "admin-own-chat", "content": "own"})
+        await asyncio.gather(main.websocket_endpoint(ws), pub())
+    asyncio.run(go())
+    check("I2: an admin /ws message naming minh's chat is refused",
+          any(f.get("type") == "error" and f.get("session_id") == sid for f in ws.sent))
+    sent = json.dumps(ws.sent)
+    check("I2: the admin's page gets no live event of minh's chat, still its own",
+          SECRET not in sent and "admin-own-chat" in sent)
 
 
 def test_by_id_body_routes():
@@ -626,7 +707,8 @@ setup_org()
 for fn in (test_own_brain_ok, test_brain_spellings_denied, test_brain_file_route_open, test_kho_chung_read_only_for_staff,
            test_listings_filtered, test_admin_unrestricted, test_generated_brain_routes, test_resolve_brain_unit,
            setup_rows, test_by_id_path_routes, test_by_id_body_routes, test_projects_listing_and_order, test_ws_by_id,
-           test_live_events_filtered, test_query_body_conflict, test_cli_key_per_account, test_ws_own_new_chat_live):
+           test_live_events_filtered, test_query_body_conflict, test_cli_key_per_account, test_ws_own_new_chat_live,
+           test_repos_admin_only, test_admin_metadata_only):
     try:
         fn()
     except Exception as e:  # noqa: BLE001 - report and go on: one crash must not hide the other checks

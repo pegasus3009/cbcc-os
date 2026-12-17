@@ -206,6 +206,33 @@ def test_staff_chats_viewer_cannot():
     check("huong: POST /files/write is 403", r.status_code == 403, r.status_code)
 
 
+# ---- 4b. chats saved before the brain key was normalised carry the shorthand "brain": they are the admin's ----
+LEGACY_SECRET = "LEGACY-SECRET-3c7e"
+
+
+def test_legacy_shorthand_rows():
+    store = main.get_store()
+    sid = store.create_session(brain="brain", engine="cli", channel="web", title=f"luong {LEGACY_SECRET}")
+    store.append_message(sid, "user", f"bang luong {LEGACY_SECRET}")
+    OLD["legacy_session"] = sid
+    q = LEGACY_SECRET[:-5]
+    r = LEGACY.get("/sessions/search", params={"q": q, "brain": "brain"})
+    check("control: the admin's search finds the legacy 'brain' chat", r.status_code == 200
+          and LEGACY_SECRET in r.text, r.text[:200])
+    r = LEGACY.get("/sessions", params={"brain": "brain"})
+    check("control: the admin's list shows it", sid in r.text, r.status_code)
+    for params in ({"q": q, "brain": "brain"}, {"q": q}):
+        r = LAN_CL.get("/sessions/search", params=params)
+        check(f"lan's search {sorted(params)} finds nothing of the legacy chat",
+              r.status_code == 200 and LEGACY_SECRET not in r.text, r.text[:200])
+    for params in ({"brain": "brain"}, {}):
+        r = LAN_CL.get("/sessions", params=params)
+        check(f"lan's list {sorted(params)} does not show the legacy chat", r.status_code == 200
+              and sid not in r.text and LEGACY_SECRET not in r.text, r.text[:200])
+    r = LAN_CL.get("/sessions/unread-summary", params={"brain": "brain"})
+    check("lan's unread summary answers", r.status_code == 200, r.status_code)
+
+
 # ---- 5. lan reaches nothing of the admin's ----
 def test_staff_sees_nothing_of_admin():
     admin_name = Path(ADMIN_DIR).name
@@ -339,7 +366,7 @@ def test_env_recovery():
 
 
 for fn in (test_personal_install, test_switch_keeps_the_owner, test_accounts_activate, test_staff_chats_viewer_cannot,
-           test_staff_sees_nothing_of_admin, test_users_json_clean, test_lock_signs_out, test_env_recovery):
+           test_legacy_shorthand_rows, test_staff_sees_nothing_of_admin, test_users_json_clean, test_lock_signs_out, test_env_recovery):
     try:
         fn()
     except Exception as e:  # noqa: BLE001 - report and go on: one crash must not hide the other checks

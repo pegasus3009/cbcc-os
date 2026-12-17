@@ -149,6 +149,29 @@ def may_use(user: dict | None, folder, *, write: bool = False) -> bool:
     return _scoped(user, raw, write) is not None
 
 
+def private_brain_owner(folder) -> dict | None:
+    """The staff or viewer account whose own brain this absolute folder is, else None (an admin's brain, kho-chung, a
+    brain of nobody, a shorthand or relative value)."""
+    raw = str(folder or "").strip()
+    if not raw or not os.path.isabs(raw) or not org_users.org_active():
+        return None
+    try:
+        real = os.path.realpath(raw)
+    except (OSError, ValueError):
+        return None
+    for u in org_users.list_users():
+        if u.get("role") != "admin" and own_root(u) == real:
+            return u
+    return None
+
+
+def admin_sees_metadata_only(user: dict | None, folder) -> bool:
+    """Spec 9.4: an admin sees another person's chats as metadata only (listed, with times and counts), never their
+    text. True when `user` is an admin and `folder` (a stored chat's brain, resolved) is a staff or viewer account's
+    own brain. The system (no user) and a staff or viewer account (scoped elsewhere): False."""
+    return _is_admin(user) and private_brain_owner(folder) is not None
+
+
 def visible_roots(roots: list) -> list:
     """The brains of `roots` the current request may see: all of them for the system or an admin, else only the
     caller's own brain and kho-chung. Order kept; nothing is logged (a listing is not a denied request)."""
@@ -289,6 +312,12 @@ BUNDLED_STAFF_PLUGINS = frozenset({
 })
 _MODE_RANK = {"suggest": 0, "auto": 1}
 
+# Tools that run commands or code on the server: a staff or viewer turn never gets them, at any level and whatever a
+# connector rule says. javis_run_command takes the turn's folder and level from the chat's coding context (which a
+# confined turn no longer gets, main._coding_ctx_luot), and its allowlist holds python and node; javis_terminal and
+# javis_process are a real shell; javis_code runs a script the model wrote.
+COMMAND_TOOLS = frozenset({"javis_run_command", "javis_terminal", "javis_process", "javis_code"})
+
 
 def connector_id(source_type, source_id) -> str:
     """The connector a hub tool comes from ("" for a built-in tool), from its route's source metadata."""
@@ -322,6 +351,14 @@ def _may_use_connector(user: dict, rule: dict | None, allowed_by_default: bool) 
     return False
 
 
+def may_use_connector(user: dict | None, cid: str) -> bool:
+    """Whether this user may use the connector `cid` ("mcp:<connection id>"; the rule allowed_tools applies to its
+    tools). An admin and the system: always."""
+    if not confined(user):
+        return True
+    return _may_use_connector(user, connector_rule(cid), False)
+
+
 def connector_mode(user: dict | None, cid: str, mode: str) -> str:
     """The level this connector's tools run at in a turn at `mode`: a staff or viewer turn is capped at the connector's
     `max_mode` (never widened). An admin, the system and a connector with no max_mode keep `mode`."""
@@ -338,13 +375,15 @@ def allowed_tools(user: dict | None, tools):
     """The hub tools this user may see and call: the single place the hub filters tools by user. `tools` is a list of
     tool specs or route entries ({"fn", "source_type", "source_id", ...}) or of names; the same kind comes back, order
     kept. An admin and the system see everything. A staff or viewer account never sees the owner-only tools
-    (mcp_hub.OWNER_ONLY_TOOLS), nor the tools of a connector it may not use (settings["org"]["connectors"]). A bare
+    (mcp_hub.OWNER_ONLY_TOOLS), nor a tool that runs commands (COMMAND_TOOLS), nor a plugin tool that is not bundled
+    (a `plugin:<slug>` grant names the bundled plugin), nor the tools of a connector it may not use
+    (settings["org"]["connectors"]). A bare
     name carries no source, so only the owner-only rule applies to it."""
     items = list(tools or [])
     if not confined(user):
         return items
     import mcp_hub
-    hidden = mcp_hub.OWNER_ONLY_TOOLS
+    hidden = mcp_hub.OWNER_ONLY_TOOLS | COMMAND_TOOLS
     seen: dict = {}
 
     def _ok(t) -> bool:
@@ -355,13 +394,26 @@ def allowed_tools(user: dict | None, tools):
         cid = connector_id(t.get("source_type"), t.get("source_id"))
         if not cid:
             return True
+        sid = str(t.get("source_id") or "")
+        if t.get("source_type") == "plugin" and not sid.startswith("bundled:"):
+            return False   # a plugin grant names a bundled plugin: the same slug from a pack, user or brain is not it
         if cid not in seen:
-            sid = str(t.get("source_id") or "")
-            default_ok = (t.get("source_type") == "plugin" and sid.startswith("bundled:")
-                          and sid.split(":", 1)[1] in BUNDLED_STAFF_PLUGINS)
+            default_ok = (t.get("source_type") == "plugin" and sid.split(":", 1)[1] in BUNDLED_STAFF_PLUGINS)
             seen[cid] = _may_use_connector(user, connector_rule(cid), default_ok)
         return seen[cid]
     return [t for t in items if _ok(t)]
+
+
+def vault_plugins_allowed(vault_root) -> bool:
+    """Whether the plugin host may import the plugins/ folder of this brain. Always in personal mode. In organization
+    mode never from a brain a staff or viewer account can write (its own, and kho-chung where editors write): a plugin
+    is Python that runs inside the server, whoever's turn then reads that brain."""
+    if not org_users.org_active():
+        return True
+    real = os.path.realpath(str(vault_root or ""))
+    if real == kho_root():
+        return False
+    return not any(u.get("role") != "admin" and own_root(u) == real for u in org_users.list_users())
 
 
 def hub_vault(user: dict, raw: str) -> str:

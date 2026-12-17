@@ -72,6 +72,59 @@ c.write_settings(cfg)
 ADMIN_CL = login(client(), "admin", ADMIN_PW)
 
 
+def _javis_ui_plugin():
+    """The javis_ui plugin module, loaded from its file, and the description it registers."""
+    import importlib.util
+    path = Path(ROOT) / "system" / "plugins" / "javis-ui" / "plugin.py"
+    spec = importlib.util.spec_from_file_location("javis_ui_plugin_test", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    got = {}
+
+    class _Ctx:
+        def register_tool(self, name, description, *a, **k):
+            got[name] = description
+
+        def __getattr__(self, _n):
+            return lambda *a, **k: None
+    mod.register(_Ctx())
+    return mod, got.get("javis_ui", "")
+
+
+def test_personal_mode_untouched():
+    """I3: in personal mode javis_ui knows no `org` page and GET /memory/stats answers 0 facts when the brain's memory
+    folder cannot be read, as before organization mode existed."""
+    import ui_targets
+    check("I3 personal: javis_ui does not resolve 'org'", ui_targets.resolve_page("org") == ""
+          and ui_targets.resolve_page("to chuc") == "", ui_targets.resolve_page("org"))
+    mod, desc = _javis_ui_plugin()
+    check("I3 personal: the javis_ui description lists no org page", desc and ", org" not in desc
+          and "share" in desc, desc[:300])
+    err = mod.check_target("open_page", "org")
+    check("I3 personal: javis_ui refuses open_page org and its page list has no org", err and ", org" not in err, err)
+    saved = main._brain_memory_dir
+
+    def broken(_brain):
+        raise RuntimeError("disk")
+    main._brain_memory_dir = broken
+    cl = TestClient(main.app, headers=HEAD, raise_server_exceptions=False)
+    cl.cookies.update(ADMIN_CL.cookies)
+    try:
+        r = cl.get("/memory/stats")
+    finally:
+        main._brain_memory_dir = saved
+    check("I3 personal: /memory/stats answers 0 facts when the memory folder fails (not 500)",
+          r.status_code == 200 and r.json() == {"facts": 0}, (r.status_code, r.text[:200]))
+
+
+def test_org_mode_page_known():
+    import ui_targets
+    check("I3 org: javis_ui resolves 'org' once organization mode is on", ui_targets.resolve_page("org") == "org"
+          and ui_targets.resolve_page("to chuc") == "org")
+    _, desc = _javis_ui_plugin()
+    check("I3 org: the javis_ui description lists the org page", ", org" in desc, desc[:300])
+
+
 def test_mode_and_state():
     global ADMIN_CL
     r = ADMIN_CL.get("/org/state")
@@ -489,7 +542,7 @@ def test_chat_jobs_count_quota():
 
 if __name__ == "__main__":
     import traceback
-    for _t in (test_mode_and_state, test_users_lifecycle, test_staff_403_and_usage, test_archive_days_invalid, test_connectors,
+    for _t in (test_personal_mode_untouched, test_mode_and_state, test_org_mode_page_known, test_users_lifecycle, test_staff_403_and_usage, test_archive_days_invalid, test_connectors,
                test_security_filter, test_route_table, test_quota_fallbacks, test_admin_in_staff_brain_not_limited, test_admin_chat_in_staff_brain_not_limited,
                test_admin_steer_followup_in_staff_brain,
                test_refused_engine_uses_no_turn, test_chat_jobs_count_quota):

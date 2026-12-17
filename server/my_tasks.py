@@ -93,6 +93,15 @@ class MyTasksDeps:
     brain_ui: Optional[Callable[[str], str]] = None
 
 
+def _cal_reader() -> str:
+    """The account a calendar read is for ("" in personal mode and for the system): part of the cache key."""
+    try:
+        import org_scope
+        return str((org_scope.CURRENT.get() or {}).get("id") or "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _now() -> float:
     return time.time()
 
@@ -1103,7 +1112,7 @@ class MyTasks:
         @router.get("/my-tasks/calendar")
         async def my_tasks_calendar(brain: str = Query("brain"), days: int = Query(14)):
             """Read-only events from a connected calendar MCP, today 00:00 for `days` days (cached 5 minutes)."""
-            self.deps.brain_root(brain)   # organization mode: 403 for a brain the caller may not use
+            root = self.deps.brain_root(brain)   # organization mode: 403 for a brain the caller may not use
             if not self.deps.calendar:
                 return {"ok": True, "connected": False, "events": []}
             tz = self.deps.tz() if self.deps.tz else None
@@ -1111,7 +1120,9 @@ class MyTasks:
             if d0.tzinfo is None:
                 d0 = d0.astimezone()
             start, end = d0.isoformat(), (d0 + timedelta(days=max(1, min(int(days or 14), 62)))).isoformat()
-            key = (brain, start, end)
+            # Keyed by the real brain and the account: "brain" is a different brain per account, and each account
+            # may read different calendar connections (gcal_read._may_use).
+            key = (str(root), _cal_reader(), start, end)
             hit = self._cal_cache.get(key)
             if hit and _now() - hit[0] < 300:
                 return hit[1]

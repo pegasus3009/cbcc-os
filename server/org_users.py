@@ -618,6 +618,20 @@ def totp_set(user_id: str, secret=None, enabled=None, recovery=None, last_step=N
     return out
 
 
+def reset_owner_totp() -> bool:
+    """JAVIS_RESET_2FA (config.reset_2fa_from_env) in organization mode: turn the pinned owner's 2FA off in users.json,
+    the login source, as the env reset already did in settings["auth"]. True when it was on."""
+    with _lock:
+        u = _owner_raw(_load())
+        if u is None:
+            return False
+        uid = u.get("id")
+        was_on = bool(_totp_of(u).get("enabled")) or bool(totp_secret(uid))
+    if was_on:
+        totp_set(uid, secret="", enabled=False, recovery=[], last_step=0)
+    return was_on
+
+
 def totp_use_recovery(user_id: str, code: str) -> bool:
     """Spend one recovery code. True when it matched (and it is removed, so it works once)."""
     can = _totp.chuan_hoa_ma_khoi_phuc(code)

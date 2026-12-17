@@ -425,6 +425,24 @@ class LearnDeps:
     learning_lessons: Optional[Callable] = None
 
 
+def _org_on() -> bool:
+    """Organization (or community) mode is on."""
+    try:
+        import org_scope
+        return org_scope.active()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _confined() -> bool:
+    """The current context belongs to a staff or viewer account (organization mode)."""
+    try:
+        import org_scope
+        return org_scope.confined()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 ALLOWED_WRITE_PREFIXES = ["memory", "Memory", "Wiki", "skills", ".claude/skills", "Javis",
                           "agents", "workflows"]
 
@@ -656,6 +674,7 @@ class LearnFeature:
                 return
             if self.customer_conversation(conv_sid):
                 return
+            brain = self.key_for(brain)   # organization mode: the real brain, never another account's "brain"
             # Tự học BẬT = học MỌI brain đang trò chuyện. Brain chưa có trong danh sách →
             # tự đăng ký (persist 1 lần) để không phải vào trang Tự học bấm lưu thủ công.
             brains = cfg.get("brains") or ["brain"]
@@ -731,11 +750,66 @@ class LearnFeature:
         pending song song, thành hai mẻ học rời rạc thay vì một mẻ nhìn được cả hai.
         """
         try:
-            if Path(self.deps.brain_root("brain")).resolve() == Path(root).resolve():
+            # Organization mode: "brain" is the default brain, the admin's, whoever's job asks (a staff account's
+            # "brain" is its own folder, which must not share the admin's queue).
+            default = self._system_root("brain") if _org_on() else Path(self.deps.brain_root("brain")).resolve()
+            if Path(default).resolve() == Path(root).resolve():
                 return "brain"
         except Exception:
             pass
         return root
+
+    # ── organization mode: one queue per real brain, a batch reads and runs as that brain's account ──
+    def _system_root(self, brain: str) -> str:
+        """The real folder `brain` names for the system (no account): "brain" is the default brain, an absolute folder
+        is itself. A queue key always resolves the same way, whoever's context runs the batch."""
+        import org_scope
+        tok = org_scope.CURRENT.set(None)
+        try:
+            return str(Path(self.deps.brain_root(str(brain or "brain"))).resolve())
+        finally:
+            org_scope.CURRENT.reset(tok)
+
+    def key_for(self, brain: str) -> str:
+        """The queue key of `brain` as the caller names it. Personal mode: `brain` unchanged. Organization mode: the
+        folder the caller's own resolver gives ("brain" is a staff account's own brain), written "brain" only for the
+        default brain. Call it in the caller's context; raises org_scope.BrainDenied like any brain the caller names."""
+        if not _org_on():
+            return brain
+        root = str(Path(self.deps.brain_root(brain)).resolve())
+        return "brain" if root == self._system_root("brain") else root
+
+    def _conv_in_brain(self, sid: str, brain: str) -> bool:
+        """Organization mode: whether the stored chat `sid` belongs to the batch's brain (its row's brain resolves to
+        the same folder). A queue fed before the fix, or a chat moved since, never brings another brain's chat into a
+        digest. Personal mode: always True."""
+        if not _org_on():
+            return True
+        try:
+            row = self.deps.sessions_store.get_session(sid) or {}
+            return bool(row) and self._system_root(row.get("brain") or "brain") == self._system_root(brain)
+        except Exception:   # noqa: BLE001 - unsure: leave it out
+            return False
+
+    def _bind_batch_owner(self, brain: str):
+        """Organization mode: run the batch as the account of its brain (org_scope.background_owner): a staff
+        account's batch runs as that account (its engine is then an API one), the admin's and kho-chung's as the
+        system, whoever's context started it. Returns (token to reset or None, refusal dict or None)."""
+        if not _org_on():
+            return None, None
+        import org_scope
+        tok = org_scope.CURRENT.set(None)
+        try:
+            owner = org_scope.background_owner(self._system_root(brain))
+        except org_scope.TurnRefused:
+            org_scope.CURRENT.reset(tok)
+            return None, {"ok": False, "error": localefmt.chu("Tài khoản sở hữu brain này đã bị khoá hoặc xoá",
+                                                              "The account that owns this brain is locked or deleted")}
+        except Exception:
+            org_scope.CURRENT.reset(tok)
+            raise
+        org_scope.CURRENT.set(owner)
+        return tok, None
 
     async def enqueue_job(self, brain: str, title: str, intent: str = "", result: str = "",
                           status: str = "done", created_by: str = "") -> None:
@@ -894,6 +968,8 @@ class LearnFeature:
             if full:
                 if turns is not None:
                     self._leftover[sid] = n_turns
+                continue
+            if not self._conv_in_brain(sid, brain):
                 continue
             try:
                 msgs = store.get_messages(sid)
@@ -1368,7 +1444,9 @@ class LearnFeature:
         gcli.max_wall_s = 240
         # Model việc nền toàn cục (có thể là Codex / API rẻ). Riêng khi trang Tự học đặt
         # aux_model riêng thì tôn trọng lựa chọn hẹp đó, không đổi engine.
-        if not cfg.get("aux_model"):
+        # Organization mode: a staff or viewer account's batch always goes through the swap, which runs it on an API
+        # engine only (aux_engine), never on the plan behind the page's own model.
+        if not cfg.get("aux_model") or _confined():
             gcli = aux_engine.apply(self.deps, gcli, mode="suggest", tag=tag)
         if not gcli.is_available():
             return ""
@@ -2063,6 +2141,9 @@ class LearnFeature:
         model; an engine that would not start does not."""
         import job_scorecard
         res = None
+        owner_tok, refused = self._bind_batch_owner(brain)
+        if refused:
+            return refused
         try:
             with job_scorecard.run("learn", "learn", "Tự học"):
                 res = await self._run_once_inner(brain, reason, force_write, caps_override)
@@ -2073,6 +2154,9 @@ class LearnFeature:
             # What is still queued waits for the owner's next turn.
             if res and res.get("ok"):
                 self._after_batch()
+            if owner_tok is not None:
+                import org_scope
+                org_scope.CURRENT.reset(owner_tok)
 
     def _after_batch(self) -> None:
         """Start the batch an owner turn asked for while this one ran ("ghi nhớ giúp" written mid-batch), or the

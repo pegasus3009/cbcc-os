@@ -245,7 +245,8 @@ def _iter_plugin_dirs(vault_root: Optional[str]):
         if _is_locked_slug(slug, seen):
             continue
         seen[slug] = ("pack", d)
-    for source, base in (("user", GLOBAL_DIR), ("vault", vault_plugins_dir(vault_root))):
+    vault_dir = vault_plugins_dir(vault_root) if _vault_plugins_allowed(vault_root) else None
+    for source, base in (("user", GLOBAL_DIR), ("vault", vault_dir)):
         if not base or not Path(base).is_dir():
             continue
         for d in sorted(Path(base).iterdir()):
@@ -255,6 +256,19 @@ def _iter_plugin_dirs(vault_root: Optional[str]):
                 seen[d.name] = (source, d)   # trùng slug: nguồn sau ghi đè
     for _slug, (source, d) in seen.items():
         yield source, d
+
+
+def _vault_plugins_allowed(vault_root: Optional[str]) -> bool:
+    """Organization mode: a brain a staff or viewer account can write is never a plugin source (org_scope). Personal
+    mode and the admin's brains: always. Fails closed: a check that cannot run loads no plugin of that brain."""
+    if not vault_root:
+        return True
+    try:
+        import org_scope   # lazy: org_scope imports config, brain_create...
+        return org_scope.vault_plugins_allowed(vault_root)
+    except Exception as e:  # noqa: BLE001
+        print(f"[plugins] brain plugin check failed, none loaded: {type(e).__name__}: {e}", file=sys.stderr)
+        return False
 
 
 LOCKED_PREFIXES = ("cbcc-",)

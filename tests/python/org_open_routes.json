@@ -397,10 +397,6 @@
  ],
  [
   "POST",
-  "/projects/{project_id}/repos"
- ],
- [
-  "POST",
   "/projects/{project_id}/update"
  ],
  [

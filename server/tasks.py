@@ -696,8 +696,9 @@ class TasksFeature:
 
     async def _run_worker_as_owner(self, task: dict, worker_id: str) -> None:
         """Organization mode: a job of a staff account (its brain, else `metadata.owner_user_id`) runs as that account
-        (org_scope.CURRENT, so the hub and the brain resolver scope it) and never above `auto`. A job whose owner is
-        locked or deleted does not run. Personal mode and the admin's jobs: `_run_worker` exactly as before."""
+        (org_scope.CURRENT, so the hub and the brain resolver scope it) and never above `auto`. A kho-chung job with no
+        owner runs as the system, also never above `auto`. A job whose owner is locked or deleted does not run.
+        Personal mode and the admin's jobs: `_run_worker` exactly as before."""
         try:
             owner = org_scope.background_owner(task.get("brain_root"),
                                                str((task.get("metadata") or {}).get("owner_user_id") or ""))
@@ -726,6 +727,11 @@ class TasksFeature:
             return
         if owner is not None:
             task = {**task, "execution_mode": org_scope.cap_mode(str(task.get("execution_mode") or "auto"), owner)}
+        elif org_scope.in_shared_brain(task.get("brain_root")):
+            # A kho-chung job with no recorded owner: any editor may have written it (a follow-up, a grant), so it
+            # gets a staff job's cap, as loops and reminders do. It still runs as the system.
+            mode = str(task.get("execution_mode") or "auto")
+            task = {**task, "execution_mode": mode if mode in ("auto", "suggest") else "auto"}
         tok = org_scope.CURRENT.set(owner)
         try:
             await self._run_worker(task, worker_id)

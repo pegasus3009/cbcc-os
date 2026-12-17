@@ -2259,8 +2259,22 @@ def reset_2fa_from_env():
         a["totp"] = {"enabled": False, "secret": "", "recovery": [], "last_step": 0}
     cfg["auth"] = a
     write_settings(cfg)
+    if _org_owner_totp_reset():
+        was_on = True
     if not was_on:
         return ""
     clear_sessions()
     return "reset"
+
+
+def _org_owner_totp_reset() -> bool:
+    """Organization mode logs in from users.json, so the env 2FA reset must reach the pinned owner there too. True when
+    the owner's 2FA was on there."""
+    try:
+        import org_users   # lazy: org_users imports config
+        return org_users.org_active() and org_users.reset_owner_totp()
+    except Exception as e:  # noqa: BLE001
+        print(f"[auth] JAVIS_RESET_2FA not applied to the first admin in users.json: {type(e).__name__}: {e}",
+              file=__import__('sys').stderr)
+        return False
 

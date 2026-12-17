@@ -166,13 +166,21 @@ def parse_events(raw: str) -> list:
     return out[:MAX_EVENTS]
 
 
+def _may_use(conn: dict) -> bool:
+    """Organization mode: a staff or viewer account reads only the calendar connections the admin let it use (the
+    same rule as the hub's tools, org_scope). Personal mode, an admin, the system: every connection."""
+    import org_scope
+    cid = str(conn.get("id") or conn.get("namespace") or "")
+    return org_scope.may_use_connector(org_scope.CURRENT.get(), "mcp:" + cid) if cid else not org_scope.confined()
+
+
 async def events(brain: str, start_iso: str, end_iso: str, conns=None, pool=None, spec_of=None) -> dict:
     """{ok, connected, events, sources, error}. `conns`, `pool`, `spec_of` are for tests; by default the enabled
     connections from mcp_store and the shared mcp_client pool."""
     if conns is None:
         import mcp_store
         conns = mcp_store.resolved(enabled_only=True)
-    cal = [c for c in conns or [] if is_calendar(c)]
+    cal = [c for c in conns or [] if is_calendar(c) and _may_use(c)]
     if not cal:
         return {"ok": True, "connected": False, "events": [], "sources": []}
     if pool is None or spec_of is None:

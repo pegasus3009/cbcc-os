@@ -23,6 +23,24 @@ PAGES = (
     "packs", "logs", "account", "usage", "logins", "pet", "share", "org",
 )
 
+# Pages that exist only in organization mode: in personal mode javis_ui neither lists nor opens them (`pages()`).
+ORG_PAGES = ("org",)
+_ORG_ALIASES = {"to chuc": "org", "organization": "org", "nguoi dung": "org", "tai khoan nguoi dung": "org"}
+
+
+def _org_on() -> bool:
+    try:
+        import org_users   # lazy: server modules import this one early
+        return org_users.org_active()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def pages() -> tuple:
+    """The page ids javis_ui may open now: PAGES, without the organization pages in personal mode."""
+    return PAGES if _org_on() else tuple(p for p in PAGES if p not in ORG_PAGES)
+
+
 # Bí danh người dùng hay nói, ánh xạ về id trang. Thường hoá không dấu trước khi tra, nên viết
 # khoá ở đây KHÔNG DẤU. Nhãn tiếng Việt đang hiện trên thanh bên phải có mặt trong bảng này.
 ALIASES = {
@@ -43,7 +61,6 @@ ALIASES = {
     "shared links": "share", "quan ly chia se": "share",
     "tu hoc": "tasks", "self improve": "tasks", "hoc": "learn",
     "viec dinh ky": "tasks", "nhac hen": "tasks",
-    "to chuc": "org", "organization": "org", "nguoi dung": "org", "tai khoan nguoi dung": "org",
     "webhook": "webhooks", "webhooks": "webhooks", "hook": "webhooks",
     # 2026-11-09: the page is labelled "Tích hợp" (Integrations) and also holds the API tokens of the CLI.
     "tich hop": "webhooks", "integration": "webhooks", "integrations": "webhooks", "token api": "webhooks",
@@ -154,7 +171,9 @@ def resolve_page(target: str) -> str:
     t = _lot_tien_to(khong_dau(target), _TIEN_TO_TRANG)
     if t in _EXACT_PAGE:
         return _EXACT_PAGE[t]
-    return _tra(t, ALIASES, PAGES)
+    if _org_on():
+        return _tra(t, {**ALIASES, **_ORG_ALIASES}, PAGES)
+    return _tra(t, ALIASES, pages())
 
 
 def resolve_group(target: str) -> str:
