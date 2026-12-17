@@ -58,6 +58,24 @@ class IntakeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(za.normalize({'attachment':{'size':value}})['size'], expected)
         self.assertEqual(za.normalize({'content':{'href':'https://files.zdn.vn/a','title':'a.csv','fsize':22}})['size'],22)
 
+    async def test_tagged_archive_request_can_arrive_before_file(self):
+        attachment = {"url": "https://files.zdn.vn/example.zip", "name": "example.zip"}
+        asyncio.get_running_loop().call_soon(
+            zc.remember_bare_file, "archive-account", "group", "sender", attachment)
+        with patch.object(zc, "_GROUP_FILE_WAIT", 0.01):
+            files = await zc.files_for_group_call("archive-account", "group", "sender", {}, "Giải nén")
+            self.assertEqual(files, [attachment])
+            self.assertEqual(zc.take_bare_files("archive-account", "group", "sender"), [])
+
+    async def test_tagged_archive_request_ignores_other_sender(self):
+        attachment = {"url": "https://files.zdn.vn/example.zip", "name": "example.zip"}
+        asyncio.get_running_loop().call_soon(
+            zc.remember_bare_file, "archive-account", "group", "other", attachment)
+        with patch.object(zc, "_GROUP_FILE_WAIT", 0.01):
+            files = await zc.files_for_group_call("archive-account", "group", "sender", {}, "Giải nén")
+            self.assertEqual(files, [])
+            self.assertEqual(zc.take_bare_files("archive-account", "group", "other"), [attachment])
+
     async def test_download_success_pinned_tls(self):
         def handler(req):
             self.assertEqual(req.url.host, '93.184.216.34')

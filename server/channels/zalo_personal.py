@@ -1115,9 +1115,6 @@ class Transport:
             nguoi = str(ev.get("sender_id") or "")
             if chi_file and files and not duoc_goi and self._che_do_nhom() != "always":
                 zc.remember_bare_file(self.conn_id, thread, nguoi, files[0], float(ev.get("created_at") or 0))
-            elif (duoc_goi and not files and nguoi and ev.get("sender_type") == "customer" and self.precheck_fn
-                  and str(ev.get("account_id") or "") == self.conn_id):
-                files = zc.quoted_file(self.conn_id, thread, md0) or zc.take_bare_files(self.conn_id, thread, nguoi)
         try:
             if self.precheck_fn:
                 r = self.precheck_fn(text, meta)
@@ -1127,6 +1124,12 @@ class Transport:
                     cau = str((r or {}).get("reply") or "").strip()
                     if cau and not nhom:
                         await self._gui(thread, cau, "private")
+                    return
+            if (nhom and duoc_goi and not vao_nhom and not is_reaction and not files
+                    and ev.get("sender_id") and ev.get("sender_type") == "customer" and self.precheck_fn
+                    and str(ev.get("account_id") or "") == self.conn_id):
+                files = await zc.files_for_group_call(self.conn_id, thread, str(ev["sender_id"]), md0, text)
+                if zc._BOTS.get(self.conn_id) is not self:
                     return
             if chi_file and nhom and not duoc_goi and self._che_do_nhom() != "always":
                 return  # file thả vào nhóm mà không ai gọi bot: không tải, không đưa qua bộ phán xử

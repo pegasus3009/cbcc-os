@@ -195,6 +195,29 @@ async def run():
                     replyTo={"msgId": "f4", "senderId": "7002", "text": "bao-gia.pdf"}))
     await read_once()
     check("a call that quotes a file gets that file, even from another member", len(DOWNLOADS) == 1, DOWNLOADS)
+    DOWNLOADS.clear()
+    TURNS.clear()
+    from zipfile import ZipFile
+    archive = BRAIN / "example.zip"
+    with ZipFile(archive, "w") as z:
+        z.writestr("note.txt", "Nội dung từ ZIP thử")
+    fetch_pdf = za.fetch_file
+
+    async def fetch_archive(info, inbox):
+        if info["name"] == archive.name:
+            DOWNLOADS.append(dict(info))
+            return Path(shutil.copy(archive, inbox / ("zalo_" + archive.name))), ""
+        return await fetch_pdf(info, inbox)
+
+    za.fetch_file = fetch_archive
+    FEED.append(msg("m6", "shop hoa ơi giải nén giúp"))
+    await zc.doc_mot_lan(dict(CONN))
+    await asyncio.sleep(0.05)
+    FEED.append(msg("f7", archive.name, "share.file",
+                    attachment={"type": "share.file", "url": ATT["url"], "description": archive.name}))
+    await read_once()
+    check("a tagged call sent before a ZIP reads the ZIP in a single turn",
+          len(DOWNLOADS) == 1 and len(TURNS) == 1 and "Nội dung từ ZIP thử" in TURNS[0], (DOWNLOADS, TURNS))
     chatbot_runtime.stop_bot(bid)
 
 asyncio.run(run())

@@ -1973,6 +1973,19 @@ def quoted_file(conn_id: str, thread: str, md: dict) -> list:
     return [dict(att)] if isinstance(att, dict) and str(att.get("url") or "").startswith("https://") else []
 
 
+_GROUP_FILE_WAIT = 2.0
+_GROUP_FILE_REQUEST = re.compile(r"\b(?:giải nén|tệp|file|zip|rar|7z|pdf)\b", re.IGNORECASE)
+
+
+async def files_for_group_call(conn_id: str, thread: str, sender: str, md: dict, text: str) -> list:
+    """An explicitly requested attachment can arrive right after the tagged text."""
+    files = quoted_file(conn_id, thread, md) or take_bare_files(conn_id, thread, sender)
+    if files or not _GROUP_FILE_REQUEST.search(text):
+        return files
+    await asyncio.sleep(_GROUP_FILE_WAIT)
+    return take_bare_files(conn_id, thread, sender)
+
+
 def dang_ky_bot(conn_id: str, tb: Any) -> None:
     _BOTS[str(conn_id)] = tb
     wake()

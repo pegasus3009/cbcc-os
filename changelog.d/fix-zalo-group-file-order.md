@@ -1,0 +1,1 @@
+- Zalo: Khi được gọi xử lý tệp trong nhóm, bot có thể nhận tệp được gửi ngay sau lời nhắn từ cùng người.
