@@ -398,6 +398,21 @@ def set_editor(user_id: str, is_editor: bool) -> dict:
         return _public(u)
 
 
+def set_quota(user_id: str, turns) -> dict:
+    """The account's own AI turns per day (0 = no limit); None clears it so the organization's default applies."""
+    if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int) or turns < 0):
+        raise OrgError("quota_invalid")
+    with _lock:
+        data = _load()
+        u = _need(data, user_id)
+        if turns is None:
+            u.pop("quota_turns_per_day", None)
+        else:
+            u["quota_turns_per_day"] = turns
+        _save(data)
+        return _public(u)
+
+
 def lock(user_id: str) -> dict:
     """Lock the account and end all its sessions at once."""
     with _lock:

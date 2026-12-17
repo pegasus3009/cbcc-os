@@ -2729,13 +2729,19 @@ async def auth_disable(request: Request, password: str = Form(""), code: str = F
 # ---- Security tab of the Account page (2026-11-09) ----
 # Session-only like /auth/2fa/*: a leaked API token must not list or end the owner's devices.
 @app.get("/auth/security")
-async def auth_security(request: Request, limit: int = 100):
+async def auth_security(request: Request, limit: int = 100, user: str = ""):
     """Everything the Security tab shows: account state, devices signed in, and the security log."""
     if (loi := _doi_phien_that(request)) is not None:
         return loi
     cfg = cfgmod.read_settings()
     tok = request.cookies.get("javis_session", "")
     events = security_log.recent(max(1, min(int(limit or 100), 500)))
+    if user:
+        # Organization mode: one account's events (its username, or its id). Filtered from the full window, so a
+        # busy log still yields that account's latest entries.
+        acct = org_users.get(user) or org_users.by_username(user) or {}
+        names = {str(user).lower(), str(acct.get("username") or "").lower()} - {""}
+        events = [e for e in security_log.recent(500) if str(e.get("user") or "").lower() in names][:max(1, min(int(limit or 100), 500))]
     last_ok = next((e for e in events if e.get("event") in ("login_ok", "login_new_network")), None)
     since = time.time() - 7 * 86400
     fails_7d = sum(1 for e in events if e.get("event") in ("login_fail", "login_2fa_fail", "login_locked")
@@ -8364,6 +8370,15 @@ repo_library_routes.register(app, repo_library_routes.RepoLibraryDeps(
     list_mcp=lambda: mcp_store.list_servers(),
     refresh_hub=lambda: (mcp_hub.invalidate_cache(), _write_codex_profile()),
     skills_changed=lambda root: system_sync.mirror_skills(root),
+))
+
+# Organization mode: the admin API (accounts, connector access, usage). Admin-only by default deny (org_policy).
+import routes.org as org_routes   # noqa: E402
+
+org_routes.register(app, org_routes.OrgDeps(
+    log=lambda request, event, **kw: _sec(request, event, **kw),
+    refresh_hub=lambda: mcp_hub.invalidate_cache(),
+    list_mcp=lambda: mcp_store.list_servers(),
 ))
 
 # Công cụ TUỲ CHỌN (trình duyệt cho Javis tự kiểm thử giao diện). Đăng ký NGAY SAU trang Gói vì
@@ -23516,6 +23531,10 @@ async def _chat_socket(ws, org_path: str = ""):
                 # Organization mode: a staff account's turn never runs on the owner's subscription plans.
                 await ws.send_text(json.dumps({"type": "error", "content": org_scope.engine_refusal()}))
                 return ""
+            _quota_user = org_quota.take_pending()
+            if _quota_user is not None and not (await asyncio.to_thread(org_quota.check_and_count, _quota_user))[0]:
+                await ws.send_text(json.dumps({"type": "error", "content": org_quota.refusal_for(_quota_user)}))
+                return ""
             # Owner, 05/11/2026: tell the composer which model really answers, so its chip stops showing the chosen
             # model with a green dot while a fallback card does the work. `rerouted`: run_turn already wrote the line.
             try:
@@ -25045,8 +25064,9 @@ async def _chat_socket(ws, org_path: str = ""):
             except org_scope.TurnRefused:
                 await _org_turn_refused(send_raw, conv_sid)
                 return
-            if not quota_counted and not await _org_quota_ok(send_raw, conv_sid, _org_user):
-                return
+            # The limit is the SIGNED-IN account's (an admin chatting in a staff brain runs as that staff but is never
+            # limited). It is counted in _do_turn once the engine check passed: a refused engine uses no turn.
+            org_quota.PENDING.set(None if quota_counted else (org_scope.CURRENT.get() or _socket_user))
             _org_tok = org_scope.CURRENT.set(_org_user)
             _trace_token = context_runtime.bind_trace(runtime_trace)
             # Dashboard = the owner's own surface (signed-in session): no platform sender id.
@@ -25175,6 +25195,7 @@ async def _chat_socket(ws, org_path: str = ""):
                 turn_context.reset(_luot_token)
                 context_runtime.reset_trace(_trace_token)
                 org_scope.CURRENT.reset(_org_tok)
+                org_quota.PENDING.set(None)
                 await send_raw({"type": "turn_done", "session_id": conv_sid,
                                 **context_runtime.event_fields(runtime_trace), **_engine_outcome_pop(conv_sid)})
                 _CHAT_RUNTIME.finish_job(conv_sid, asyncio.current_task())
@@ -25197,7 +25218,7 @@ async def _chat_socket(ws, org_path: str = ""):
             except org_scope.TurnRefused:
                 await _org_turn_refused(send_raw, conv_sid)
                 return
-            if not await _org_quota_ok(send_raw, conv_sid, _org_user):
+            if not await _org_quota_ok(send_raw, conv_sid, org_scope.CURRENT.get() or _socket_user):
                 return
             org_scope.CURRENT.set(_org_user)   # this turn's own task: nothing to reset for the caller
             _trace_token = context_runtime.bind_trace(runtime_trace)
@@ -25294,7 +25315,7 @@ async def _chat_socket(ws, org_path: str = ""):
             except org_scope.TurnRefused:
                 await _org_turn_refused(send_raw, conv_sid)
                 return
-            if not await _org_quota_ok(send_raw, conv_sid, _voice_user):
+            if not await _org_quota_ok(send_raw, conv_sid, org_scope.CURRENT.get() or _socket_user):
                 return
 
             hist = []
@@ -30175,7 +30196,8 @@ async def _tg_answer(text, meta=None, progress=None, channel="telegram", bot=Non
         # cannot answer anyone until the owner signs in again, and `_chat_provider_bot` sends the bot's next turns to
         # the main route anyway once the card is marked. The customer never sees the routing line.
         _tried = []
-        while isinstance(out, str) and not _hop_acted[0] and len(_tried) < REROUTE_MAX_HOPS:
+        while (isinstance(out, str) and not isinstance(out, org_quota.Refusal) and not _hop_acted[0]
+               and len(_tried) < REROUTE_MAX_HOPS):
             _acc = _tg_turn_account(sess, prov)
             if (not bot or chatbot_store.quota_fallback_on(bot)) and _tg_quota_out(out, prov, kind, api_key, mcfg,
                                                                                   account=_acc):
@@ -30970,6 +30992,9 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
         # Organization mode: a staff account's turn (/chat, /chat/stream) never runs on a subscription plan. Checked
         # here, the one place every route of the turn passes, the first one and any it moves to.
         return org_scope.engine_refusal()
+    _quota_user = org_quota.take_pending()
+    if _quota_user is not None and not (await asyncio.to_thread(org_quota.check_and_count, _quota_user))[0]:
+        return org_quota.refusal_for(_quota_user)   # past the daily limit: said as the answer, no engine runs
     sess["last"] = text
     sess["sent"] = set()    # lượt mới → reset dedupe (endpoint /telegram/send-file add vào đây)
     reasoning = _bot_turn_reasoning(mcfg, prov, bot, agent)
@@ -34705,9 +34730,7 @@ async def _cli_turn(message: str, brain: str, session: str, host: str, progress=
     Organization mode: the turn counts against the account's daily AI limit; past it the answer is the limit message
     (a str, so the client shows it as a failed turn) and no engine runs."""
     key = _cli_sess_key(session)
-    _org_user = org_scope.CURRENT.get()
-    if not (await asyncio.to_thread(org_quota.check_and_count, _org_user))[0]:
-        return org_quota.refusal_for(_org_user), key
+    org_quota.PENDING.set(org_scope.CURRENT.get())   # counted in _tg_answer_engine, once the engine check passed
     sess = _tg_session(key)
     if brain:
         # Brain do client chọn, ghi vào phiên RAM y như lệnh /brain của Telegram. Không ghi thì
