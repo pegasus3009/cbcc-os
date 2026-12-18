@@ -57,9 +57,9 @@ Javis OS は **Claude、ChatGPT、Gemini、Grok** やあなたが選んだモデ
 
 | マシン | コマンドひとつで全部インストール |
 |---|---|
-| **Linux / macOS** | `git clone https://git.javisos.com/javis-os.git javis && cd javis && chmod +x install.sh && ./install.sh` |
-| **Windows** | `git clone https://git.javisos.com/javis-os.git javis; cd javis; powershell -ExecutionPolicy Bypass -File install.ps1` |
-| **Docker** | `curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml && docker compose up -d` |
+| **Linux / macOS** | `git clone https://github.com/pegasus3009/cbcc-os.git javis && cd javis && chmod +x install.sh && ./install.sh` |
+| **Windows** | `git clone https://github.com/pegasus3009/cbcc-os.git javis; cd javis; powershell -ExecutionPolicy Bypass -File install.ps1` |
+| **Docker** | `curl -fsSLO https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.yml && docker compose up -d` |
 
 あとは **http://localhost:7777** を開くだけです。インストーラーは Python、サブスクリプションで動く 4 つの CLI 頭脳（`claude`、`codex`、`agy`、`grok`）と `.env` をセットアップし、サーバーを起動します。各頭脳へのサインインは **ダッシュボードの Models ページ** で行えるので、もうコマンドを打つ必要はありません。
 
@@ -120,7 +120,7 @@ Javis では、モデルは交換できる部品にすぎません。あなた�
 | **作業** | 答えたら待つだけ | 結果を報告してくれる **バックグラウンドの Loop、リマインダー、AI が運用するタスクキュー** |
 | **インターフェース** | チャット欄ひとつ | ダッシュボード + ナレッジグラフ + **ハンズフリー音声** + Telegram、Slack、WhatsApp、Zalo + CLI |
 | **あなたの成果** | ベンダーのサーバー上に、ベンダーの形式のまま残る | **自分のマシン上のプレーンなファイル**：履歴、記憶、Skill、Agent、Workflow をどの新しいモデルにも引き継げる |
-| **デプロイ** | 誰かのクラウド | **セルフホスト**：ワンクリックの [Hostinger](https://www.hostinger.com?REFERRALCODE=JAVISOS)、Docker、または任意の VPS |
+| **デプロイ** | 誰かのクラウド | **セルフホスト**：ワンクリックの [Hostinger](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK)、Docker、または任意の VPS |
 
 > 💡 **設計思想：能力はモデルではなく Javis に宿る。** どの頭脳も、ひとつの共有接続ハブ（MCP Hub）を通じて同じツール一式を受け取ります。Claude から Gemini に切り替えても失うものはありません。例外はシェルアクセスだけで、これは CLI エンジンにしかありません。
 
@@ -250,12 +250,12 @@ flowchart LR
 <details open>
 <summary><b>方法 1：Hostinger Docker Manager（ドメイン + HTTPS、ワンクリック）</b></summary>
 
-> 🛒 **VPS をまだお持ちでない方へ：** [Hostinger VPS はこちら](https://www.hostinger.com?REFERRALCODE=JAVISOS)。Docker Manager が標準搭載なので、Javis はワンクリックで入ります。準備ができたら下の手順に戻ってください。
+> 🛒 **VPS をまだお持ちでない方へ：** [Hostinger VPS はこちら](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK)。Docker Manager が標準搭載なので、Javis はワンクリックで入ります。準備ができたら下の手順に戻ってください。
 
 Hostinger VPS → **Docker Manager → Compose → URL** → Hostinger 用のファイルを貼り付けて **Deploy** を押します。
 
 ```
-https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
 ```
 
 **Environment** 欄に必要なのは `DOMAIN_NAME`、`JAVIS_ADMIN_USER`、`JAVIS_ADMIN_PASSWORD` の 3 項目だけです。任意で `JAVIS_AUTO_UPDATE` も指定できます（`true` にすると Javis が毎日自動でアップデートします）。
@@ -278,12 +278,12 @@ Hostinger の Traefik が HTTPS 証明書を発行できるよう、`DOMAIN_NAME
 <details>
 <summary><b>方法 2：任意の VPS で Docker（clone 不要）</b></summary>
 
-> 🛒 **VPS が必要ですか？** この方法も [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS) で動きます。
+> 🛒 **VPS が必要ですか？** この方法も [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) で動きます。
 
 ```bash
 # Docker required (don't have it?  curl -fsSL https://get.docker.com | sh)
 mkdir javis && cd javis
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.yml
 
 docker compose run --rm javis claude auth login --claudeai   # sign in to Claude once (optional)
 docker compose up -d                                          # pull the image and run
@@ -299,7 +299,7 @@ docker compose up -d                                          # pull the image a
 <summary><b>方法 3：Linux または macOS、Docker なし</b></summary>
 
 ```bash
-git clone https://git.javisos.com/javis-os.git javis && cd javis
+git clone https://github.com/pegasus3009/cbcc-os.git javis && cd javis
 chmod +x install.sh && ./install.sh
 ```
 
@@ -313,7 +313,7 @@ chmod +x install.sh && ./install.sh
 <summary><b>方法 4：Windows（個人のマシン）</b></summary>
 
 ```powershell
-git clone https://git.javisos.com/javis-os.git javis; cd javis
+git clone https://github.com/pegasus3009/cbcc-os.git javis; cd javis
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 

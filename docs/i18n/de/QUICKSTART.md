@@ -14,7 +14,7 @@ Installiere Javis wie jede andere App: eine Datei herunterladen, öffnen, und du
 - **Windows 10/11:** Lade [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe) herunter, doppelklicke und drücke bis zum Ende auf Next. Der Fortschritt erscheint Schritt für Schritt direkt im Setup-Fenster (einige Minuten), ohne separates schwarzes Fenster. Danach liegt ein JAVIS OS-Symbol auf dem Desktop und im Startmenü.
 - **macOS 11 oder neuer:** Öffne das **Terminal** (Launchpad, Terminal eintippen), füge diese Zeile ein und drücke Enter. So installiert zeigt macOS keine Warnung:
   ```
-  curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/macos/get-javis.sh | bash
   ```
   Der Befehl lädt Javis herunter, kopiert **JAVIS OS** nach **Applications** und installiert es direkt in diesem Terminal-Fenster (er fragt eventuell einmal nach einem Javis-Admin-Konto und nach deinem Mac-Passwort). Danach öffnest du JAVIS OS über das Launchpad.
 
@@ -24,7 +24,7 @@ Ein Klick auf das Symbol öffnet Javis in einem eigenen Fenster (ohne Adressleis
 
 **Windows: Installation ohne Warnbildschirm (empfohlen).** Der Windows-Installer ist noch nicht signiert, daher wird ein Download über den Browser beim ersten Mal blockiert. Füge stattdessen eine Zeile ein und du bekommst denselben Installer mit dem Javis-Logo, ohne Blockade: Drücke Start, tippe `PowerShell`, öffne es, füge diese Zeile ein und drücke Enter:
 ```
-irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
+irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 ```
 
 Was die Installer auf deinem Computer ändern, wer sie signiert und was Javis wohin sendet: [Code signing policy](../../../docs/code-signing-policy.md) · [Privacy policy](../../../PRIVACY.md) (auf Englisch).
@@ -34,18 +34,18 @@ Wenn du die Datei schon mit dem Browser heruntergeladen hast und sie blockiert w
 - Windows zeigt "Windows protected your PC": klicke auf **More info** und dann auf **Run anyway**.
 - Dein Virenscanner löscht die Datei, oder Windows blockiert sie ohne den Knopf **Run anyway** (Smart App Control ist aktiv): Installiere ohne die .exe. Installiere [Git](https://git-scm.com/download/win), öffne PowerShell, füge diese Zeile ein und drücke Enter. Am Ende öffnet sich Javis unter http://localhost:7777 und startet mit dem Computer:
   ```
-  git clone https://git.javisos.com/javis-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
+  git clone https://github.com/pegasus3009/cbcc-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
   ```
 - macOS meldet, dass die App nicht geöffnet werden kann: Gehe zu **System Settings → Privacy & Security**, scrolle nach unten, klicke auf **Open Anyway** und öffne JAVIS OS erneut.
 
 ## Option 1 - Hostinger VPS (Docker Manager, ein Klick)
 
-> 🛒 **Noch keinen VPS?** [Hol dir hier einen Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager ist eingebaut, Javis installiert sich also mit einem Klick. Sobald er bereit ist, mach mit den Schritten unten weiter.
+> 🛒 **Noch keinen VPS?** [Hol dir hier einen Hostinger VPS](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK). Docker Manager ist eingebaut, Javis installiert sich also mit einem Klick. Sobald er bereit ist, mach mit den Schritten unten weiter.
 
 1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**.
 2. Füge diese URL ein:
    ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+   https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
    ```
 3. (Optional, für HTTPS + eine Domain) trage dies im Feld **Environment** ein:
    ```
@@ -59,7 +59,7 @@ Zum Aktualisieren: Klicke in Docker Manager auf **Redeploy** (Image `:latest`, `
 
 ## Option 2 - Docker auf einem beliebigen Rechner oder VPS
 
-> 🛒 **Brauchst du einen VPS?** Ein [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS) eignet sich auch für diese Option.
+> 🛒 **Brauchst du einen VPS?** Ein [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) eignet sich auch für diese Option.
 
 ```
 docker compose -f docker-compose.yml up -d

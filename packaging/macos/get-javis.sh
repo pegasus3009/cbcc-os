@@ -2,7 +2,7 @@
 # ============================================================
 # CBCC OS - one-line install for macOS, no "cannot be opened" block
 #
-#   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/macos/get-javis.sh | bash
 #
 # Downloads the same JavisOS-macOS.zip the website links to, copies JAVIS OS.app into
 # Applications, then runs its first-time install right here in this Terminal window.

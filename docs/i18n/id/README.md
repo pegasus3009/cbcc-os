@@ -57,9 +57,9 @@ Javis OS mengubah **Claude, ChatGPT, Gemini, Grok** dan model pilihan Anda menja
 
 | Mesin | Satu perintah menginstal semuanya |
 |---|---|
-| **Linux / macOS** | `git clone https://git.javisos.com/javis-os.git javis && cd javis && chmod +x install.sh && ./install.sh` |
-| **Windows** | `git clone https://git.javisos.com/javis-os.git javis; cd javis; powershell -ExecutionPolicy Bypass -File install.ps1` |
-| **Docker** | `curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml && docker compose up -d` |
+| **Linux / macOS** | `git clone https://github.com/pegasus3009/cbcc-os.git javis && cd javis && chmod +x install.sh && ./install.sh` |
+| **Windows** | `git clone https://github.com/pegasus3009/cbcc-os.git javis; cd javis; powershell -ExecutionPolicy Bypass -File install.ps1` |
+| **Docker** | `curl -fsSLO https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.yml && docker compose up -d` |
 
 Lalu buka **http://localhost:7777**. Installer akan menyiapkan Python, empat otak CLI berlangganan (`claude`, `codex`, `agy`, `grok`) dan sebuah `.env`, lalu menjalankan server. Anda login ke setiap otak **di halaman Models pada dashboard**, tanpa perlu mengetik perintah lagi.
 
@@ -120,7 +120,7 @@ Apa yang Anda dapatkan dari situ:
 | **Pekerjaan** | Menjawab, lalu menunggu | **Loop background, pengingat, dan antrean tugas yang dijalankan AI** yang melapor kembali ke Anda |
 | **Antarmuka** | Kotak chat | Dashboard + knowledge graph + **suara hands-free** + Telegram, Slack, WhatsApp, Zalo + CLI |
 | **Hasil kerja Anda** | Tertinggal di server vendor, dalam format vendor | **File biasa di mesin Anda**: riwayat, memori, skill, agent, dan workflow ikut pindah ke model baru mana pun |
-| **Deployment** | Cloud milik orang lain | **Self-hosted**: [Hostinger](https://www.hostinger.com?REFERRALCODE=JAVISOS) sekali klik, Docker, atau VPS apa pun |
+| **Deployment** | Cloud milik orang lain | **Self-hosted**: [Hostinger](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) sekali klik, Docker, atau VPS apa pun |
 
 > 💡 **Filosofinya: kemampuan ada di Javis, bukan di model.** Setiap otak mendapat kotak peralatan yang sama lewat satu hub koneksi bersama (MCP Hub). Beralih dari Claude ke Gemini tidak membuat Anda kehilangan apa pun kecuali akses shell, yang hanya dimiliki engine CLI.
 
@@ -250,12 +250,12 @@ flowchart LR
 <details open>
 <summary><b>Opsi 1: Hostinger Docker Manager (domain + HTTPS, sekali klik)</b></summary>
 
-> 🛒 **Belum punya VPS?** [Sewa VPS Hostinger di sini](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager sudah tersedia, jadi Javis terpasang sekali klik. Setelah siap, kembali ke langkah di bawah.
+> 🛒 **Belum punya VPS?** [Sewa VPS Hostinger di sini](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK). Docker Manager sudah tersedia, jadi Javis terpasang sekali klik. Setelah siap, kembali ke langkah di bawah.
 
 VPS Hostinger → **Docker Manager → Compose → URL** → tempel file Hostinger lalu tekan **Deploy**:
 
 ```
-https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
 ```
 
 Kotak **Environment** hanya butuh tiga field: `DOMAIN_NAME`, `JAVIS_ADMIN_USER`, `JAVIS_ADMIN_PASSWORD`, ditambah `JAVIS_AUTO_UPDATE` yang opsional (isi `true` dan Javis akan memperbarui dirinya setiap hari).
@@ -278,12 +278,12 @@ Detail dan pemecahan masalah: [DEPLOY.en.md](../../../DEPLOY.en.md).
 <details>
 <summary><b>Opsi 2: Docker di VPS apa pun (tanpa clone)</b></summary>
 
-> 🛒 **Butuh VPS?** [VPS Hostinger](https://www.hostinger.com?REFERRALCODE=JAVISOS) juga bisa menjalankan opsi ini.
+> 🛒 **Butuh VPS?** [VPS Hostinger](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) juga bisa menjalankan opsi ini.
 
 ```bash
 # Docker required (don't have it?  curl -fsSL https://get.docker.com | sh)
 mkdir javis && cd javis
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.yml
 
 docker compose run --rm javis claude auth login --claudeai   # sign in to Claude once (optional)
 docker compose up -d                                          # pull the image and run
@@ -299,7 +299,7 @@ Akses jarak jauh tanpa domain: `docker compose --profile tunnel up -d`, lalu `do
 <summary><b>Opsi 3: Linux atau macOS, tanpa Docker</b></summary>
 
 ```bash
-git clone https://git.javisos.com/javis-os.git javis && cd javis
+git clone https://github.com/pegasus3009/cbcc-os.git javis && cd javis
 chmod +x install.sh && ./install.sh
 ```
 
@@ -313,7 +313,7 @@ Script ini menginstal Python, Node, dan otak CLI, membuat venv, mendaftarkan ser
 <summary><b>Opsi 4: Windows (komputer pribadi)</b></summary>
 
 ```powershell
-git clone https://git.javisos.com/javis-os.git javis; cd javis
+git clone https://github.com/pegasus3009/cbcc-os.git javis; cd javis
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 

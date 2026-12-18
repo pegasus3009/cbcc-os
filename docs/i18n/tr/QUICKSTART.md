@@ -12,7 +12,7 @@ Javis'i diğer uygulamalar gibi kurun: tek bir dosya indirin, açın ve her gün
 - **Windows 10/11:** [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe) dosyasını indirin, çift tıklayın ve sonuna kadar İleri'ye basın. Kurulum ilerlemesi adım adım Setup penceresinin içinde görünür (birkaç dakika), ayrı bir siyah pencere açılmaz. Bittiğinde Masaüstünde ve Başlat menüsünde bir JAVIS OS simgesi olur.
 - **macOS 11 veya üzeri:** **Terminal**'i açın (Launchpad, Terminal yazın), bu satırı yapıştırın ve Enter'a basın. Bu şekilde kurulduğunda macOS uyarı göstermez:
   ```
-  curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/macos/get-javis.sh | bash
   ```
   Javis'i indirir, **JAVIS OS**'u **Uygulamalar** klasörüne kopyalar ve doğrudan Terminal penceresinde kurar (bir Javis yönetici hesabı belirlemenizi ve Mac parolanızı bir kez sorabilir). Ardından JAVIS OS'u Launchpad'den açın.
 
@@ -22,7 +22,7 @@ Simgeye tıklamak Javis'i kendi penceresinde açar (adres çubuğu yok), Javis b
 
 **Windows: uyarı ekranı olmadan kurun (önerilir).** Windows yükleyicisi henüz kod imzalı değil, bu yüzden tarayıcıdan indirme ilk seferde engellenir. Bunun yerine tek bir satır yapıştırın, aynı yükleyiciyi Javis logosuyla ve engelsiz alırsınız: Başlat'a basın, `PowerShell` yazın, açın, bu satırı yapıştırın ve Enter'a basın:
 ```
-irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
+irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 ```
 
 Yükleyicilerin bilgisayarınızda neyi değiştirdiği, onları kimin imzaladığı ve Javis'in neyi nereye gönderdiği: [Kod imzalama politikası](../../../docs/code-signing-policy.md) · [Gizlilik politikası](../../../PRIVACY.md).
@@ -32,18 +32,18 @@ Dosyayı tarayıcıyla zaten indirdiyseniz ve engellendiyse:
 - Windows "Windows bilgisayarınızı korudu" gösterir: **Daha fazla bilgi**'ye, ardından **Yine de çalıştır**'a tıklayın.
 - Antivirüsünüz dosyayı siler veya Windows onu **Yine de çalıştır** düğmesi olmadan engeller (Akıllı Uygulama Denetimi açık): .exe olmadan kurun. [Git](https://git-scm.com/download/win)'i kurun, PowerShell'i açın, bu satırı yapıştırın ve Enter'a basın. Bittiğinde Javis http://localhost:7777 adresinde açılır ve bilgisayarla birlikte başlar:
   ```
-  git clone https://git.javisos.com/javis-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
+  git clone https://github.com/pegasus3009/cbcc-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
   ```
 - macOS uygulamayı açamadığını söyler: **Sistem Ayarları → Gizlilik ve Güvenlik**'e gidin, aşağı kaydırın, **Yine de Aç**'a tıklayın, ardından JAVIS OS'u yeniden açın.
 
 ## Seçenek 1 - Hostinger VPS (Docker Manager, tek tıkla)
 
-> 🛒 **Henüz VPS'iniz yok mu?** [Buradan bir Hostinger VPS alın](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager yerleşik gelir, böylece Javis tek tıkla kurulur. Hazır olduğunda aşağıdaki adımlara dönün.
+> 🛒 **Henüz VPS'iniz yok mu?** [Buradan bir Hostinger VPS alın](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK). Docker Manager yerleşik gelir, böylece Javis tek tıkla kurulur. Hazır olduğunda aşağıdaki adımlara dönün.
 
 1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**.
 2. Bu URL'yi yapıştırın:
    ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+   https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
    ```
 3. (İsteğe bağlı, HTTPS ve bir alan adı için) **Environment** kutusuna şunu yazın:
    ```
@@ -59,7 +59,7 @@ Güncellemek için: uygulamada **⬆ Şimdi güncelle**'ye (Güncellemeler sayfa
 
 ## Seçenek 2 - Herhangi bir makinede veya VPS'te Docker
 
-> 🛒 **VPS mi lazım?** Bir [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS) bu seçeneği de çalıştırır.
+> 🛒 **VPS mi lazım?** Bir [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) bu seçeneği de çalıştırır.
 
 ```
 docker compose -f docker-compose.yml up -d

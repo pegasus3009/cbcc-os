@@ -14,7 +14,7 @@ Javis को किसी भी सामान्य ऐप की तरह �
 - **Windows 10/11:** [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe) डाउनलोड करें, डबल-क्लिक करें और अंत तक Next दबाएँ। इंस्टॉल की प्रगति Setup विंडो के अंदर ही, एक-एक चरण करके दिखती है (कुछ मिनट), अलग काली विंडो नहीं खुलती। पूरा होने पर Desktop और Start menu में JAVIS OS आइकन आ जाता है।
 - **macOS 11 या नया:** **Terminal** खोलें (Launchpad में Terminal टाइप करें), यह लाइन पेस्ट करें और Enter दबाएँ। इस तरह इंस्टॉल करने पर macOS कोई चेतावनी नहीं दिखाता:
   ```
-  curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/macos/get-javis.sh | bash
   ```
   यह कमांड Javis डाउनलोड करता है, **JAVIS OS** को **Applications** में कॉपी करता है और उसी Terminal विंडो में इंस्टॉल कर देता है (यह एक बार Javis एडमिन खाता बनाने और Mac का पासवर्ड पूछ सकता है)। इसके बाद JAVIS OS को Launchpad से खोलें।
 
@@ -24,7 +24,7 @@ Javis को किसी भी सामान्य ऐप की तरह �
 
 **Windows: चेतावनी स्क्रीन के बिना इंस्टॉल करें (सुझाया गया तरीका)।** Windows इंस्टॉलर अभी कोड-साइन नहीं है, इसलिए ब्राउज़र से डाउनलोड करने पर पहली बार ब्लॉक हो जाता है। इसकी जगह एक लाइन पेस्ट करें और आपको Javis लोगो वाला वही इंस्टॉलर बिना ब्लॉक हुए मिल जाएगा: Start दबाएँ, `PowerShell` टाइप करें, उसे खोलें, यह लाइन पेस्ट करें और Enter दबाएँ:
 ```
-irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
+irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 ```
 
 इंस्टॉलर आपके कंप्यूटर में क्या बदलते हैं, उन्हें कौन साइन करता है और Javis क्या और कहाँ भेजता है: [Code signing policy](../../../docs/code-signing-policy.md) · [Privacy policy](../../../PRIVACY.md) (अंग्रेज़ी में)।
@@ -34,18 +34,18 @@ irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
 - Windows में "Windows protected your PC" दिखे तो **More info** और फिर **Run anyway** दबाएँ।
 - एंटीवायरस फ़ाइल हटा देता है, या Windows उसे **Run anyway** बटन के बिना ब्लॉक करता है (Smart App Control चालू है): .exe के बिना इंस्टॉल करें। [Git](https://git-scm.com/download/win) इंस्टॉल करें, PowerShell खोलें, यह लाइन पेस्ट करें और Enter दबाएँ। पूरा होने पर Javis http://localhost:7777 पर खुलता है और कंप्यूटर के साथ अपने आप चालू होता है:
   ```
-  git clone https://git.javisos.com/javis-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
+  git clone https://github.com/pegasus3009/cbcc-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
   ```
 - macOS कहे कि ऐप नहीं खुल सकता तो **System Settings → Privacy & Security** में जाएँ, नीचे स्क्रॉल करके **Open Anyway** दबाएँ, फिर JAVIS OS दोबारा खोलें।
 
 ## विकल्प 1 - Hostinger VPS (Docker Manager, एक click में)
 
-> 🛒 **अभी VPS नहीं है?** [Hostinger VPS यहाँ से लीजिए](https://www.hostinger.com?REFERRALCODE=JAVISOS)। इसमें Docker Manager पहले से है, इसलिए Javis एक click में install होता है। तैयार होने पर नीचे के steps पर लौट आइए।
+> 🛒 **अभी VPS नहीं है?** [Hostinger VPS यहाँ से लीजिए](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK)। इसमें Docker Manager पहले से है, इसलिए Javis एक click में install होता है। तैयार होने पर नीचे के steps पर लौट आइए।
 
 1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**।
 2. यह URL paste कीजिए:
    ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+   https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
    ```
 3. (वैकल्पिक, HTTPS + domain के लिए) **Environment** box में यह सेट कीजिए:
    ```
@@ -59,7 +59,7 @@ Update करने के लिए: Docker Manager में **Redeploy** द�
 
 ## विकल्प 2 - किसी भी मशीन या VPS पर Docker
 
-> 🛒 **VPS चाहिए?** यह विकल्प भी [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS) पर चलता है।
+> 🛒 **VPS चाहिए?** यह विकल्प भी [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) पर चलता है।
 
 ```
 docker compose -f docker-compose.yml up -d
