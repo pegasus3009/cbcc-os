@@ -14,7 +14,7 @@
 - **Windows 10/11:** скачайте [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe), дважды щёлкните и нажимайте Next до конца. Ход установки показывается прямо в окне Setup, шаг за шагом (несколько минут), без отдельного чёрного окна. После этого на рабочем столе и в меню «Пуск» появится значок JAVIS OS.
 - **macOS 11 и новее:** откройте **Терминал** (Launchpad, введите Terminal), вставьте эту строку и нажмите Enter. При такой установке macOS не показывает предупреждений:
   ```
-  curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/macos/get-javis.sh | bash
   ```
   Команда скачивает Javis, копирует **JAVIS OS** в **Applications** и устанавливает его прямо в этом окне Терминала (она может один раз попросить создать учётную запись администратора Javis и ввести пароль Mac). После этого откройте JAVIS OS из Launchpad.
 
@@ -24,7 +24,7 @@
 
 **Windows: установка без экрана предупреждения (рекомендуется).** Установщик для Windows пока не подписан, поэтому загрузку через браузер в первый раз блокируют. Вместо этого вставьте одну строку, и вы получите тот же установщик с логотипом Javis, без блокировки: нажмите «Пуск», введите `PowerShell`, откройте его, вставьте эту строку и нажмите Enter:
 ```
-irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
+irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 ```
 
 Что установщики меняют на компьютере, кто их подписывает и что Javis отправляет и куда: [Code signing policy](../../../docs/code-signing-policy.md) · [Privacy policy](../../../PRIVACY.md) (на английском).
@@ -34,18 +34,18 @@ irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
 - Windows пишет "Windows protected your PC": нажмите **More info**, затем **Run anyway**.
 - Антивирус удаляет файл, или Windows блокирует его без кнопки **Run anyway** (включён Smart App Control): установите без .exe. Установите [Git](https://git-scm.com/download/win), откройте PowerShell, вставьте эту строку и нажмите Enter. По окончании Javis откроется по адресу http://localhost:7777 и будет запускаться вместе с компьютером:
   ```
-  git clone https://git.javisos.com/javis-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
+  git clone https://github.com/pegasus3009/cbcc-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
   ```
 - macOS сообщает, что не может открыть приложение: откройте **System Settings → Privacy & Security**, прокрутите вниз, нажмите **Open Anyway** и снова откройте JAVIS OS.
 
 ## Вариант 1 - VPS на Hostinger (Docker Manager, в один клик)
 
-> 🛒 **Ещё нет VPS?** [Возьмите VPS на Hostinger здесь](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager там встроен, поэтому Javis ставится в один клик. Когда VPS будет готов, вернитесь к шагам ниже.
+> 🛒 **Ещё нет VPS?** [Возьмите VPS на Hostinger здесь](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK). Docker Manager там встроен, поэтому Javis ставится в один клик. Когда VPS будет готов, вернитесь к шагам ниже.
 
 1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**.
 2. Вставьте этот URL:
    ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+   https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
    ```
 3. (Необязательно, для HTTPS + домена) задайте в поле **Environment**:
    ```
@@ -59,7 +59,7 @@ irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
 
 ## Вариант 2 - Docker на любой машине или VPS
 
-> 🛒 **Нужен VPS?** [VPS на Hostinger](https://www.hostinger.com?REFERRALCODE=JAVISOS) подходит и для этого варианта.
+> 🛒 **Нужен VPS?** [VPS на Hostinger](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) подходит и для этого варианта.
 
 ```
 docker compose -f docker-compose.yml up -d

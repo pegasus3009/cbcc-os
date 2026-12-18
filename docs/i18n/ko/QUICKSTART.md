@@ -14,7 +14,7 @@ Javis를 일반 앱처럼 설치하세요. 파일 하나를 내려받아 열면 
 - **Windows 10/11:** [CBCCOS-Setup.exe](https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe)를 내려받아 더블클릭하고 끝까지 Next를 누르세요. 설치 진행 상황은 Setup 창 안에 단계별로 표시되며(몇 분), 별도의 검은 창은 뜨지 않습니다. 끝나면 바탕 화면과 시작 메뉴에 JAVIS OS 아이콘이 생깁니다.
 - **macOS 11 이상:** **터미널**을 열고(Launchpad에서 Terminal 입력) 아래 한 줄을 붙여 넣은 뒤 Enter를 누르세요. 이렇게 설치하면 macOS 경고가 뜨지 않습니다:
   ```
-  curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/macos/get-javis.sh | bash
   ```
   이 명령은 Javis를 내려받아 **JAVIS OS**를 **Applications**에 복사하고 그 터미널 창에서 바로 설치합니다(Javis 관리자 계정 설정과 Mac 암호를 한 번 물어볼 수 있습니다). 설치가 끝나면 Launchpad에서 JAVIS OS를 여세요.
 
@@ -24,7 +24,7 @@ Javis를 일반 앱처럼 설치하세요. 파일 하나를 내려받아 열면 
 
 **Windows: 경고 화면 없이 설치하기(권장).** Windows 설치 프로그램은 아직 코드 서명이 없어, 브라우저로 내려받으면 처음에 차단됩니다. 대신 한 줄을 붙여 넣으면 Javis 로고가 있는 같은 설치 프로그램이 차단 없이 열립니다. 시작을 누르고 `PowerShell`을 입력해 연 다음, 아래 한 줄을 붙여 넣고 Enter를 누르세요:
 ```
-irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
+irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
 ```
 
 설치 프로그램이 컴퓨터에서 무엇을 바꾸는지, 누가 서명하는지, Javis가 무엇을 어디로 보내는지: [Code signing policy](../../../docs/code-signing-policy.md) · [Privacy policy](../../../PRIVACY.md) (영어).
@@ -34,18 +34,18 @@ irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
 - Windows에서 "Windows protected your PC"가 나오면 **More info**를 누른 다음 **Run anyway**를 누르세요.
 - 백신 프로그램이 파일을 지우거나, Windows가 **Run anyway** 버튼 없이 차단하면(Smart App Control이 켜져 있음): .exe 없이 설치하세요. [Git](https://git-scm.com/download/win)을 설치하고 PowerShell을 연 다음, 아래 한 줄을 붙여 넣고 Enter를 누르세요. 끝나면 Javis가 http://localhost:7777 에서 열리고 컴퓨터와 함께 자동으로 시작됩니다:
   ```
-  git clone https://git.javisos.com/javis-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
+  git clone https://github.com/pegasus3009/cbcc-os.git "$env:USERPROFILE\JavisOS"; cd "$env:USERPROFILE\JavisOS"; powershell -ExecutionPolicy Bypass -File install.ps1
   ```
 - macOS에서 앱을 열 수 없다고 나오면 **System Settings → Privacy & Security**로 가서 아래로 내려 **Open Anyway**를 누른 뒤 JAVIS OS를 다시 여세요.
 
 ## 방법 1 - Hostinger VPS (Docker Manager, 원클릭)
 
-> 🛒 **아직 VPS가 없나요?** [여기서 Hostinger VPS 신청하기](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager가 기본 탑재되어 있어 Javis를 원클릭으로 설치합니다. 준비되면 아래 단계로 돌아오세요.
+> 🛒 **아직 VPS가 없나요?** [여기서 Hostinger VPS 신청하기](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK). Docker Manager가 기본 탑재되어 있어 Javis를 원클릭으로 설치합니다. 준비되면 아래 단계로 돌아오세요.
 
 1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**.
 2. 다음 URL을 붙여 넣습니다.
    ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+   https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
    ```
 3. (선택, HTTPS + 도메인을 쓰려면) **Environment** 상자에 다음을 설정합니다.
    ```
@@ -59,7 +59,7 @@ irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
 
 ## 방법 2 - 아무 컴퓨터나 VPS에서 Docker로
 
-> 🛒 **VPS가 필요하신가요?** 이 방법도 [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS)에서 동작합니다.
+> 🛒 **VPS가 필요하신가요?** 이 방법도 [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK)에서 동작합니다.
 
 ```
 docker compose -f docker-compose.yml up -d

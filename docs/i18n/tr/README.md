@@ -55,9 +55,9 @@ Javis OS; **Claude, ChatGPT, Gemini, Grok** ve seçtiğiniz modelleri kendi maki
 
 | Makine | Tek komut her şeyi kurar |
 |---|---|
-| **Linux / macOS** | `git clone https://git.javisos.com/javis-os.git javis && cd javis && chmod +x install.sh && ./install.sh` |
-| **Windows** | `git clone https://git.javisos.com/javis-os.git javis; cd javis; powershell -ExecutionPolicy Bypass -File install.ps1` |
-| **Docker** | `curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml && docker compose up -d` |
+| **Linux / macOS** | `git clone https://github.com/pegasus3009/cbcc-os.git javis && cd javis && chmod +x install.sh && ./install.sh` |
+| **Windows** | `git clone https://github.com/pegasus3009/cbcc-os.git javis; cd javis; powershell -ExecutionPolicy Bypass -File install.ps1` |
+| **Docker** | `curl -fsSLO https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.yml && docker compose up -d` |
 
 Ardından **http://localhost:7777** adresini açın. Kurucu; Python'ı, dört abonelik CLI beynini (`claude`, `codex`, `agy`, `grok`) ve bir `.env` dosyasını kurar, ardından sunucuyu başlatır. Her beyine **panonun Models sayfasından** giriş yaparsınız; artık komut yazmanız gerekmez.
 
@@ -118,7 +118,7 @@ Bunun size kazandırdıkları:
 | **İş** | Yanıtlar, sonra bekler | Size geri bildirimde bulunan **arka plan döngüleri, hatırlatıcılar ve yapay zekâ tarafından yürütülen bir görev kuyruğu** |
 | **Arayüz** | Bir sohbet kutusu | Pano + bilgi grafiği + **eller serbest ses** + Telegram, Slack, WhatsApp, Zalo + bir CLI |
 | **İşiniz** | Satıcının sunucularında, satıcının biçiminde kalır | **Makinenizde düz dosyalar**: geçmiş, bellek, beceriler, ajanlar ve iş akışları herhangi bir yeni modele taşınır |
-| **Dağıtım** | Başka birinin bulutu | **Kendi sunucunuzda**: tek tıkla [Hostinger](https://www.hostinger.com?REFERRALCODE=JAVISOS), Docker veya herhangi bir VPS |
+| **Dağıtım** | Başka birinin bulutu | **Kendi sunucunuzda**: tek tıkla [Hostinger](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK), Docker veya herhangi bir VPS |
 
 > 💡 **Felsefe: yetenek modelde değil, Javis'te yaşar.** Her beyin tek bir paylaşılan bağlantı merkezi (MCP Hub) aracılığıyla aynı araç kutusunu alır. Claude'dan Gemini'ye geçmek size yalnızca CLI motorlarının sahip olduğu kabuk erişimi dışında hiçbir şey kaybettirmez.
 
@@ -253,7 +253,7 @@ flowchart LR
 > - **Windows 10/11:** [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe) dosyasını indirin ve açın.
 > - **macOS 11+:** **Terminal**'i açın (Launchpad, Terminal yazın), bu satırı yapıştırın ve Enter'a basın. Bu şekilde kurulduğunda macOS hiçbir uyarı göstermez:
 >   ```
->   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+>   curl -fsSL https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/macos/get-javis.sh | bash
 >   ```
 >   Bir dosya mı tercih ediyorsunuz? [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip) aynı uygulamayı kurar. Henüz bir Apple Geliştirici Kimliği ile imzalanmamıştır, bu nedenle macOS **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** altından izin verene kadar ilk açılışı engeller.
 >
@@ -262,12 +262,12 @@ flowchart LR
 <details open>
 <summary><b>Seçenek 1: Hostinger Docker Manager (alan adı + HTTPS, tek tık)</b></summary>
 
-> 🛒 **Henüz VPS'iniz yok mu?** [Buradan bir Hostinger VPS edinin](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager yerleşik olarak gelir, böylece Javis tek tıkla kurulur. Hazır olduğunda aşağıdaki adımlara geri dönün.
+> 🛒 **Henüz VPS'iniz yok mu?** [Buradan bir Hostinger VPS edinin](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK). Docker Manager yerleşik olarak gelir, böylece Javis tek tıkla kurulur. Hazır olduğunda aşağıdaki adımlara geri dönün.
 
 Hostinger VPS → **Docker Manager → Compose → URL** → Hostinger dosyasını yapıştırın ve **Deploy** düğmesine basın:
 
 ```
-https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.hostinger.yml
 ```
 
 **Environment** kutusu yalnızca üç alan gerektirir: `DOMAIN_NAME`, `JAVIS_ADMIN_USER`, `JAVIS_ADMIN_PASSWORD`, ayrıca isteğe bağlı bir `JAVIS_AUTO_UPDATE` (`true` olarak ayarlayın, Javis kendini günlük olarak güncellesin).
@@ -290,12 +290,12 @@ Ayrıntılar ve sorun giderme: [DEPLOY.en.md](../../../DEPLOY.en.md).
 <details>
 <summary><b>Seçenek 2: Herhangi bir VPS üzerinde Docker (klonlama gerekmez)</b></summary>
 
-> 🛒 **Bir VPS'e mi ihtiyacınız var?** Bir [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS) bu seçeneği de çalıştırır.
+> 🛒 **Bir VPS'e mi ihtiyacınız var?** Bir [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=30WKIENPHJLK) bu seçeneği de çalıştırır.
 
 ```bash
 # Docker gerekir (yok mu?  curl -fsSL https://get.docker.com | sh)
 mkdir javis && cd javis
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/docker-compose.yml
 
 docker compose run --rm javis claude auth login --claudeai   # Claude'a bir kez giriş yapın (isteğe bağlı)
 docker compose up -d                                          # imajı çekin ve çalıştırın
@@ -311,7 +311,7 @@ Alan adı olmadan uzaktan erişim: `docker compose --profile tunnel up -d`, ard�
 <summary><b>Seçenek 3: Linux veya macOS, Docker yok</b></summary>
 
 ```bash
-git clone https://git.javisos.com/javis-os.git javis && cd javis
+git clone https://github.com/pegasus3009/cbcc-os.git javis && cd javis
 chmod +x install.sh && ./install.sh
 ```
 
@@ -325,7 +325,7 @@ Betik Python'ı, Node'u ve CLI beyinlerini kurar, bir venv oluşturur, açılı�
 <summary><b>Seçenek 4: Windows (kişisel makine)</b></summary>
 
 ```powershell
-git clone https://git.javisos.com/javis-os.git javis; cd javis
+git clone https://github.com/pegasus3009/cbcc-os.git javis; cd javis
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 

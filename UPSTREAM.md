@@ -24,7 +24,7 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `server/packs_store.py` | `STORE_MAC_DINH` trỏ sang `pegasus3009/cbcc-store`; `LEGACY_STORE_URLS` gồm cả địa chỉ kho mới của Javis | Kho cài đặt mặc định là Civi Store |
 | `system/mcp-catalog.json` | Zalo: `default_perm` `full` → `readonly`, sửa câu cảnh báo | An toàn công vụ: không tự gửi tin |
 | `tests/python/test_kho_goi.py` | Kiểm tra kho mặc định là `cbcc-store` | Đi theo thay đổi trên |
-| `README.md` | Thêm khối giới thiệu CBCC OS ở đầu, giữ nguyên phần còn lại | |
+| `README.md`, `docs/i18n/vi/README.md`, `QUICKSTART*.md`, `DEPLOY*.md` | Khối giới thiệu CBCC OS ở đầu README; đổi tên Javis → CBCC OS / Civi trong lời văn (giữ nguyên mã, biến `JAVIS_*`, đường dẫn, phần ghi công và ủng hộ tác giả Javis); lệnh cài, file compose, `git clone` trỏ về kho `pegasus3009/cbcc-os`; link Hostinger dùng mã giới thiệu của CBCC. Khi đồng bộ: giữ bản CBCC, chép tay phần hướng dẫn mới nếu có | |
 | `server/main.py` | `GITHUB_REPO` → `pegasus3009/cbcc-os`; `RELEASE_RAW` → raw GitHub của CBCC (Javis: `git.javisos.com`) | Kiểm tra bản mới, đọc nhật ký từ repo CBCC |
 | `server/deploy_info.py` | `OFFICIAL_IMAGE` → `ghcr.io/pegasus3009/cbcc-os`; không gợi ý "chuyển image" cho máy chạy image CBCC | Máy CBCC không bao giờ bị dẫn sang image Javis (không có rào công vụ) |
 | `docker-compose.yml`, `docker-compose.hostinger.yml`, `docker-compose.build.yml`, `docker-compose.multi.yml`, `Dockerfile` | Image và nhãn nguồn trỏ về `ghcr.io/pegasus3009/cbcc-os` | Cùng lý do (trước 0.697 compose còn trỏ nhầm image Javis) |
