@@ -126,6 +126,7 @@ check("tests/run.py gives tests no live state folder and no admin password",
 # ============================================================
 st = status()
 check("fresh install: needs setup, not locked", st.get("needs_setup") is True and st.get("setup_locked") is False, st)
+check("fresh install asks no activation code by default (2026-12-14)", st.get("activation_required") is False, st)
 r = remote.post("/auth/setup", data={"username": "chu", "password": PW}, headers=via_cloudflare("198.51.100.7"))
 check("fresh install: the first account is created from a browser through Cloudflare", r.json().get("ok") is True,
       r.text)

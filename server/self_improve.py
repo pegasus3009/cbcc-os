@@ -71,6 +71,7 @@ from claude_cli import claude_engine, cancel_all, _empty_mcp_file
 import aux_engine   # engine viec nen theo model phu nguoi dung chon
 import job_scorecard
 import turn_context
+import verify_rubric   # the six criteria of every independent check (after Harness2)
 import memory_control   # #1165: background writers are not stamped with a chat source
 import channel_context   # bóc khối JAVIS_* trước khi báo Telegram - kênh chữ, không phải web
 
@@ -358,6 +359,7 @@ class LoopFeature:
             "max_runs_per_day": maxr,
             # owner_chat = chat_id người YÊU CẦU loop (để báo về đúng người). Rỗng = web → ID đầu.
             "owner_chat": str(fm.get("owner_chat", "") or "").strip(),
+            "origin_chat": str(fm.get("origin_chat") or "").strip(),
             # 0.429.0: the chatbot whose turn created the loop ("" = the owner or Javis Core), for the Tasks page.
             "bot_id": str(fm.get("bot_id", "") or "").strip(),
             # the Partners-page assistant this loop runs as ("" = Javis), set when a partner chat made it.
@@ -421,6 +423,8 @@ class LoopFeature:
             fm["ambient_mcp"] = True
         if loop.get("bot_id"):   # 0.429.0: keep which chatbot made it across edits and toggles
             fm["bot_id"] = loop["bot_id"]
+        if loop.get("origin_chat"):
+            fm["origin_chat"] = loop["origin_chat"]
         if loop.get("agent"):    # same for the assistant it runs as
             fm["agent"] = loop["agent"]
         y = yaml.safe_dump(fm, allow_unicode=True, sort_keys=False, default_flow_style=False, width=1000).strip()
@@ -971,7 +975,11 @@ class LoopFeature:
                     with job_scorecard.run(f"loop:{slug}@{brain}", "loop", str(loop.get("name") or slug)[:80]):
                         # A loop is background work, never the owner's chat, even when "Run now" starts it from the
                         # dashboard: owner-only tools such as the Mine tab read the turn (29/11/2026).
-                        tok = turn_context.bind(turn_context.make("loop"))
+                        _turn = turn_context.make("loop")
+                        _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the loop ran in
+                        _turn.update(assistant=loop.get("agent", ""), job_chat=loop.get("owner_chat", ""),
+                                     origin_chat=loop.get("origin_chat", ""))
+                        tok = turn_context.bind(_turn)
                         try:
                             return await self._run_cycle_inner(brain, slug, loop, reason)
                         finally:
@@ -1048,6 +1056,10 @@ class LoopFeature:
                     kw = {}
                     if _accepts(self.deps.report, "brain"):
                         kw = {"brain": vault_root, "dedup": f"loop:{vault_root}:{slug}:{patch['last_run']}"}
+                    # #2184: a JAVIS_ASK / JAVIS_CARD buttons block becomes tap buttons on the owner's Telegram.
+                    btns = channel_context.reply_buttons("\n\n".join(parts))
+                    if btns and _accepts(self.deps.report, "buttons"):
+                        kw["buttons"] = btns
                     asyncio.create_task(self.deps.report(
                         loop.get("owner_chat", ""),
                         channel_context.strip_control_blocks("\n\n".join(parts)),
@@ -1147,32 +1159,11 @@ class LoopFeature:
         verify_line, verify_failed = "", False
         if mode in ("auto", "full") and summary and not summary.startswith("Lỗi:") \
                 and "không có việc mới" not in summary.lower():
-            # Kiểm chứng độc lập: giả định kết quả SAI, kiểm tra thực tế
-            vcli = self._make_cli(loop, cwd, "Bạn là người KIỂM CHỨNG độc lập, giả định kết quả vừa rồi SAI.",
-                                  for_verify=True, brain=brain)
+            # Independent, read-only check of the round against the six criteria (verify_rubric.py) and this loop's focus.
+            vcli = self._make_cli(loop, cwd, verify_rubric.LOOP_VERIFIER_ROLE, for_verify=True, brain=brain)
             if vcli is not None:
-                if loop["tools_profile"] == "code":
-                    criteria = ("thay đổi có đúng mục tiêu không, diff có NHỎ không (dưới ~80 dòng), có phá API hiện có "
-                                "không; BẮT BUỘC chạy `python -m py_compile <file .py đã sửa>` và `node --check "
-                                "<file .js đã sửa>` cho từng file bị đổi - tất cả phải sạch mới được pass")
-                elif goal == "business":
-                    criteria = ("đề xuất/hành động có BÁM số liệu thật không, có khả thi/đủ cụ thể không, có bịa số không")
-                elif goal == "brain":
-                    criteria = "thay đổi có đúng quy ước Wiki không, có bịa/thiếu citation không, có làm hỏng link không"
-                else:
-                    criteria = "kết quả có đúng mục tiêu không, có hợp lý/khả thi không, có bịa hay làm hỏng file nào không"
-                # mode full = chủ cho toàn quyền → CHỈ kiểm 'đúng phạm vi', KHÔNG fail vì có hành động ghi ra ngoài.
-                if mode == "full":
-                    criteria += ("; đây là loop TOÀN QUYỀN nên hành động thật ra ngoài LÀ ĐƯỢC PHÉP - chỉ FAIL nếu "
-                                 "làm SAI/QUÁ phạm vi nhiệm vụ, gây hại rõ ràng, hoặc thao tác thứ ngoài ý định")
-                elif loop["tools_profile"] != "code":
-                    criteria += ("; và TUYỆT ĐỐI KHÔNG có hành động tiền/đơn/quảng cáo/đăng bài/gửi tin qua MCP "
-                                 "(chỉ được đọc dữ liệu) - nếu có thì FAIL ngay")
-                vprompt = (
-                    "Một vòng tự cải thiện vừa chạy. Kết quả của nó:\n" + summary + "\n\n"
-                    f"Kiểm tra thực tế (đọc lại file liên quan): {criteria}. "
-                    'CHỈ trả JSON 1 dòng: {"pass":true|false,"reason":"ngắn gọn"}.'
-                )
+                focus = verify_rubric.loop_focus(loop["tools_profile"], goal, mode)
+                vprompt = verify_rubric.loop_verifier(summary, focus)
                 v_out = ""
                 async for ev in vcli.query(vprompt):
                     if ev["type"] == "final":
@@ -1308,6 +1299,7 @@ class LoopFeature:
                 "owner_chat": (oc or "").strip(), "notify": nf, "body": body,
                 "bot_id": old["bot_id"] if old else "",
                 "agent": old["agent"] if old else "",
+                "origin_chat": old.get("origin_chat", "") if old else "",
             })
             self.register_brain(brain)
             return {"ok": True, "loop": self.loop_view(brain, loop)}

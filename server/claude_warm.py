@@ -222,6 +222,10 @@ def _base_parts(cli, opts) -> dict:
         # process would ever be reused (0.387.0). A sign-in or sign-out through Javis drops the Claude slots instead
         # (warm_pool.drop_kind in main's /claude/login* and /claude/logout).
         "strict_mcp": bool(getattr(opts, "strict_mcp_config", False)),
+        # #2252: CLI flags are read at start-up only, so turning Claude in Chrome on (`--chrome`) needs a new process.
+        # The prompt file's path changes every turn and is left out, like the prompt text.
+        "cli_flags": {k: v for k, v in (getattr(opts, "extra_args", None) or {}).items()
+                      if k != "append-system-prompt-file"},
     }
 
 
@@ -387,14 +391,19 @@ def resume_lost_event() -> dict:
 
 
 async def cold_query(cli, prompt) -> AsyncIterator[dict]:
-    """`cli.query`, with a lost thread reported by an exit code turned into the `resume_failed` event."""
+    """`cli.query`, with a lost thread reported by an exit code turned into the `resume_failed` event, and a full
+    thread after a tool ran not marked for a rerun (#2272, claude_thread_full.after_tools)."""
+    import claude_thread_full
     had = bool(getattr(cli, "session_id", None))
+    ran_tool = False
     async for ev in cli.query(prompt):
+        if ev.get("type") == "tool_call":
+            ran_tool = True
         if (had and ev.get("type") == "error" and not ev.get("resume_failed")
                 and resume_lost(ev.get("content"), getattr(cli, "_stderr_tail", ()))):
             cli.session_id = None
             ev = resume_lost_event()
-        yield ev
+        yield claude_thread_full.after_tools(ev, ran_tool)
 
 
 async def query(cli, prompt, key: str) -> AsyncIterator[dict]:
@@ -473,6 +482,7 @@ def _options_and_fingerprint(cli, own_prompt: bool = False):
 async def _query(cli, prompt, key: str, allow_warm: bool) -> AsyncIterator[dict]:
     import claude_bg_wait
     import claude_sdk_engine as eng
+    import claude_thread_full
     import localefmt
     import turn_context
     from claude_agent_sdk import ResultMessage
@@ -513,8 +523,10 @@ async def _query(cli, prompt, key: str, allow_warm: bool) -> AsyncIterator[dict]
     completion = eng._CompletionWatch(RESULT_IDLE if getattr(opts, "include_hook_events", False) else None)
     started = time.time()
     tools_running = 0
+    ran_tool = False
     got_any = False
     auth_race = False
+    mcp_broken = False         # 2026-12-17: `init` showed a Javis MCP server not connected (claude_mcp_check)
     clean = False              # the turn reached its ResultMessage: the client is in a known state
     linger = False             # the turn ended while Claude Code's background tasks still run: keep them alive
     sysprompt_text = cli.system_prompt if not cli.system_prompt_raw else None
@@ -630,13 +642,18 @@ async def _query(cli, prompt, key: str, allow_warm: bool) -> AsyncIterator[dict]
             for ev in events:
                 if ev.get("auth_refresh_race") or ev.get("dua_token"):
                     auth_race = True   # another process spent the refresh token: a new process reads the fresh file
+                if ev["type"] == "mcp_missing":
+                    # Not kept for the next turn: the next message starts a process that connects everything again
+                    # (an in-process server that failed is not known to recover by itself, see claude_mcp_check).
+                    mcp_broken = True
                 if ev["type"] == "tool_call":
                     tools_running += 1
+                    ran_tool = True
                 elif ev["type"] == "tool_result":
                     tools_running = max(0, tools_running - 1)
                 elif ev.get("resume_failed"):
                     cli.session_id = None
-                yield bg.merge(ev)
+                yield bg.merge(claude_thread_full.after_tools(ev, ran_tool))   # #2272
             completion.observe(msg, tools_running, loop.time())
             if isinstance(msg, ResultMessage) and bg.keep_going(msg, completion, loop.time()):
                 agen = client.receive_response().__aiter__()
@@ -644,7 +661,7 @@ async def _query(cli, prompt, key: str, allow_warm: bool) -> AsyncIterator[dict]
             if isinstance(msg, ResultMessage):
                 # Reusable only in a known state: a good result, nothing still running in the background.
                 clean = (not getattr(msg, "is_error", False) and bool(cli.session_id) and not auth_race
-                         and not completion.tasks and not completion.untracked_work)
+                         and not mcp_broken and not completion.tasks and not completion.untracked_work)
                 linger = bool(completion.tasks) and not getattr(msg, "is_error", False)
                 break
     except _WarmStartFailed:

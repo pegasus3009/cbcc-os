@@ -230,7 +230,7 @@ for _t in ('"Bash"', '"WebFetch"', '"WebSearch"', '"Task"', '"Read"', '"Write"',
     check(f"LỚP 2 gồm {_t}", _t in _SRC[_SRC.index("BOT_CAM_NATIVE = ["):
                                         _SRC.index("BOT_CAM_NATIVE = [") + 400])
 check("LỚP 3: config hub mang brain CỦA BOT, nên tool file bị _safe_path khoá đúng brain đó",
-      "mcp_hub.claude_config_path(mode, vault_root=vault, bot=True)" in _ham_sub)
+      "mcp_hub.claude_config_path(mode, vault_root=vault, bot=True, bearer=turn_key)" in _ham_sub)
 check("LỚP 5 (0.77.0): config hub đánh dấu là bot, và tool chỉ-của-chủ bị chặn thêm ở disallowed_tools",
       "bot=True" in _ham_sub and "mcp_hub.OWNER_ONLY_TOOLS" in _ham_sub)
 check("LỚP 4: strict, nên bot không thấy MCP ambient của máy chủ",
@@ -271,7 +271,8 @@ _goi = []
 
 
 def _stream_gia(prov, key, model, messages, reasoning="off"):
-    _goi.append({"prov": prov, "messages": [dict(m) for m in messages], "reasoning": reasoning})
+    _goi.append({"prov": prov, "messages": [dict(m) for m in messages], "reasoning": reasoning,
+                 "bot_turn": main._AGY_BOT_TURN.get()})
 
     async def _gen():
         yield {"type": "text", "content": "Chào anh chị."}
@@ -299,6 +300,11 @@ for prov, kind in [(d["id"], d["kind"]) for d in main.PROVIDER_DEFS]:
 
 check("cả tám bộ não đều trả lời được", all(isinstance(v, dict) and v["text"] for v in ket.values()))
 check("cả tám đều đi qua đúng một đường", len(_goi) == len(main.PROVIDER_DEFS))
+# Issue #2314: the turn runs inside the bot's scope, so Antigravity answers in its isolated ACP session
+# (`_antigravity_bot_stream`, test_agy_bot_isolated.py), and the scope ends with the turn.
+check("mọi lượt bot chạy trong phạm vi bot (Antigravity đi phiên cách ly)",
+      all(g["bot_turn"] == {"brain": "brain-bot", "tag": "bot:1"} for g in _goi))
+check("và phạm vi đó hết khi lượt bot xong", main._AGY_BOT_TURN.get() is None)
 check("KHÔNG con nào bị từ chối vì engine",
       not any("chưa chạy được" in v.get("text", "") for v in ket.values() if isinstance(v, dict)))
 

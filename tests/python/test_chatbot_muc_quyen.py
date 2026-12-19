@@ -219,6 +219,9 @@ main.openai_oauth.valid_creds = lambda: {"access_token": "tok", "account_id": "a
 # thật (đường mượn token OAuth đã gỡ - xem server/claude_auth.py). Giả ở đúng tầng đó. Rào an
 # toàn của nhánh này được canh riêng ở test_chatbot_cach_ly.py mục "bốn lớp".
 main._claude_sub_stream_tools = _lam_stream_co_tool("_claude_sub_stream_tools")
+# Antigravity (issue #2314): the bot's hub tools in an isolated `agy acp` session. Its layers are tested in
+# test_agy_bot_isolated.py; faked here at the same level as Claude Code's.
+main._antigravity_bot_stream = _lam_stream_co_tool("_antigravity_bot_stream")
 
 
 # Mức Toàn quyền đi ĐƯỜNG CỦA KÊNH ADMIN (0.85.3). Giả đúng các tầng của đường đó: engine API qua
@@ -322,7 +325,7 @@ for prov, kind in [(d["id"], d["kind"]) for d in main.PROVIDER_DEFS]:
     g = _goi[-1] if _goi else {}
     if not (g.get("duong") == "admin" and isinstance(r, dict) and r.get("text")):
         _le.append(prov)
-    elif "VAI CỦA BẠN TRONG CUỘC CHAT NÀY" not in (g.get("prompt") or ""):
+    elif not (g.get("prompt") or "").startswith(main.BOT_FULL_HEAD) or "YOUR ROLE IN THIS CHAT" not in (g.get("prompt") or ""):
         _le.append(prov + " (thiếu vai Agent)")
     elif str(g.get("brain") or "") not in ("brain-bot", str(main._brain_root("brain-bot"))):
         _le.append(prov + f" (sai brain: {g.get('brain')})")
@@ -334,6 +337,15 @@ _goi.clear()
 r = chay("openrouter", "api", {**BOT, "muc_quyen": "full", "_anh": ["/tmp/anh-khach.jpg"]})
 check("Toàn quyền: ảnh khách gửi tới engine dưới dạng đường dẫn để mở bằng công cụ",
       "/tmp/anh-khach.jpg" in str((_goi[-1] if _goi else {}).get("hoi")))
+# Issue #2264: a full-access bot's first "Xin chào" was answered as Javis greeting the owner. Its prompt now opens with
+# the bot's identity, and the message carries the customer label the narrow paths have had since #2071.
+_goi.clear()
+chay("openrouter", "api", {**BOT, "muc_quyen": "full"}, hoi="Xin chào")
+_g = _goi[-1] if _goi else {}
+check("#2264 Toàn quyền: tin của khách mang nhãn tin khách",
+      (main.chatbot_runtime.customer_label() + "\nXin chào") in str(_g.get("hoi")))
+check("#2264 Toàn quyền: prompt mở đầu bằng danh tính của bot, không phải Javis",
+      str(_g.get("prompt") or "").startswith(main.BOT_FULL_HEAD) and "You are not Javis here" in main.BOT_FULL_HEAD)
 
 # ============================================================
 # 5. Mức Được ghi: mọi bộ não có đường công cụ hẹp đều dùng được, hai CLI còn lại nói thật
@@ -341,10 +353,11 @@ check("Toàn quyền: ảnh khách gửi tới engine dưới dạng đường d
 # Đây là lời hứa gốc của Javis, và là chỗ dễ hụt nhất: `_api_stream_mcp` chỉ phục vụ sáu engine
 # API, nên copy nguyên nó sang là hai gói thuê bao lặng lẽ chạy không tool. Chủ đặt Toàn quyền,
 # bot vẫn lễ phép trả lời, và không làm gì cả.
-# Grok Build và Antigravity không có đường hẹp an toàn (CLI có lệnh máy riêng). Trước 0.85.3 chúng rơi
-# vào `anthropic_chat_with_mcp` với khoá sai, và section này vẫn XANH vì hàm đó bị giả thành công ở trên
-# - đúng cách lỗi chủ báo đã lọt qua. Giờ chúng được tách riêng và phải nói thật với chủ.
-_CLI_KHONG_HEP = ("grok-cli", "antigravity-cli")
+# Grok Build không có đường hẹp an toàn (CLI có lệnh máy riêng). Trước 0.85.3 nó rơi vào
+# `anthropic_chat_with_mcp` với khoá sai, và section này vẫn XANH vì hàm đó bị giả thành công ở trên
+# - đúng cách lỗi chủ báo đã lọt qua. Giờ nó được tách riêng và phải nói thật với chủ. Antigravity has a narrow
+# path since issue #2314 (`_antigravity_bot_stream`), so it joins the loop above.
+_CLI_KHONG_HEP = ("grok-cli",)
 _thieu = []
 for prov, kind in [(d["id"], d["kind"]) for d in main.PROVIDER_DEFS if d["id"] not in _CLI_KHONG_HEP]:
     _goi.clear()

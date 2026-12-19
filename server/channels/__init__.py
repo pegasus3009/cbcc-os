@@ -64,6 +64,15 @@ drawing elements (`_clean_svg`), so icons.js does not need to know them.
                                   missing or refused still gets its display name. A network icons.js already draws keeps
                                   its own logo and name, so a pack can never repaint a core network.
 
+Public comment threads from a pack channel (2026-12-15):
+    COMMENT_CHAT_PREFIX = "cmt:"  chats whose id starts with this prefix are public comment threads under a post, not
+                                  private chats: the inbox files them under Comments, draws the post card kept in
+                                  `metadata.post`, offers Reply on each comment, and gives them no customer profile.
+                                  Lowercase letters then ":" (2-9 characters). `gui` then also takes
+                                  `reply_comment={"id", "name"}` (the comment the owner pressed Reply on).
+    comment_note(chat_id) -> str  optional: the note a manual bot turn ("Reply for me") gets in such a thread, telling
+                                  the model its answer is public. The live channel sets `ghi_chu_dau` itself.
+
 Renaming a chat from the inbox (2026-11-27):
     RENAMES = {"group": "title", "private": "alias"}   which chats the platform lets Javis rename, and how: "title" is
                                   the chat's own name, the same for everyone (a Zalo or Telegram group); "alias" is the
@@ -182,7 +191,7 @@ def _nap() -> Dict[str, KenhSpec]:
         # Kênh nào có lớp vận chuyển thì gắn được bot. Từ 0.64.80 gồm cả kind "account" (Zalo cá
         # nhân): nó không có token nhưng tin đi vào qua vòng đọc của chính module, và bot trả lời
         # bằng `gui`. Cái khác nhau giữa hai loại là NGUỒN tài khoản (token ở kho tài khoản, hay
-        # kết nối ở trang Kết nối), xem `bot_token_ids`.
+        # kết nối ở trang Ứng dụng), xem `bot_token_ids`.
         nl["bot"] = spec.kind in ("bot", "account") and getattr(m, "Transport", None) is not None
         nl["ghi_theo_cong_tac"] = spec.kind == "account" and callable(getattr(m, "bat", None))
         nl["nhap_lich_su"] = callable(getattr(m, "nhap_lich_su", None))
@@ -345,7 +354,7 @@ def bot_ids() -> tuple:
 def bot_token_ids() -> tuple:
     """Kênh gắn được bot VÀ tài khoản là một token lưu ở kho tài khoản (Telegram, Zalo Bot).
 
-    Khác `bot_ids` ở đúng Zalo cá nhân: tài khoản của nó là kết nối ở trang Kết nối, không có
+    Khác `bot_ids` ở đúng Zalo cá nhân: tài khoản của nó là kết nối ở trang Ứng dụng, không có
     token để tạo/lưu, nên mọi đường "tạo tài khoản token" phải dùng danh sách này.
     """
     return tuple(k for k, s in _nap().items() if s.nl("bot") and s.kind == "bot")
@@ -419,7 +428,7 @@ def cho_giao_dien() -> List[dict]:
             # Step-by-step guide (0.436.1): {"vi": "<file in docs/>", "en": "<file in docs/en/>"}. The add-account
             # form links to it next to the token hint; a channel without one shows no link.
             "huong_dan": dict(getattr(_MOD.get(s.id), "GUIDE", None) or {}),
-            # The channel has its own card on the Connections page (Messenger, 0.436.2).
+            # The channel has its own card on the Apps page (Messenger, 0.436.2).
             "the_ket_noi": bool(getattr(_MOD.get(s.id), "CONNECT_CARD", False)),
             # Javis generates the account key and shows it once (internal API, 0.459.0): no token field, a Rotate button.
             "khoa_tu_sinh": bool(getattr(_MOD.get(s.id), "GENERATED_KEY", False)),
@@ -484,8 +493,8 @@ def _network_logos(m) -> List[dict]:
 # a GET. Option URLs must stay under /ext/ (plugin routes), so a declared form can never call a core route.
 # `options.network` names the item key holding the item's social network: an item on a network a core channel already
 # answers (`covered_networks`) is never picked by itself and asks for an acknowledgement when the owner picks it.
-# `options.open_connections` (2026-11-30): the select lists accounts already connected on the Connections page (a QR
-# sign-in, a saved API key), so the dashboard puts an Open Connections button beside it, the way the personal Zalo card
+# `options.open_connections` (2026-11-30): the select lists accounts already connected on the Apps page (a QR
+# sign-in, a saved API key), so the dashboard puts an Open Apps button beside it, the way the personal Zalo card
 # does: the owner adds or fixes the connection there instead of pasting its secret a second time.
 _FORM_KEY = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _FORM_URL = re.compile(r"^/ext/[a-z0-9][a-z0-9._-]{0,63}(/[A-Za-z0-9._-]+){1,4}$")
@@ -611,6 +620,47 @@ async def send_file(kenh: str, tk: dict, chat_id: str, path: str, caption: str =
     if kq and kq[0]:
         _delivered(chat_id, files=[str(path)])
     return kq
+
+
+_COMMENT_PREFIX_RE = re.compile(r"^[a-z]{1,8}:$")
+_CHANNEL_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+
+
+def comment_prefix(channel: str) -> str:
+    """The chat id prefix of a pack channel's public comment threads (`COMMENT_CHAT_PREFIX`), "" when it has none.
+
+    Only pack channels: Messenger and Threads keep their own rules in `conversations.is_comment_chat`."""
+    ch = str(channel or "")
+    s = spec(ch)
+    if not s or not s.pack:
+        return ""
+    p = str(getattr(_MOD.get(s.id), "COMMENT_CHAT_PREFIX", "") or "")
+    return p if _COMMENT_PREFIX_RE.match(p) else ""
+
+
+def comment_prefixes() -> Dict[str, str]:
+    """{channel id: comment prefix} of every loaded pack channel that declares one. Both parts match strict patterns
+    (lowercase letters, digits, "_" and one ":"), so callers may put them in SQL LIKE patterns."""
+    out = {}
+    for s in danh_sach():
+        p = comment_prefix(s.id)
+        if p and _CHANNEL_ID_RE.match(s.id):
+            out[s.id] = p
+    return out
+
+
+def comment_note(channel: str, chat_id: str) -> str:
+    """The note for a manual bot turn in a pack channel's comment thread (`comment_note`), "" when there is none."""
+    if not comment_prefix(channel) or not str(chat_id or "").startswith(comment_prefix(channel)):
+        return ""
+    fn = getattr(module(channel), "comment_note", None)
+    if not callable(fn):
+        return ""
+    try:
+        return str(fn(str(chat_id)) or "")[:2000]
+    except Exception as e:  # noqa: BLE001 - a broken note must not cost the owner the draft
+        print(f"[channels] comment note of {channel}: {type(e).__name__}: {e}", file=sys.stderr)
+        return ""
 
 
 def rename_kind(channel: str, chat_type: str) -> str:

@@ -17,8 +17,8 @@ Xem docs/dev/2026-08-bot-chuyen-trach-spec.md.
 from __future__ import annotations
 
 import json
+import json_store
 import kept
-import os
 import re
 import threading
 import time
@@ -58,7 +58,14 @@ _SLUG_CAM = re.compile(r"[/\\\x00-\x1f\x7f]")           # tách đường dẫn 
 # Zalo Bot group ids carry a "zgr-" prefix (e.g. "zgr-72749471121efb40a20f", #875, 0.379.0).
 # Without it here "Allow this group" returned OK while the id was silently dropped.
 # A WeChat follower is an OpenID: "o" then 27 letters, digits, "-" or "_" (e.g. "o6_bmjrPTlm6_2sgVt7hMZOPfL2M").
-_CHAT_ID_RE = re.compile(r"^(-?\d{1,20}|(?:zgr-)?[0-9a-fA-F]{8,40}|[CGDUW][A-Z0-9]{6,20}|o[0-9A-Za-z_-]{20,40})$")
+# A Pancake chat (Store pack javis.pancake-chat, #2256) is "<page id>_<customer id>": a Facebook page is digits
+# ("1234567890_24987361234567890"); other networks put a prefix from Pancake's page id table before the page
+# ("ttm_<page>_<base64 with + / =>" for TikTok). Only those prefixes pass, so a pasted name like "shop_ha_noi" does not,
+# and ".." never does, so an id can never climb out of a folder if one is ever used in a path.
+_PANCAKE_PREFIX = "waba|igo|tlb|ttm|tts|spo|lzd|pzl|web|ggl|th|wa|zl|tl|ln|yt|tt|tk|ml|ab|bk|em"
+_CHAT_ID_RE = re.compile(r"^(-?\d{1,20}|(?:zgr-)?[0-9a-fA-F]{8,40}|[CGDUW][A-Z0-9]{6,20}|o[0-9A-Za-z_-]{20,40}"
+                         r"|\d{5,25}_\d{5,25}"
+                         r"|(?!.*\.\.)(?:" + _PANCAKE_PREFIX + r")_[0-9A-Za-z.-][0-9A-Za-z_.-]{0,79}_[0-9A-Za-z+/=_.-]{6,110})$")
 
 # Kênh nhắn tin của bot. Trường này có từ 0.20.0 nhưng ghim cứng "telegram"; 0.26.5 cho nó
 # thành lựa chọn thật; 0.61.0 đọc từ SỔ ĐĂNG KÝ KÊNH (`channels`) thay vì chép ở đây: kênh nào
@@ -234,20 +241,9 @@ _TEXT = kept.Value(lambda: _read_text(), key=lambda: str(STORE_PATH), name="chat
 
 
 def _load() -> dict:
-    try:
-        text = _TEXT.get()
-        if text is None:
-            return {"version": 1, "bots": []}
-        d = json.loads(text)
-    except Exception:
-        # File hỏng (sửa tay, đĩa đầy giữa chừng): KHÔNG xoá, đổi tên để còn cứu, rồi bắt đầu lại.
-        # Mất danh sách bot đã đau, mất luôn bản gốc để dò thì không cứu được nữa.
-        try:
-            STORE_PATH.rename(STORE_PATH.with_suffix(".json.hong"))
-        except Exception:
-            pass
-        _TEXT.drop()
-        return {"version": 1, "bots": []}
+    # A broken file (hand edit, full disk mid-write) is moved aside, never deleted, so it can still be rescued.
+    # A read error (EMFILE...) is not a broken file: json_store keeps it and hands back the last good copy (#2505).
+    d = json_store.load(STORE_PATH, _TEXT.get, lambda: {"version": 1, "bots": []}, drop=_TEXT.drop)
     if not isinstance(d, dict) or not isinstance(d.get("bots"), list):
         return {"version": 1, "bots": []}
     if _di_tru(d):
@@ -276,10 +272,7 @@ def _di_tru(d: dict) -> bool:
 
 
 def _save(d: dict) -> None:
-    STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = STORE_PATH.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, STORE_PATH)   # ghi nguyên tử: mất điện giữa chừng không để lại file cụt
+    json_store.save(STORE_PATH, d)   # atomic: a power cut mid-write leaves no truncated file
     _TEXT.drop()
 
 
@@ -435,10 +428,14 @@ def turn_kind(meta: Optional[dict]) -> str:
     return "private" if ct == "private" else "group" if ct in GROUP_CHAT_TYPES else ""
 
 
+# Longest platform id an exception keeps. 64 was too short for a Pancake TikTok chat (about 80 chars, #2256).
+CHAT_ID_MAX = 200
+
+
 def _clean_ma(v: Any) -> str:
-    """A platform id (chat or channel account): trimmed, no whitespace, at most 64 chars; "" when unusable."""
+    """A platform id (chat or channel account): trimmed, no whitespace, at most CHAT_ID_MAX chars; "" when unusable."""
     s = str(v or "").strip()
-    return s if s and len(s) <= 64 and not any(c.isspace() for c in s) else ""
+    return s if s and len(s) <= CHAT_ID_MAX and not any(c.isspace() for c in s) else ""
 
 
 def parse_ngoai_le(v: Any) -> tuple[Optional[list], str]:
@@ -753,9 +750,11 @@ def skips_by_label(bot: dict, labels: Any) -> str:
 
 
 def parse_gio_truc(v: Any) -> tuple[Optional[dict], str]:
-    """Validate an active-hours value. Returns ({} for all day | {"tu", "den"}, "") or (None, error).
+    """Validate an active-hours value. Returns ({} for all day | {"tu", "den"[, "tz"]}, "") or (None, error).
 
-    Accepts a dict, a JSON string (what the dashboard form sends) or "08:00-02:00"."""
+    Accepts a dict, a JSON string (what the dashboard form sends) or "08:00-02:00". `tz` (owner, 2026-12-14) is the IANA
+    timezone the hours are read in, for a bot whose customers live elsewhere; absent or empty = the system timezone in
+    Settings, so a bot left on the default follows the owner when they change it there."""
     if isinstance(v, str):
         s = v.strip()
         if s.startswith("{"):
@@ -782,18 +781,29 @@ def parse_gio_truc(v: Any) -> tuple[Optional[dict], str]:
     if tu == den:
         return None, localefmt.chu("Giờ bắt đầu và giờ kết thúc trùng nhau. Để trống cả hai nếu bot trực cả ngày",
                                    "Start and end are the same. Leave both empty for a bot that answers all day")
-    return {"tu": tu, "den": den}, ""
+    out = {"tu": tu, "den": den}
+    tz_raw = str(v.get("tz") or "").strip()
+    if tz_raw:
+        zone = localefmt.valid_tz(tz_raw)
+        if not zone:
+            return None, localefmt.chu(f"Múi giờ {tz_raw} không có trong máy chủ", f"Timezone {tz_raw} is unknown to this server")
+        out["tz"] = zone
+    return out, ""
 
 
 def trong_gio_truc(gio: Any, luc=None) -> bool:
-    """Is `luc` (a datetime, default now in the configured timezone) inside the active hours `gio`?
+    """Is `luc` (a datetime, default now) inside the active hours `gio`, read in the bot's own timezone?
 
     No hours, or a stored value that no longer parses, means all day: that is how every bot behaved before
-    this field existed, and a broken record must not silence a bot the owner believes is running."""
+    this field existed, and a broken record must not silence a bot the owner believes is running. Hours without
+    a `tz` are read in the system timezone (Settings), as before that field existed."""
     g, loi = parse_gio_truc(gio)
     if loi or not g:
         return True
+    zone = localefmt.tz_of(g.get("tz") or "")
     luc = luc or localefmt.now()
+    if luc.tzinfo is not None:
+        luc = luc.astimezone(zone)
     phut = luc.hour * 60 + luc.minute
     tu = int(g["tu"][:2]) * 60 + int(g["tu"][3:])
     den = int(g["den"][:2]) * 60 + int(g["den"][3:])
@@ -1021,6 +1031,21 @@ def account_ids_of(b: dict) -> List[str]:
         if aid:
             out.append(str(aid))
     return out
+
+
+def brains_of_bots() -> tuple[Dict[str, str], Dict[str, str]]:
+    """`({bot id: brain}, {account id: brain of the bot serving it})` from the stored records, for the brain ownership of
+    channel accounts and chats (#2452). Read raw: no account lookup, so an account whose Zalo connection is switched off
+    for a while keeps its brain, and nothing on the Apps page is decrypted for it."""
+    with _lock:
+        bots = list(_load()["bots"])
+    by_bot, by_account = {}, {}
+    for b in bots:
+        br = str(b.get("brain") or "").strip()
+        by_bot[str(b.get("id") or "")] = br
+        for aid in account_ids_of(b):
+            by_account.setdefault(aid, br)
+    return by_bot, by_account
 
 
 def bots_using_account(account_id: str) -> List[Dict[str, Any]]:

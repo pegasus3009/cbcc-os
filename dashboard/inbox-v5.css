@@ -330,7 +330,9 @@
 .ib-ptab[data-tab="agent"][aria-selected="true"] { color: var(--ib-ai-ink); }
 .ht-info.ag-on, .ib-v5 .ht-info.ag-on { width: 420px; display: flex; flex-direction: column; overflow: hidden; }
 .ht-info.ag-on[hidden] { display: none; }
-.ag-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* `contain: strict` (2026-12-06, typing lagged): the panel always takes the size its column gives it, so it can be its
+   own layout and paint island; a keystroke in its box then never lays out or repaints the inbox beside it. */
+.ag-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; contain: strict; }
 .ag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--hairline); }
 .ag-ava { width: 38px; height: 38px; border-radius: 11px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   background: var(--ib-ai); color: #fff; }
@@ -413,6 +415,10 @@
   color: var(--text); font: inherit; font-size: 16px; }
 .ag-edit:focus { outline: none; border-color: color-mix(in srgb, var(--ib-ai) 55%, transparent); }
 .ag-edit:disabled { opacity: .7; }
+/* "Bot học câu này" on a reply card (2026-12-13), as on the inbox's own draft. */
+.ag-learn { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ib-ai-ink); cursor: pointer;
+  min-height: 44px; }
+.ag-learn input { width: 18px; height: 18px; margin: 0; accent-color: var(--ib-ai); cursor: pointer; }
 .ag-reply.sent { opacity: .62; box-shadow: none; }
 .ag-sent { display: flex; align-items: center; gap: 6px; color: var(--text2); font-size: 16px; font-weight: 600; }
 .ag-sent svg { width: 16px; height: 16px; flex: none; color: var(--green); }
@@ -434,19 +440,65 @@
   text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .ag-err { display: flex; gap: 7px; align-items: flex-start; color: var(--red); font-size: 16px; }
 .ag-err svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
-.ag-chips { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
-.ag-qc { padding: 4px 11px; min-height: 32px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ib-ai) 40%, transparent);
-  background: var(--bg2); color: var(--ib-ai-ink); font: inherit; font-size: 16px; cursor: pointer; white-space: nowrap; }
-.ag-qc:hover { background: var(--ib-ai-wash); }
-.ag-qc:disabled { opacity: 0.5; cursor: default; }
+/* Action cards (2026-12-13): a job for the agent, a reminder or a profile line, run only by the owner's click. */
+.ag-act { border-color: var(--info-line); }
+.ag-act .ag-card-h { color: var(--info-ink); }
+.ag-act .ag-q { background: var(--info-wash); }
+.ag-act .ag-edit:focus { border-color: var(--info-line); }
+.ag-act-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ag-act .ag-run { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
+.ag-act.done { box-shadow: none; }
+.ag-when { display: flex; flex-direction: column; gap: 4px; font-size: 16px; color: var(--text2); font-weight: 600; }
+.ag-when small { color: var(--text3); font-weight: 400; font-size: 16px; }
+.ag-act-when { box-sizing: border-box; width: 100%; max-width: 280px; min-height: 44px; padding: 6px 10px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 16px; font-weight: 400; }
+.ag-act-when:focus { outline: none; border-color: var(--accent); }
+.ag-level label:has(input[value="full"]:checked) { border-color: var(--warn-line); background: var(--warn-wash); }
+.ag-level input[value="full"] { accent-color: var(--warn-ink); }
+.ag-act-warn { padding: 7px 9px; border-radius: 9px; background: var(--warn-wash); color: var(--warn-ink); }
+.ag-act-hint { margin: 0; color: var(--warn-ink); font-size: 16px; }
 .ag-compose { flex: none; padding: 8px 14px 6px; }
 .ag-compose .ib-cbox { box-shadow: none; }
+/* The box grows with its text in CSS where the browser can (growTyping in inbox-agent-chat.js measures elsewhere). */
+@supports (field-sizing: content) { .ag-compose .ib-cin textarea { field-sizing: content; } }
 /* The box itself is the reply box's (.ib-v5 .ib-cin): same mic, same Send, same two lines on a phone. */
 /* Stop while the agent answers (2026-11-30): Send turns into the main chat's red, breathing stop button. */
 .ib-v5 .ib-cin .ag-send.is-stop { background: var(--red); border-color: var(--red); color: #fff; animation: stoppulse 1.3s ease-in-out infinite; }
 .ib-v5 .ib-cin .ag-send.is-stop svg { width: 14px; height: 14px; fill: currentColor; }
 .ib-v5 .ib-cin .ag-send.is-stop:disabled { opacity: .6; animation: none; }
 @media (prefers-reduced-motion: reduce) { .ib-v5 .ib-cin .ag-send.is-stop { animation: none; } }
+/* A message sent while the agent answered (2026-12-06): its status under it, as the main chat's .steer-note. */
+.ag-m.me.is-steer .ag-bub { opacity: .92; }
+.ag-steer-note { align-self: flex-end; max-width: 100%; color: var(--text3); font-size: 16px; text-align: right; margin-top: 2px; }
+/* Model and effort of this discussion (2026-12-06): two chips under the box, the main chat's popovers above them. */
+.ag-modes { position: relative; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.ag-modes[hidden] { display: none; }
+.ag-mode { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 32px; padding: 3px 10px;
+  border-radius: 999px; border: 1px solid var(--hairline); background: var(--bg2); color: var(--text2); font: inherit;
+  font-size: 16px; cursor: pointer; }
+.ag-mode:hover { background: var(--surface-2); color: var(--text); }
+.ag-mode.is-own { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); }
+.ag-mode svg { width: 15px; height: 15px; flex: none; }
+.ag-mode .ag-mode-c { width: 13px; height: 13px; opacity: .6; }
+.ag-mode-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ag-modes .mb-pop, .ag-modes .eff-pop { left: 0; bottom: calc(100% + 6px); width: min(340px, calc(100vw - 32px));
+  max-height: min(52vh, 420px); }
+/* 16px in the panel: readable on a phone, and an iPhone does not zoom into the search box. */
+.ag-modes .mb-item, .ag-modes .mb-search, .ag-modes .mb-follow { font-size: 16px; }
+.ag-modes .mb-empty, .ag-modes .mb-link { font-size: 16px; }
+.ag-modes .mb-prov { font-size: 16px; }
+.ag-eff-back { margin: 10px 0 0; }
+/* A call with the agent (2026-12-06): the Call chip at the end of the row, the main chat's call bar above the box. */
+.ag-modes .ag-call { margin-left: auto; }
+.ag-modes .ag-call[hidden] { display: none; }
+/* A narrow panel wraps the buttons under the status rather than cut the status to one letter. */
+.ag-callbar { margin: 8px 14px 0; font-size: 16px; flex-wrap: wrap; row-gap: 6px; justify-content: flex-end; }
+.ag-callbar .call-state { flex: 1 1 110px; }
+.ag-callbar .call-btn { font-size: 16px; padding: 5px 10px; min-height: 34px; }
+.ag-call-heard { flex: none; margin: 6px 14px 0; color: var(--text3); font-size: 16px; font-style: italic;
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ag-call-heard[hidden] { display: none; }
+@media (max-width: 900px) { .ag-mode { min-height: 36px; } .ag-modes .mb-item { padding: 9px 10px; } }
 .ag-stopped { align-self: flex-end; display: flex; align-items: center; gap: 6px; color: var(--text3); font-size: 16px; }
 .ag-stopped svg { width: 12px; height: 12px; flex: none; }
 /* Files: waiting above the box (the reply box's chips), and in the owner's sent message. */
@@ -467,16 +519,29 @@
 @media (max-width: 1200px) { .ib-v5 .ht-info.ag-on { width: min(440px, 100%); } }
 @media (max-width: 900px) {
   .ib-v5 .ht-info.ag-on { width: 100%; }
-  .ag-qc { min-height: 38px; }
-  .ag-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .ag-chips::-webkit-scrollbar { display: none; }
   /* Issue 2049 (2026-12-02): on a phone with the keyboard up, editing a draft left it a few lines high and hid its
-     Send and Copy buttons, because only the message list could shrink. While a draft is being edited the quick
-     chips, the composer and the footer step aside; they come back when the keyboard goes down. */
-  body.kb-open .ht-info.ag-on:has(.ag-edit:focus) .ag-chips,
+     Send and Copy buttons, because only the message list could shrink. While a draft is being edited the
+     composer and the footer step aside; they come back when the keyboard goes down. */
   body.kb-open .ht-info.ag-on:has(.ag-edit:focus) .ag-compose,
   body.kb-open .ht-info.ag-on:has(.ag-edit:focus) .ag-foot { display: none; }
   body.kb-open .ht-info.ag-on:has(.ag-edit:focus) .ag-head { padding-top: 6px; padding-bottom: 6px; }
+  /* Typing in the agent's box with the keyboard up (2026-12-10): the panel kept every row, so the box was pushed under
+     the keyboard and clipped, the caret sat in the clipped part, and iOS slid the whole page to find it (taps then land
+     beside their buttons). While the box has the focus (.is-typing, inbox-agent-chat.js) only the agent's name, the
+     messages and the box stay; the rest comes back when the keyboard goes down. */
+  body.kb-open .ht-info.ag-on:has(> .ag-pane.is-typing) > .ib-ih-tabs,
+  body.kb-open .ag-pane.is-typing .ag-ctx,
+  body.kb-open .ag-pane.is-typing .ag-modes,
+  body.kb-open .ag-pane.is-typing .ag-foot,
+  body.kb-open .ag-pane.is-typing .ag-head small,
+  body.kb-open .ag-pane.is-typing .ag-head .ag-swap,
+  body.kb-open .ag-pane.is-typing .ag-head .ag-ws,
+  body.kb-open .ag-pane.is-typing .ag-head .info-i { display: none; }
+  body.kb-open .ag-pane.is-typing .ag-head { padding-top: 6px; padding-bottom: 6px; }
+  body.kb-open .ag-pane.is-typing .ag-compose { padding-bottom: 8px; }
+  /* Every reply box of the page (the agent's and the customer's) stays a few lines high above the keyboard and scrolls
+     inside itself, so the caret is always on screen: 200px did not fit the part of the screen left over. */
+  body.kb-open .ib-v5 .ib-cin textarea { max-height: max(72px, calc(var(--vv-h, 100dvh) * 0.28)); }
 }
 @media (prefers-reduced-motion: reduce) { .ag-dots i { animation: none; opacity: 0.7; } }
 
