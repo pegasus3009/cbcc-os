@@ -82,7 +82,7 @@ check("the owner's bubble shows the files it carried", /filesSentHtml\(m\.files\
 const ps = fn(AG, "  function paintSend(id) {");
 check("while the agent answers, Send turns into Stop (square, red) and calls the stop route",
   /D\.ic\("square"\)/.test(ps) && /classList\.toggle\("is-stop", stop\)/.test(ps) &&
-  /if \(st\(c\.id\)\.busy\) stop\(c\); else send\(c, ta\.value\);/.test(AG) && /agent-chat\/stop", \{ method: "POST" \}/.test(AG) &&
+  /if \(st\(c\.id\)\.busy && !hasDraft\(c\.id\)\) stop\(c\); else send\(c, ta\.value\);/.test(AG) && /agent-chat\/stop", \{ method: "POST" \}/.test(AG) &&
   /\.ib-v5 \.ib-cin \.ag-send\.is-stop \{ background: var\(--red\);/.test(CSS));
 check("a stopped turn says so instead of showing an error", /b\.code === "stopped"/.test(AG) && /"ib\.ag_stopped"/.test(AG));
 check("the + and Stop labels exist in both languages",
@@ -99,13 +99,26 @@ check("Info lists this chat's own rules, each removed with its X",
   /'<div class="ib-sec ib-rules">/.test(CV) && /agent-chat\/rule", \{ method: "POST", body: fd\(\{ text: r\.text, action: "undo" \}\) \}\)/.test(CV));
 // The reply card (2026-11-30, second pass): edited in place, sent from the card, then kept faded with a Sent mark.
 const ph = fn(AG, "  function partHtml(part, i, mi, c) {");
-const sc = fn(AG, "  async function sendCard(c, mi, pi, text) {");
+const sc = fn(AG, "  async function sendCard(c, mi, pi, text, learn) {");
 check("the reply card is edited in place, what is typed kept per card across redraws",
   /<textarea class="ag-q ag-edit"/.test(ph) && /s0\.edits\[k\] != null \? s0\.edits\[k\] : part\.text/.test(ph) &&
   /st\(c\.id\)\.edits\[part\.key\] = ed\.value;/.test(AG));
 check("Send sends the words in the card with the card's key, not the agent's first version",
-  /var words = ed \? ed\.value : part\.text;/.test(AG) && /if \(b\.classList\.contains\("ag-sendc"\)\) sendCard\(c, mi, pi, words\);/.test(AG) &&
-  /D\.fd\(\{ text: words, key: part\.key \}\)/.test(sc));
+  /var words = ed \? ed\.value : part\.text;/.test(AG) &&
+  /if \(b\.classList\.contains\("ag-sendc"\)\) sendCard\(c, mi, pi, words, !!\(lc && lc\.checked\)\);/.test(AG) &&
+  /D\.fd\(\{ text: words, key: part\.key, learn: learn \? "1" : "" \}\)/.test(sc));
+// "Bot học câu này" on the card (2026-12-13), as on the inbox's own draft.
+check("the card has Bot học câu này, ticked by default, unticking kept per card across redraws",
+  /'<label class="ag-learn" title="' \+ D\.esc\(t\("ib\.dr_learn_t"\)\)/.test(ph) && /\(learnOff \? "" : " checked"\)/.test(ph) &&
+  /var learnOff = !!\(k && s0\.noLearn && s0\.noLearn\[k\]\);/.test(ph) && /st\(c\.id\)\.noLearn\[part\.key\] = true;/.test(AG) &&
+  /\.ag-learn \{ display: inline-flex;[^}]*min-height: 44px; \}/.test(CSS));
+check("after the send the notice says whether the bot learned it",
+  /if \(learn\) said \+= " " \+ t\(d\.learned \? "ib\.ag_learned" : "ib\.ag_not_learned"\);/.test(sc) &&
+  !!vi["ib.ag_learned"] && !!vi["ib.ag_not_learned"] && !!en["ib.ag_learned"] && !!en["ib.ag_not_learned"]);
+check("the panel's (i) says the agent only reads and the bot learns only what is saved or ticked",
+  vi["ib.ag_info"].includes("Agent chỉ đọc") && vi["ib.ag_info"].includes("Bot học câu này") &&
+  vi["ib.ag_info"].includes("bot không tự học gì") && !vi["ib.ag_info"].includes("tự học từ những cuộc bàn") &&
+  en["ib.ag_info"].includes("only reads") && en["ib.ag_info"].includes("Bot learns this"));
 check("one send at a time; a refusal reloads the discussion",
   /if \(!part \|\| !part\.key \|\| !words \|\| s\.sending\) return;/.test(sc) && /load\(c\);/.test(sc));
 check("once sent the card stays, faded, with the words that went out and a Sent mark",
@@ -176,6 +189,75 @@ check("the A.I.'s words go to the box it was asked from; another box showing mea
   !/if \(ta\) ta\.value = "";/.test(air));
 check("an older private message written into the thread is one line that opens the private chat",
   /data-cmt-open="/.test(rm) && !/'<div class="ht-priv"/.test(CV));
+
+// ---- sending more while the agent answers (2026-12-06, the main chat's rule) ----
+check("words or a file in the box turn Stop back into Send while the agent answers; an empty box brings Stop back",
+  /var more = !!s\.busy && !s\.stopping && hasDraft\(id\);/.test(ps) && /var stop = !!s\.busy && !more/.test(ps) &&
+  /"ib\.ag_steer_send"/.test(ps) && /if \(s\.busy\) paintSend\(c\.id\);/.test(AG) && /paintSend\(id\);\n  \}/.test(fn(AG, "  function paintAtts(id) {")));
+const sd = fn(AG, "  async function send(c, text, follow, spoken) {");
+check("Send while the agent answers goes to the work in progress, not a second turn",
+  /if \(s\.busy && !follow\) \{ steer\(c, text, spoken\); return; \}/.test(sd) &&
+  /fetch\("\/conversations\/" \+ c\.id \+ "\/agent-chat\/steer"/.test(fn(AG, "  async function steer(c, text, spoken) {")));
+check("its bubble says what became of it: read, run next, being done, or dropped by Stop",
+  /ev\.type === "steer_read" \|\| ev\.type === "steer_turn"/.test(sd) && /steerState\(s, b\.dropped, "dropped"\);/.test(sd) &&
+  /'<div class="ag-steer-note">'/.test(AG) && /\.ag-steer-note \{/.test(CSS));
+check("an answer the server gives before running what was sent meanwhile is drawn above those messages",
+  /if \(ev\.type === "answer" && ev\.body && ev\.body\.message\) \{ placeAnswer\(s, ev\.body\.message\);/.test(sd) &&
+  /\["sent", "live", "after"\]\.indexOf\(m\.steer\.state\) < 0/.test(fn(AG, "  function placeAnswer(s, msg) {")));
+check("sent in the moment the answer ended: it goes next as its own message, never lost",
+  /s\.later\.push\(m\);/.test(AG) && /send\(c, later\.map\(function \(m\) \{ return m\.steer\.body; \}\)\.join\("\\n\\n"\), later\);/.test(sd));
+const sk = ["ib.ag_steer_send", "ib.ag_steer_sent", "ib.ag_steer_live", "ib.ag_steer_after", "ib.ag_steer_read", "ib.ag_steer_turn",
+  "ib.ag_steer_dropped", "ib.ag_steer_failed"];
+check("the send-more words in both languages", sk.every((k) => vi[k] && en[k]), sk.filter((k) => !vi[k] || !en[k]).join(","));
+
+// ---- typing (2026-12-06: the box lagged) ----
+check("typing measures nothing per key: CSS field-sizing where the browser has it, one read per frame elsewhere",
+  /CSS\.supports\("field-sizing", "content"\)/.test(AG) && /ta\.oninput = function \(\) \{ s\.typed = ta\.value; growTyping\(ta\);/.test(AG) &&
+  /@supports \(field-sizing: content\) \{ \.ag-compose \.ib-cin textarea \{ field-sizing: content; \} \}/.test(CSS));
+check("the panel is its own layout island, so a keystroke never lays out the inbox beside it",
+  /\.ag-pane \{[^}]*contain: strict;/.test(CSS));
+
+// ---- model and effort of this discussion (2026-12-06, the main chat's chips) ----
+check("two chips under the box open the main chat's own model list and effort slider, not a copy of them",
+  /'<div class="ag-modes" hidden>'/.test(AG) && /window\.JavisModelList\.render\(o\)/.test(fn(AG, "  function openModel(c) {")) &&
+  /E\.mount\(body, \{/.test(fn(AG, "  function openEffort(c) {")) && /\.ag-modes \{/.test(CSS));
+const sm = fn(AG, "  async function setMode(c, change) {");
+check("a pick goes to this discussion only, and an empty pick follows the agent again",
+  /"\/conversations\/" \+ c\.id \+ "\/agent-chat\/mode"/.test(sm) && /back\.push\("model"\)/.test(sm) &&
+  /back\.push\("effort"\)/.test(sm) && /body\.follow = back\.join\(","\)/.test(sm));
+check("the slider saves the level it rests on, not every stop it passes while dragged",
+  /me\.timer = setTimeout\(me\.flush, 350\);/.test(fn(AG, "  function openEffort(c) {")));
+check("the chips read 16px in the panel (the search box too: an iPhone zooms into a smaller one)",
+  /\.ag-mode \{[^}]*font-size: 16px;/.test(CSS) && /\.ag-modes \.mb-item, \.ag-modes \.mb-search, \.ag-modes \.mb-follow \{ font-size: 16px; \}/.test(CSS));
+const mk = ["ib.ag_mode_model", "ib.ag_mode_eff", "ib.ag_mode_model_agent", "ib.ag_mode_model_own", "ib.ag_mode_eff_agent",
+  "ib.ag_mode_eff_own", "ib.ag_mode_follow", "ib.ag_mode_follow_eff", "ib.ag_mode_failed"];
+check("the chip words in both languages", mk.every((k) => vi[k] && en[k]), mk.filter((k) => !vi[k] || !en[k]).join(","));
+
+// ---- a call with the agent (2026-12-06) ----
+const APP = read("dashboard/app.js");
+const cs = fn(AG, "  function callStart(c) {");
+check("Call talks hands-free with the agent: the owner's own voice settings, the main chat's call ended first",
+  /'<button type="button" class="ag-mode ag-call"/.test(AG) && /new Voice\(\{/.test(cs) && /if \(main\) \{ try \{ main\.click\(\); \}/.test(cs) &&
+  /window\.JavisVoiceMode\.voice/.test(cs) && /window\.JavisVoiceMode = \{ refresh: napCaiDatGiong, get: \(\) => voiceMode, voice \};/.test(APP));
+check("the mic opens inside the tap (an iPhone allows it only there), the screen stays awake",
+  /v\.startListening\(false\);/.test(cs) && /JavisScreenAwake\.hold\(\)/.test(cs));
+check("a finished sentence is sent as the owner's message, and while the agent works it reaches the work in progress",
+  /send\(callConv\(me\.id\), words, null, true\);/.test(cs) && /if \(s\.busy && !follow\) \{ steer\(c, text, spoken\); return; \}/.test(AG));
+check("a spoken message leaves what is typed in the box and the waiting files alone",
+  /if \(!follow && !spoken\) \{/.test(fn(AG, "  async function send(c, text, follow, spoken) {")) &&
+  /var atts = spoken \? \[\] :/.test(fn(AG, "  async function steer(c, text, spoken) {")));
+check("the answer is read aloud (proposed messages and rules said as such), a failure is said too, then it listens again",
+  /callAnswer\(s\.id, msg\);/.test(fn(AG, "  function placeAnswer(s, msg) {")) && /callAnswer\(c\.id, null, s\.err\);/.test(AG) &&
+  /"ib\.ag_call_reply"/.test(fn(AG, "  function spokenOf(msg) {")) && /listenSoon\(me, 250\);/.test(cs));
+check("one mic at a time: a call in the main chat ends this one first (capture phase), leaving the panel hangs up",
+  /document\.addEventListener\("click", function \(e\) \{\s*if \(CALL && [^}]*closest\("#voiceBtn"\)\) callEnd\(\);\s*\}, true\);/.test(AG) &&
+  /classList\.contains\("in-call"\)/.test(fn(AG, "  function mainCallBtn() {")) && /if \(me\.gone >= 2\) \{ callEnd\(\); return; \}/.test(cs));
+check("app.js, loaded when the app opens, only exposes its voice: no call code there", !/JavisMainVoice|javis:main-call/.test(APP + AG));
+check("the call bar is the main chat's, readable at 16px, wrapping on a phone instead of cutting its status",
+  /'<div class="call-bar ag-callbar" hidden><\/div>/.test(AG) && /\.ag-callbar \{[^}]*font-size: 16px;[^}]*flex-wrap: wrap;/.test(CSS));
+const ck = ["ib.ag_call", "ib.ag_call_title", "ib.ag_call_thinking", "ib.ag_call_speaking", "ib.ag_call_cut", "ib.ag_call_reply",
+  "ib.ag_call_rule", "ib.ag_call_err", "ib.ag_call_unsupported", "ib.ag_call_mic", "ib.ag_call_busy_mic"];
+check("the call words in both languages", ck.every((k) => vi[k] && en[k]), ck.filter((k) => !vi[k] || !en[k]).join(","));
 
 // ---- words ----
 const keys = ["ib.ag_tab", "ib.ag_open", "ib.ag_info", "ib.ag_send", "ib.ag_sent", "ib.ag_sent_took", "ib.ag_edit", "ib.ag_save", "ib.ag_all", "ib.ag_one", "ht.cmt_reply",

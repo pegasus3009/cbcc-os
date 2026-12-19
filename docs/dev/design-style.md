@@ -113,8 +113,8 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Màu chỉ lấy từ biến của `dashboard/style.css`,** không viết mã màu trần (`tests/python/test_theme_tokens.py`). Màu
   chính:
   - cam nhấn `--accent`: #e85d1f khi sáng, #ff7a3c khi tối;
-  - nền cam đặc dưới chữ trắng `--accent-solid`: #c2410c khi sáng;
-  - tím phụ `--accent2`.
+  - nền cam đặc dưới chữ trắng `--accent-solid`: #c2410c khi sáng. Đây là màu của nút chính toàn app (`.s-btn`, 13/12);
+  - tím phụ `--accent2`: không dùng cho nút chính, chỉ mang nghĩa AI trong hòm thư và tin từ Javis.
 - **Nút phải thấy rõ:** có viền, đạt chuẩn tương phản AA, không mờ (25/10). Nút đứng cạnh ô nhập cao bằng
   ô đó (`--ctl-h`).
 - **Màu theo trạng thái:**
@@ -140,6 +140,10 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Bo góc lồng nhau phải song song:** góc trong bằng góc ngoài trừ khoảng đệm. Không bo quá tròn trên điện thoại. Khung
   chat và thẻ lớn bo 24px.
 - **Khoảng cách đều,** không có gì dính sát vào chữ (05/11).
+- **Một dịch vụ có hai cách nối thì vẫn là một khối** (14/12): bảng nối chỉ có một nút chính cho cách dùng được cho
+  hầu hết mọi việc, cách còn lại là một dòng phụ ngay dưới, ghi rõ khi nào mới cần (Cloudflare: đăng nhập web là nút
+  chính, API key chỉ cần khi deploy Wrangler). Hai hàng ngang nhau đọc thành hai dịch vụ và người dùng phải tự đoán
+  chọn cái nào. Khai cách chính ở `GROUP_META.<nhóm>.primary` trong `console-apps.js`.
 - **Hàng tóm tắt chỉ hiện con số;** chi tiết mở trong popup. Danh sách dài thì mỗi trang 20 mục, có ô tìm.
 - **Ảnh, file, link của một cuộc chat làm như Zalo** (19/11: file và link trong nhóm cần phân trang, theo kiểu
   Zalo): bảng Thông tin chỉ hiện vài mục mới nhất (6 ảnh, 3 file,
@@ -175,6 +179,17 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Bàn với cộng sự ngay cạnh việc đang làm** (30/11, trang Hội thoại: chuyển sang chat với cộng sự
   ngay trong trang). Cột phải có hai tab ở chỗ tiêu đề cũ (Thông tin, Bàn với Agent) và một nút mở nhanh ở đầu cuộc chat; tab
   chat rộng hơn tab thông tin. Thứ Agent đề xuất (tin gửi khách, bài học) là thẻ có nút, người bấm vẫn là chủ.
+- **Danh sách tài khoản dùng MỘT khuôn dòng cho mọi số lượng** (14/12, trang Ứng dụng, phần đã kết nối: một dịch vụ nối vài chục
+  tài khoản thì đám chip tràn cả màn hình). 3, 12 hay 42 tài khoản đều là cùng một kiểu dòng: chấm trạng thái, tên,
+  quyền, nút "...". Không đổi bố cục theo ngưỡng số lượng. Thẻ hiện 5 dòng đầu và một nút "Xem tất cả"; dòng cần
+  xử lý luôn lên đầu và không bao giờ bị gập; dòng đang tích cũng luôn hiện, để thao tác hàng loạt không chạm vào
+  dòng không nhìn thấy. Không chia nhóm tài khoản, không ô tìm riêng trong thẻ, không phân trang, không popup quản
+  lý riêng: ô tìm của trang lo việc tìm. Mẫu ở `dashboard/connect-accounts.js`, `accPlan` và `accRow`.
+- **Ô tích hiện sẵn từ hai mục trở lên** (14/12, cùng trang). Không có nút bật chế độ "chọn nhiều": một mục thì
+  không có ô tích, từ hai mục thì mỗi dòng có ô tích ngay. Tích xong mới hiện thanh thao tác chung (đổi quyền,
+  tạm dừng, xoá) ở chân thẻ; trên điện thoại thanh này chia hai dòng, nút có chữ.
+- **Trên điện thoại, thông tin phụ của một dòng nằm dưới tên** (14/12), không chen thêm cột. Dòng danh sách chỉ
+  còn ô tích, chấm, tên và nút "..."; quyền và trạng thái là dòng chữ nhỏ bên dưới.
 - **Đặt chỗ theo việc:** thứ bấm nhiều ở trên, thứ nguy hiểm ở cuối. Khung viết bài, khung bình luận ghim ở chỗ dễ với.
 
 ## 6. Nút, icon, điều khiển
@@ -191,8 +206,16 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Danh sách:**
   - nút X để bỏ một mục;
   - kéo để đổi chỗ;
-  - không có mũi tên lên xuống;
+  - không có mũi tên lên xuống (ngoại lệ 17/12: hộp Sắp xếp dùng chung, `reorder-dialog.js`, giữ cả tay cầm kéo
+    lẫn hai nút mũi tên 48px, vì hộp đó có cả hai từ trước và màn Sắp xếp menu của tài khoản phải bấm được trên điện
+    thoại);
   - không có nút mắt ẩn hiện.
+- **Quyền ghi rõ trên từng dòng, bằng chữ có màu cảnh báo, không đóng khung** (14/12, trang Ứng dụng). Mỗi tài khoản
+  hiện mức quyền của nó là chữ kèm icon khiên, không phải một viên có viền. Màu theo mức rủi ro: Toàn quyền đỏ,
+  Ghi nháp cam, Chỉ đọc xanh dương. Không giấu quyền vào menu, kể cả trên điện thoại.
+- **Việc cần sửa của một dòng là link chữ, không phải nút có khung** (14/12). "Kết nối lại" hay "Đăng nhập" đứng
+  ngay cạnh lý do ("Hết phiên đăng nhập"), chữ gạch chân màu cảnh báo. Nút có viền đỏ lặp lại ở nhiều dòng làm
+  danh sách nặng và thô.
 - **Danh sách chọn nhiều mục, chống bấm nhầm (21/11, bảng chọn repo):** thao tác phải khó chọn nhầm.
   Mục đã chọn là một dòng KHÔNG bấm được, chỉ nút X ở cuối dòng mới bỏ; mục chưa chọn có dấu cộng, chạm một lần
   là thêm. Không dùng kiểu "chạm cả dòng để bật tắt dấu tích": dấu tích trông như chọn một, và một lần chạm lạc là mất
@@ -200,10 +223,15 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Ô chọn không bao giờ chọn sẵn một người hay một mục** (28/11, Ngoại lệ theo cuộc chat của form bot: không
   được chọn nhầm, ô tìm phải dễ dùng). Bỏ kiểu hộp thả xuống
   luôn hiện sẵn dòng đầu cạnh nút Thêm: nhìn như đã chọn rồi, bấm Thêm là thêm nhầm. Thay bằng nút "+ Thêm ..." mở ô
-  tìm (chữ 16px, có icon kính lúp, nút X đóng, Esc đóng) và danh sách kết quả: mỗi dòng có chữ cái đầu, tên, một dòng
-  phụ (tài khoản khi có nhiều, lần nhắn gần nhất) và dấu cộng; chạm một lần là thêm rồi ô tìm tự đóng, dòng mới hiện ở
-  trên với viền màu nhấn. Ô tìm dùng `type="text"`, không `type="search"`: trình duyệt tự vẽ thêm một dấu X thứ hai.
-  Mẫu ở `chatbots.js`, `drawExcResults`.
+  tìm (chữ 16px, có icon kính lúp, nút X đóng, Esc đóng) và danh sách kết quả: mỗi dòng có chữ cái đầu, tên, dòng ID,
+  một dòng phụ (tài khoản khi có nhiều, lần nhắn gần nhất) và dấu cộng; chạm một lần là thêm rồi ô tìm tự đóng, dòng
+  mới hiện ở trên với viền màu nhấn. Ô tìm dùng `type="text"`, không `type="search"`: trình duyệt tự vẽ thêm một dấu X
+  thứ hai. Mẫu ở `chatbots.js`, `drawExcResults`.
+- **Chọn người hay nhóm thì hiện ID dưới tên, và tìm được bằng ID** (09/12, ô chọn ngoại lệ và ô chọn người, nhóm của
+  form bot). Tên hiển thị trùng nhau được, ID thì không, nên ID nằm một dòng riêng ngay dưới tên, ở cả kết quả tìm lẫn
+  dòng đã chọn, và không bao giờ bị cắt (xuống dòng chứ không thành dấu ba chấm). Tên đã là ID thì không lặp lại.
+  Ô tìm ghi rõ "tên hoặc ID". Nhãn đọc màn hình của nút thêm, bỏ cũng kèm ID để hai người trùng tên không đọc
+  giống nhau.
 - **Thanh công cụ của trình sửa file (.md, .html, .txt), 30/11:** thanh cũ quá nhiều nút, trên điện thoại rất rối, nên
   rút gọn và dùng dropdown nhiều hơn. Cả hai
   khung sửa (mở từ cây file và bật lên từ link trong chat) dùng chung `dashboard/editor-bar.js`:
@@ -243,7 +271,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Tên gọi đã chốt:**
   - Cộng sự (không gọi trợ lý);
   - trong team: **Trưởng nhóm** là bạn, người tạo team; **Phó nhóm** là cộng sự dẫn team (không gọi "điều phối", 17/11);
-  - Mạng nơ-ron (không gọi đồ thị);
+  - Nơ-ron (không gọi đồ thị; trước 13/12 là "Mạng nơ-ron");
   - Node, Link;
   - Tags;
   - "Của Javis" và "Của tôi";
@@ -263,6 +291,28 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   nút mở đúng chỗ sửa và nút Thử lại chạy thật. Nút chỉ hiện khi bấm có nghĩa, gọi tên theo việc người dùng nhờ ("Nhờ
   kiểm tra lại", chỉ trên việc đã xong). Việc kẹt ở chỗ Javis không tự gỡ được thì tự đóng sau vài ngày kèm tin báo,
   không nằm mãi trên màn hình.
+- **Thẻ "Cần bạn" mở đầu bằng quyết định** (09/12/2026, tab Công việc của cộng sự). Dòng đầu gọi tên việc phải làm
+  ("Trả lời để chạy tiếp", "Nhận kết quả hay sửa lại", "Duyệt kết quả", "Cho phép làm thật") kèm đã chờ bao lâu; thân thẻ
+  nói ai nói gì (câu hỏi đầy đủ của cộng sự, từng chỗ máy tự kiểm thấy chưa đạt), rồi "Đã làm" để quyết mà không mở
+  việc. Nút giải quyết nằm ngay trên thẻ, một nút chính nền cam đặc; Mở và Huỷ việc ở chân thẻ, Huỷ cuối và màu đỏ.
+  Không lặp nhãn trạng thái mà tiêu đề khu đã nói, không chip vai mặc định, không tên cộng sự trong tab của chính cộng
+  sự, đường dẫn file rút thành tên file. Mẫu ở `dashboard/agent-jobs.js`, `askHtml`.
+- **Thẻ "máy kiểm chưa đạt" nói chuyện đã xảy ra, không hỏi lại** (15/12/2026, đổi phần dòng đầu của luật trên cho
+  riêng loại này). Dòng đầu "Xong, còn N chỗ chưa đạt", viền và chữ màu cam vì việc đã xong, đỏ để dành cho lỗi thật.
+  Thứ tự: "Đã làm" trước (ba dòng, nút Xem đủ, không lộ dấu markdown), rồi mỗi chỗ chưa đạt một dòng ngắn bằng lời
+  thường có ô tích; mã, giờ phút gập vào "Xem chi tiết". Chưa tích gì thì "Dùng kết quả" là nút chính, tích chỗ nào thì
+  "Làm lại N chỗ" thành nút chính và chỉ gửi những chỗ đó; lời dặn không bắt buộc, nằm sau "Thêm lời dặn". Dòng nhắc
+  lặp lại trên mọi thẻ thành nhãn nhỏ ở chân thẻ. Lỗi nhỏ (lệch vài phút, câu chữ) không thành thẻ: việc tự xong, lỗi
+  nhỏ đi kèm kết quả. Tin báo về chỉ ba phần: kết quả kèm số chỗ, các chỗ chưa đạt, cách trả lời, kèm hai nút bấm được
+  ngay trên Telegram. Mẫu ở `dashboard/agent-jobs.js`, `checkBodyHtml`.
+  **Quyết ngay trong khung chat** (15/12/2026, bổ sung): thẻ việc trong khung chat có đủ như tab Công việc (đã làm, ô tích,
+  hai nút, lời dặn), đọc trạng thái thật của việc mỗi lần vẽ, nút gọi thẳng route chứ không gửi tin cho AI. Quyết ở đâu
+  thì mọi thẻ cùng việc tự đổi thành một dòng kết quả (sự kiện `javis:agent-jobs-changed`). Việc báo về cuộc trò chuyện
+  khác thì khung đang mở hiện một dòng nhắc có nút "Mở". Mẫu ở `dashboard/chat-viec.js`, `checkHtml`.
+- **Thẻ "Đang chờ" nói chờ cái gì** (09/12/2026, tab Công việc của cộng sự). Không nhãn trạng thái màu (tiêu đề khu đã
+  nói), viền xám vì chưa cần người dùng. Dòng lý do gọi tên việc đang chắn trước nếu có, chân thẻ ghi đã vào hàng bao lâu.
+  Việc sẽ không tự chạy (AI tự vận hành tắt) thì không được trông như chờ thường: viền cam, nói rõ lý do, nút gỡ ngay
+  trên thẻ. Mẫu ở `dashboard/agent-jobs.js`, `waitHtml`.
 - **Không lộ máy móc cho khách:** ẩn dấu vết máy móc để khách thấy như người thật đang trả lời.
 
 ## 8. Giải thích, hướng dẫn, trạng thái trống
@@ -390,6 +440,10 @@ Mọi giải thích nằm sau nút (i), đóng sẵn.
 | Trạng thái cộng sự ở trang Cộng sự | chấm 4 màu (thêm cam đang chờ) chỉ ở dải ảnh thu gọn, chữ khi rê (16/10) | **vòng 3 màu quanh ảnh ở mọi chế độ, chỉ báo khung chat đang chạy, cộng sự đang trả lời lên đầu danh sách** (02/12, 03/12) |
 | Thanh công cụ trình sửa file | hai hàng, 28 nút, nút Lưu; điện thoại rớt thành sáu hàng | **một hàng và nút ⋯, định dạng bằng dropdown, dòng trạng thái thay nút Lưu, điện thoại có thanh định dạng trên bàn phím và nút OK** (30/11) |
 | Việc team chờ bạn trong khung chat | thẻ dài ở đầu khung chat | **viên thuốc một dòng trên khung nhập** như việc nền ở chat chính, tự ẩn khi bạn đã nhắn sau lúc việc dừng (17/11) |
+| Tài khoản đã nối ở trang Ứng dụng | mỗi tài khoản một chip kèm nhãn quyền, xếp tràn theo hàng | **danh sách dòng một khuôn, 5 dòng đầu rồi "Xem tất cả", ô tích từ hai tài khoản, quyền là chữ màu cảnh báo** (14/12) |
+| Thẻ "máy kiểm chưa đạt" | dòng đầu hỏi "Nhận kết quả hay sửa lại", viền đỏ, "Sửa lại" là nút chính (09/12) | **"Xong, còn N chỗ chưa đạt", viền cam, mỗi chỗ một dòng có ô tích, "Dùng kết quả" là nút chính tới khi tích chỗ cần làm lại; lỗi nhỏ tự nhận** (15/12) |
+| Quyết việc "chưa đạt" từ khung chat | chữ kèm nút trả lời, bấm là gửi tin cho AI đọc rồi mới làm; ô tích chỉ có ở tab Công việc | **thẻ đầy đủ ngay trong khung chat, nút chạy thẳng, khung chat và tab Công việc luôn khớp nhau** (15/12) |
+| Thẻ mục tiêu trong khung chat | thẻ dài: cách hiểu, tiêu chí, giả định, nút "Đúng ý / Chưa đúng ý", xin phép ghi file (0.175.0 tự thu gọn sau khi xác nhận) | **một dòng trạng thái, mũi tên mở chi tiết, không còn nút duyệt nào**; thẻ cũ của cùng việc ẩn hẳn (14/12) |
 
 ## 12. Luật thiết kế theo ngày
 
@@ -450,9 +504,22 @@ Mọi giải thích nằm sau nút (i), đóng sẵn.
 - **22/11:** khung Effort thẳng hàng; điện thoại có 3 nút riêng như máy tính.
 - **22/11:** thư mục và repo GitHub lên khay phía trên khung chat.
 - **27/11:** nút "Javis soạn" và "Gửi" ở khung chat Chatbot chỉ còn icon, tên hiện khi rê chuột.
+- **09/12:** thẻ "Cần bạn" mở đầu bằng quyết định, giải quyết ngay trên thẻ; thẻ "Đang chờ" nói chờ cái gì, gỡ được khi AI tự vận hành tắt.
+- **15/12:** thẻ "máy kiểm chưa đạt" gọn, dễ đọc: nói kết quả trước, tích chỗ cần làm lại thay vì gõ chữ, lỗi nhỏ không làm phiền chủ, tin báo bấm nút được. Cùng ngày: quyết được ngay trong khung chat, nút chạy thẳng không qua AI, quyết ở đâu thì nơi kia tự cập nhật.
+- **14/12 (việc Javis tự theo đuổi ở nền):**
+  - trong khung chat chỉ hiện một dòng: việc gì, đang ở trạng thái nào; chi tiết mở tại chỗ bằng mũi tên;
+  - không bắt chủ duyệt: không nút xác nhận cách hiểu, không xin phép ghi file, không chờ nghiệm thu; chủ hủy sau nếu chưa đúng ý;
+  - lỗi do máy gây ra thì máy tự sửa, không đẩy sang "Cần bạn";
+  - việc gì bấm nút được thì cũng ra lệnh được bằng lời trong chat (dừng, tạm dừng, làm tiếp).
 - **30/11 (trình sửa file):**
   - thanh menu gọn lại, dùng dropdown nhiều hơn;
   - gạch đầu dòng, danh sách số, checkbox gộp thành một dropdown;
   - đậm, nghiêng trên điện thoại gộp vào dropdown T; nút Xong thành nút OK;
   - Chia sẻ để ngoài;
   - bôi đen chữ thì hiện thanh định dạng nhỏ sát chỗ bôi (đậm, nghiêng, H1, H2, trích dẫn, hai kiểu danh sách).
+- **14/12 (trang Ứng dụng, tài khoản đã kết nối):**
+  - danh sách tài khoản một khuôn cho mọi số lượng, hiện 5 dòng đầu;
+  - ô tích luôn có từ hai tài khoản, không có nút bật chọn nhiều;
+  - không chia nhóm tài khoản;
+  - nút sửa lỗi và nhãn quyền trên điện thoại phải nhẹ, không đóng khung;
+  - quyền phải thấy rõ trên từng dòng, màu chữ theo đúng mức cảnh báo.

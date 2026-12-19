@@ -45,6 +45,7 @@ TIMINGS = ROOT / "tests" / "test_timings.json"
 CHAY_RIENG = frozenset({
     "test_khoi_dong_cham.py", "test_settings_khong_treo_theo_cli.py",
     "test_dua_token_claude.py", "test_terminal.py", "test_claude_khong_tu_dang_xuat.py", "test_channels_pane_brief.py",
+    "test_memory_index_incremental.py",
 })
 
 
@@ -125,6 +126,8 @@ def chay_mot(cmd, env, cwd=ROOT, han_giay=None):
     "QUÁ GIỜ". Không có hạn thì một file treo giữ máy CI tới trần 6 tiếng mà log không nói file nào.
     """
     tam = tempfile.mkdtemp(prefix=f"jt-{os.getpid()}-")
+    if sys.platform == "darwin":  # skip the /var link: see the temp folder block in tests/python/_paths.py
+        tam = os.path.realpath(tam)
     env = dict(env, TMP=tam, TEMP=tam, TMPDIR=tam, JAVIS_TEST_TMP=tam)
     nhom = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     try:

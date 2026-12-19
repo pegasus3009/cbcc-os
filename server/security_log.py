@@ -22,6 +22,8 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from private_files import private_opener, write_private_text
+
 MAX_BYTES = 1_000_000
 LOG_NAME = "security_log.jsonl"
 OLD_NAME = "security_log.1.jsonl"
@@ -61,6 +63,13 @@ EVENTS: Dict[str, str] = {
     "github_connected": "alert",
     "github_changed": "alert",
     "github_disconnected": "alert",
+    # 2026-12-17 (D8, engine_grants.py): an account given, or no longer given, Grok Build's or Antigravity's own tools.
+    "engine_granted": "alert",
+    "engine_revoked": "info",
+    # 2026-12-18 (E3a, pack_signing.py): a store pack refused because its signature is missing or wrong, and a pack
+    # swapped back to its kept previous version.
+    "pack_signature_refused": "alert",
+    "pack_rolled_back": "info",
 }
 
 _LOCK = threading.Lock()
@@ -100,15 +109,14 @@ def record(event: str, *, ip: str = "", ua: str = "", user: str = "", detail: st
             path.parent.mkdir(parents=True, exist_ok=True)
             try:
                 if path.stat().st_size > MAX_BYTES:
+                    # Tighten pre-upgrade logs before retaining them as history.
+                    with open(path, "a", encoding="utf-8", opener=private_opener):
+                        pass
                     os.replace(path, path.with_name(OLD_NAME))
             except FileNotFoundError:
                 pass
-            with open(path, "a", encoding="utf-8") as f:
+            with open(path, "a", encoding="utf-8", opener=private_opener) as f:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")
-            try:
-                os.chmod(path, 0o600)
-            except OSError:
-                pass
         except Exception as e:  # noqa: BLE001
             print(f"[security_log] cannot write {event}: {type(e).__name__}: {e}", file=__import__("sys").stderr)
         if alert if alert is not None else item["level"] == "alert":
@@ -123,12 +131,13 @@ def recent(limit: int = 100, events: Optional[set] = None) -> List[dict]:
     base = state_dir()
     for name in (LOG_NAME, OLD_NAME):
         try:
-            lines = (base / name).read_text(encoding="utf-8").splitlines()
+            # Split JSONL on LF only. One bad UTF-8 record must not hide the rest of the history.
+            lines = (base / name).read_bytes().split(b"\n")
         except OSError:
             continue
         for line in reversed(lines):
             try:
-                item = json.loads(line)
+                item = json.loads(line.decode("utf-8"))
             except ValueError:
                 continue
             if not isinstance(item, dict):
@@ -274,7 +283,7 @@ def note_login_network(ip: str) -> bool:
         if len(known) > MAX_NETWORKS:
             known = dict(sorted(known.items(), key=lambda kv: kv[1])[-MAX_NETWORKS:])
         try:
-            _networks_path().write_text(json.dumps(known), encoding="utf-8")
+            write_private_text(_networks_path(), json.dumps(known))
         except OSError:
             pass
     return is_new

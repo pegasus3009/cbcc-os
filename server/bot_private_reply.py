@@ -3,16 +3,18 @@
 Until now only the owner could do it, with "Message privately" in the inbox (Meta's Private Replies, see
 `routes/conversations.py`). Repo owner decision 2026-11-30: a Page's bot may do it too when that Page turns it on, so
 a commenter who asks for details gets them in their inbox, and a bot that says "check your messages" has really sent
-one. Off by default: a Page opts in from its card on the Connections page.
+one. Off by default: a Page opts in from its card on the Apps page.
 
 How it works:
   - the comment note (`messenger_bot.comment_note`) tells the model it may write one line `[PRIVATE_REPLY: <message>]`;
   - `pick` takes every such marker out of the answer, so none is ever posted publicly, and keeps the first message;
   - the chatbot runtime passes that message on as `private_reply`, only on a comment turn of a Page that allows it;
-  - the Messenger transport sends it after the public answer and records it in the inbox (`messenger_bot`).
+  - the Messenger transport sends it BEFORE the public answer and records it in the inbox (`messenger_bot`); since
+    2026-12-06 first, so a public "check your messages" is only posted once the message is out, and a failure rings
+    the owner, who can still message the person from the inbox.
 
-Meta allows one private reply per comment, within 7 days of it. A second try fails with error 10900, which the
-transport treats as "already done" and skips quietly.
+Meta allows one private reply per comment, within 7 days of it. A second try fails with error 10900 (on Instagram
+also -1 with an "already replied" message), which the transport treats as "already done" and skips quietly.
 """
 from __future__ import annotations
 

@@ -175,6 +175,8 @@ button.ib-post-go { border: 0; background: none; border-radius: 10px; cursor: po
 .ib-v5 .ht-msg-h { font-size: 11.5px; margin: 3px 6px 0; }
 .ib-v5 .ht-loai, .ib-v5 .ht-msg-loi, .ib-v5 .ht-react-row { font-size: 12.5px; }
 .ib-v5 .ht-msg.hethong .ht-bubble { font-size: 13px; }
+.ib-v5 .ht-msg.ht-zalo-notice { max-width: 100%; color: var(--text2); font-size: 16px; line-height: 1.45; text-align: center; text-wrap: balance; }
+.ib-v5 .ht-notice-time { white-space: nowrap; color: var(--text3); }
 .ib-v5 .ht-silent, .ib-v5 .ht-older, .ib-v5 .ht-foot { font-size: 13px; }
 
 /* ---- composer: one card, the A.I.'s draft on top of the box when there is one ---- */
@@ -291,6 +293,13 @@ button.ib-post-go { border: 0; background: none; border-radius: 10px; cursor: po
   .ht-page .ht-tab svg { width: 22px; height: 22px; }
   .ht-page .ht-tab-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ht-page .ht-tab .ht-badge { position: absolute; top: 3px; left: calc(50% + 6px); right: auto; margin: 0; }
+  /* The tab in use also shows its name (2026-12-13). The page title is hidden on a phone, so four bare icons were all
+     that said where one is. Only the tab in use spends the width; the other three stay icons of equal width. */
+  .ht-page .ht-tabs { display: flex; }
+  .ht-page .ht-tab { flex: 1 1 0; min-width: 0; }
+  .ht-page .ht-tab.on { flex: 0 0 auto; padding: 10px 14px; }
+  .ht-page .ht-tab.on .ht-tab-t { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-size: 15px; font-weight: 600; }
+  .ht-page .ht-tab.on .ht-badge { position: static; margin-left: 2px; }
   .ib-v5 .ht-item { grid-template-columns: 44px minmax(0, 1fr); padding: 10px 14px 10px 11px; }
   .ib-v5 .ht-item-ava { width: 44px; height: 44px; font-size: 16px; }
   .ib-v5 .ht-item-top strong { font-size: 15px; }
@@ -511,9 +520,14 @@ button.ib-post-go { border: 0; background: none; border-radius: 10px; cursor: po
 @media (min-width: 901px) {
   .ib-v5 .ib-ptab { font-size: 14px; min-height: 32px; }
   .ag-tt b { font-size: 15px; }
-  .ag-tt small, .ag-ctx, .ag-who b, .ag-card-h, .ag-scope span, .ag-saved, .ag-err, .ag-working, .ag-qc,
+  .ag-tt small, .ag-ctx, .ag-who b, .ag-card-h, .ag-scope span, .ag-saved, .ag-err, .ag-working,
   .ag-acts .s-btn, .ag-acts .s-btn-ghost, .ag-scope legend { font-size: 14px; }
   .ag-text, .ag-bub, .ag-q, .ag-edit { font-size: 15px; }
-  .ag-sent, .ag-stopped, .ag-mfile { font-size: 14px; }
+  .ag-sent, .ag-stopped, .ag-mfile, .ag-learn { font-size: 14px; }
+  .ag-learn { min-height: 32px; }
+  .ag-learn input { width: 16px; height: 16px; }
   .ag-m time, .ag-working small, .ag-scope small, .ag-foot { font-size: 12.5px; }
+  .ag-act-title, .ag-when, .ag-act-when, .ag-act-hint { font-size: 14px; }
+  .ag-when small { font-size: 12.5px; }
+  .ag-act-when { min-height: 34px; }
 }
