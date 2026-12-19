@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.765.4] - 2026-12-20
+### Fixed
+- **Zalo: the bot gets a file sent right after the call.** When called in a group to handle a file, the bot can take a file the same person sends just after the message.
+
 ## [0.765.3] - 2026-12-19
 ### Improved
 - **Core updates from Javis OS 0.704.1 to 0.765.3**, reviewed and approved. Javis releases included:
