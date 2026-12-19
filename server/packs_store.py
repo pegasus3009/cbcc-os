@@ -114,6 +114,14 @@ def _upstream(v) -> dict:
             "synced": synced if re.match(r"^\d{4}-\d{2}-\d{2}$", synced) else ""}
 
 
+def _listed_channels(v) -> list:
+    """`provides.channels` of an index entry: plain names only (the stem of `channels/<name>.py`), capped in count
+    and length like every other field a stranger writes."""
+    if not isinstance(v, list):
+        return []
+    return [str(x) for x in v[:20] if isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", x)]
+
+
 def _lam_sach(m: dict) -> dict:
     """Giữ đúng những trường Civi biết dùng. Trường lạ bị bỏ, không bao giờ đi tiếp.
 
@@ -129,9 +137,13 @@ def _lam_sach(m: dict) -> dict:
         # Id connector gói này cấp. Kho dùng nó để không hiện HAI thẻ cho cùng một dịch vụ khi
         # app vẫn còn bản của mình. Cắt cả số lượng lẫn độ dài như mọi trường khác: đây vẫn là
         # dữ liệu người lạ viết.
+        # `channels` (2026-12-14): the inbox channels the entry lists, by file stem. "Update all" shows them on the
+        # pack's row and refuses a download with a channel that is not listed here (packs.js `updateGuard`). Always a
+        # list, so the page can tell "lists none" from an entry cached before this field existed.
         "provides": {"connectors": [_chuoi(x, 64) for x in
                                     ((m.get("provides") or {}).get("connectors") or [])[:50]
-                                    if _chuoi(x, 64)]},
+                                    if _chuoi(x, 64)],
+                     "channels": _listed_channels((m.get("provides") or {}).get("channels"))},
         # 0.440.0: mã cũ gói này thay (gói đổi mã). Máy đang cài mã cũ thấy gói mới như một bản cập nhật.
         "replaces": [_chuoi(x, 64) for x in (m.get("replaces") or [])[:10]
                      if isinstance(m.get("replaces"), list) and _chuoi(x, 64)],
@@ -152,7 +164,11 @@ def _lam_sach(m: dict) -> dict:
         "icon": _chuoi(m.get("icon"), 300),
         "download": {"url": _chuoi(tai.get("url"), 500),
                      "sha256": _chuoi(tai.get("sha256"), 64),
-                     "size": int(tai.get("size") or 0) if str(tai.get("size") or "0").isdigit() else 0},
+                     "size": int(tai.get("size") or 0) if str(tai.get("size") or "0").isdigit() else 0,
+                     # E3a: the publisher's Ed25519 signature over this zip (`pack_signing.signed_message`) and the
+                     # name of the key that made it. Checked only once Javis trusts a key (`pack_signing.enforced`).
+                     "sig": _chuoi(tai.get("sig"), 200),
+                     "key_id": _chuoi(tai.get("key_id"), 64)},
         # Để dành cho gói bán tiền sau này: có mặt từ v1 để lúc đó chỉ là một nút, không phải
         # một lần phá định dạng.
         "listing": {"price": (m.get("listing") or {}).get("price") or {},

@@ -215,7 +215,7 @@ _LOOP_MODE_MAC_DINH = "auto"  # CBCC OS: Javis gốc là "full"
 
 def _create_loop_file(vault_root: str, name: str, prompt: str, schedule: str,
                       owner_chat: str = "", brain_name: str = "", mode: str = "", bot_id: str = "",
-                      agent: str = "") -> str:
+                      agent: str = "", origin_chat: str = "") -> str:
     """Ghi 1 loop mới vào <vault_root>/Javis/loops/<slug>.md. enabled luôn false (người dùng bật
     ở trang Việc); mode mặc định auto (CBCC OS), hạ xuống suggest khi model truyền. Trùng slug (việc đã có) -> báo lỗi rõ, KHÔNG
     ghi đè - self_improve.py lấy định danh loop theo TÊN FILE nên đẻ bản ascii song song sẽ để
@@ -254,6 +254,7 @@ def _create_loop_file(vault_root: str, name: str, prompt: str, schedule: str,
         "goal: custom\n"
         f"interval_min: {interval}\n"
         f"owner_chat: {_yaml_scalar((owner_chat or '').strip())}\n"
+        + (f"origin_chat: {_yaml_scalar(origin_chat)}\n" if origin_chat else "")
         + (f"bot_id: {_yaml_scalar(bot_id)}\n" if bot_id else "")
         # made in a partner chat -> each round runs as that assistant (self_improve.py reads `agent`).
         + (f"agent: {_yaml_scalar(agent)}\n" if agent else "")
@@ -306,8 +307,77 @@ def _list_loops(vault_root: str) -> list:
             "enabled": bool(fm.get("enabled", False)),
             "mode": str(fm.get("mode", "auto") or "auto"),
             "interval_min": fm.get("interval_min", 0),
+            "agent": str(fm.get("agent") or "").strip(),
+            "owner_chat": str(fm.get("owner_chat") or "").strip(),
         })
     return out
+
+
+# Words that hand a job back to Javis itself instead of an assistant. Javis Core's own file (agents/javis-core.md)
+# counts too: a job with no assistant already runs as Javis Core.
+_AGENT_BACK_TO_JAVIS = {"javis", "javis-core", "core", "none", "-"}
+_AGENT_CLEAR = "-"        # reminders.AGENT_CLEAR, the value /reminders/update reads as "back to Javis"
+# The slug shape both runners accept (reminders.agent_slug, self_improve._agent_slug). A file stem outside it would be
+# stored and then dropped at run time, so the job would quietly run as Javis.
+_AGENT_SLUG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,119}")
+
+
+def _agents_dir(vault_root: str) -> Path:
+    """Where the brain keeps its assistants: flat agents/ at the root, else the old Javis/agents (main._agents_dir)."""
+    root = Path(vault_root)
+    new = root / "agents"
+    if new.is_dir():
+        return new
+    old = root / "Javis" / "agents"
+    return old if old.is_dir() else new
+
+
+def _list_agents(vault_root: str) -> list:
+    """[(slug, display name)] of every assistant file in the brain, Javis Core's own file left out."""
+    d = _agents_dir(vault_root)
+    out = []
+    if not d.is_dir():
+        return out
+    for fp in sorted(d.glob("*.md")):
+        if fp.stem == "javis-core" or not _AGENT_SLUG_RE.fullmatch(fp.stem) or ".." in fp.stem:
+            continue
+        name = ""
+        try:
+            m = _FM_RE.match(fp.read_text(encoding="utf-8"))
+            fm = yaml.safe_load(m.group(1)) if m else {}
+            if isinstance(fm, dict):
+                name = str(fm.get("name") or "").strip()
+        except Exception:
+            pass
+        out.append((fp.stem, name or fp.stem))
+    return out
+
+
+def _resolve_agent(vault_root: str, value: str, agents=None) -> tuple:
+    """(slug, error) for op=update's `agent`. slug is _AGENT_CLEAR to give the job back to Javis. Takes a slug, or an
+    assistant's display name when exactly one assistant carries it; two assistants with the same name are an error
+    that lists both slugs, so the model asks instead of guessing."""
+    raw = str(value or "").strip()
+    if agents is None:
+        agents = _list_agents(vault_root)
+    slugs = {slug for slug, _ in agents}
+    if raw in slugs:
+        return raw, ""
+    if raw.lower() in _AGENT_BACK_TO_JAVIS:
+        return _AGENT_CLEAR, ""
+    key = _strip_diacritics(raw).lower()
+    by_slug = [slug for slug in slugs if slug.lower() == key]
+    if len(by_slug) == 1:
+        return by_slug[0], ""
+    by_name = [slug for slug, name in agents if _strip_diacritics(name).lower() == key]
+    if len(by_name) == 1:
+        return by_name[0], ""
+    known = ", ".join(f"{slug} ({name})" for slug, name in agents) or "none"
+    if len(by_name) > 1:
+        return "", (f"ERROR: {len(by_name)} assistants are named '{raw}': " + ", ".join(sorted(by_name))
+                    + ". Ask the owner which one and pass its slug. Nothing was changed.")
+    return "", (f"ERROR: no assistant '{raw}' in this brain. Assistants: {known}. Pass 'javis' to give the job back "
+                "to Javis. Nothing was changed.")
 
 
 def _cancel_loop_file(vault_root: str, slug: str) -> str:
@@ -461,12 +531,30 @@ def _turn_origin(vault_root: str) -> tuple:
         chat = ""
         if t.get("kenh") == "dashboard" and str(t.get("session_id") or "").strip():
             chat = "web:" + str(t["session_id"]).strip()
+        elif str(t.get("job_chat") or "").startswith("web:"):
+            # A report handoff applies only to that job. Child jobs still belong to the origin.
+            chat = t["job_chat"]
+            if chat.startswith("web:agent-dm:"):
+                origin = str(t.get("origin_chat") or "")
+                chat = origin if origin.startswith("web:") else ""
         return chat, str(t.get("assistant") or "").strip()
     try:
         import luot_dang_chay
         return luot_dang_chay.doan_chat_id(vault_root) or "", ""
     except Exception:
         return "", ""
+
+
+def _receipt_origin(chat: str) -> str:
+    """Only a dashboard request gets a chat receipt, even if a worker reports to a dashboard."""
+    try:
+        import turn_context
+        turn = turn_context.current()
+    except ImportError:
+        turn = None
+    if turn and turn.get("kenh") != "dashboard":
+        return "background"
+    return chat or "background"
 
 
 def _script_time_payload(schedule: str):
@@ -498,8 +586,10 @@ async def _create_script_job(vault_root: str, args: dict, name: str, script: str
     time_payload, err = _script_time_payload(schedule)
     if err:
         return err
+    origin, assistant = _turn_origin(vault_root)
     payload = {"text": str(args.get("prompt") or "").strip(), "label": name, "mode": "script", "script": script,
-               "brain": vault_root, "chat_id": str(args.get("chat_id") or args.get("owner_chat") or "").strip(),
+               "brain": vault_root, "chat_id": str(args.get("chat_id") or args.get("owner_chat") or origin).strip(),
+               "origin_chat": _receipt_origin(origin), "agent": assistant, "bot_id": _turn_bot(),
                "created_by": "javis_schedule"}
     payload.update(time_payload)
     return await _post_reminder(payload, brain_name=Path(vault_root).name)
@@ -526,7 +616,7 @@ async def _do_create(vault_root: str, args: dict) -> str:
     kind = _route_kind(schedule, notify_only)
     if kind == "loop":
         ra = _create_loop_file(vault_root, name=name, prompt=prompt, schedule=schedule,
-                               owner_chat=chat_id, brain_name=brain_name,
+                               owner_chat=chat_id, brain_name=brain_name, origin_chat=_receipt_origin(origin_chat),
                                mode=str(args.get("muc_quyen") or ""), bot_id=_turn_bot(), agent=assistant)
         return ra + _origin_note(ra, chat_id if auto_chat else "", assistant)
     # I2: notify_only=True nghĩa là CHỈ nhắc bằng lời (mode "notify" - reminders.py:342 "⏰ Nhắc
@@ -535,6 +625,7 @@ async def _do_create(vault_root: str, args: dict) -> str:
     # mọi nhắc đều chạy LLM dù model chỉ được yêu cầu NHẮC.
     payload = {"text": prompt, "label": name, "mode": ("notify" if notify_only else "task"),
                "brain": vault_root, "chat_id": chat_id, "created_by": "javis_schedule",
+               "origin_chat": _receipt_origin(origin_chat),
                "allow_no_channel": bool(args.get("allow_no_channel") or False)}
     # Bỏ trống thì máy chủ tự đặt mặc định; chỉ gửi khi model có ý hạ/nâng mức rõ ràng.
     if str(args.get("muc_quyen") or "").strip():
@@ -581,7 +672,7 @@ async def _update_reminder(vault_root: str, rid: str, fields: dict) -> str:
     when = rem.get("cron_human") or rem.get("cron") or ""
     return (f"Đã sửa lịch {rid}" + (f" thành '{when}'" if when else "")
             + f", lần chạy kế tiếp {rem.get('due_human') or '?'}."
-            + _next_runs_line(rem.get("next_runs")))
+            + _next_runs_line(rem.get("next_runs")) + _agent_note(fields.get("agent"), str(rem.get("mode") or "")))
 
 
 def _update_loop_file(vault_root: str, slug: str, fields: dict) -> str:
@@ -608,6 +699,13 @@ def _update_loop_file(vault_root: str, slug: str, fields: dict) -> str:
         fm["name"] = str(fields["name"])
     if fields.get("prompt"):
         body = str(fields["prompt"]).strip() + "\n"
+    if fields.get("owner_chat"):
+        fm["owner_chat"] = fields["owner_chat"]
+    if fields.get("agent"):
+        if fields["agent"] == _AGENT_CLEAR:
+            fm.pop("agent", None)
+        else:
+            fm["agent"] = str(fields["agent"])
     if fields.get("schedule"):
         interval = _interval_min(str(fields["schedule"]))
         if interval is None:
@@ -626,7 +724,21 @@ def _update_loop_file(vault_root: str, slug: str, fields: dict) -> str:
     except Exception as e:
         return f"ERROR: ghi file loop lỗi: {type(e).__name__}: {e}"
     return (f"Đã sửa việc lặp '{fm.get('name') or slug}' (mỗi {fm.get('interval_min')} phút). "
-            f"Trạng thái bật/tắt giữ nguyên.")
+            f"Trạng thái bật/tắt giữ nguyên." + _agent_note(fields.get("agent")))
+
+
+def _agent_note(agent, mode: str = "") -> str:
+    """Closing line of an update that changed who runs the job. `mode` is the reminder's kind: a plain notify or a
+    script job runs no model, so the assistant only files it on the Tasks page."""
+    if not agent:
+        return ""
+    if agent == _AGENT_CLEAR:
+        return " From the next run the job runs as Javis itself, under no assistant."
+    if mode in ("notify", "script"):
+        return (f" The job is now filed under assistant '{agent}' on the Tasks page. It runs no model, so nothing "
+                "else changes; results go to the same recipient as before.")
+    return (f" From the next run the job runs as assistant '{agent}' (its prompt, memory and rules); results go to "
+            "the same recipient as before.")
 
 
 async def _do_update(vault_root: str, args: dict) -> str:
@@ -642,6 +754,13 @@ async def _do_update(vault_root: str, args: dict) -> str:
         fields["schedule"] = str(args["schedule"]).strip()
     if isinstance(args.get("remember_last"), bool):
         fields["remember_last"] = args["remember_last"]
+    if str(args.get("agent") or "").strip():
+        # Hand the job to another assistant (or back to Javis). Checked against the brain's assistant files first, so
+        # a typo never leaves a job pointing at nobody (it would quietly run as Javis).
+        agent, err = _resolve_agent(vault_root, str(args["agent"]))
+        if err:
+            return err
+        fields["agent"] = agent
     call = args.get("call") if isinstance(args.get("call"), bool) else None
     # Issue 1482: muc_quyen, chat_id and speak are in the schema for every op, but update used to drop them and still
     # answer "Đã sửa", so the model told the owner a level had changed when it had not. They now reach the reminder
@@ -651,15 +770,18 @@ async def _do_update(vault_root: str, args: dict) -> str:
         return f"ERROR: invalid muc_quyen '{level}' (use suggest, auto or full). Nothing was changed."
     chat = str(args.get("chat_id") or "").strip()
     speak = args.get("speak") if isinstance(args.get("speak"), bool) else None
+    if args.get("notify_agent") and chat and (_loops_dir(vault_root) / f"{rid}.md").is_file():
+        fields["owner_chat"] = chat
+        chat = ""
     reminder_only = [k for k, v in (("muc_quyen", level), ("chat_id", chat), ("speak", speak), ("call", call))
                      if v not in (None, "")]
     if not fields and not reminder_only:
-        return ("ERROR: nothing to change - pass at least one of name / prompt / schedule / remember_last / "
+        return ("ERROR: nothing to change - pass at least one of name / prompt / schedule / agent / remember_last / "
                 "muc_quyen / chat_id / speak / call.")
     if (_loops_dir(vault_root) / f"{rid}.md").is_file():
         not_for_loop = reminder_only + (["remember_last"] if "remember_last" in fields else [])
         if not_for_loop:
-            return ("ERROR: a loop takes only name / prompt / schedule here; " + ", ".join(not_for_loop)
+            return ("ERROR: a loop takes only name / prompt / schedule / agent here; " + ", ".join(not_for_loop)
                     + " of a loop is changed on the Tasks page. Nothing was changed.")
         return _update_loop_file(vault_root, rid, fields)
     # Kho nhắc hẹn: đổi lịch thì dịch chuỗi lịch sang tham số thời gian như lúc tạo.
@@ -680,7 +802,14 @@ async def _do_update(vault_root: str, args: dict) -> str:
         payload["chat_id"] = chat
     if speak is not None:
         payload["speak"] = "true" if speak else "false"
+    if "agent" in fields:
+        payload["agent"] = fields["agent"]
     return await _update_reminder(vault_root, rid, payload)
+
+
+def _recipient_note(chat):
+    parts = str(chat or "").split(":", 3)
+    return f", reports to {parts[2]}" if len(parts) == 4 and parts[:2] == ["web", "agent-dm"] else ""
 
 
 async def _do_list(vault_root: str) -> str:
@@ -691,7 +820,9 @@ async def _do_list(vault_root: str) -> str:
         for lp in loops:
             trang = "bật" if lp["enabled"] else "tắt"
             lines.append(f"- [{lp['id']}] {lp['name']} - mỗi {lp['interval_min']} phút, "
-                         f"đang {trang}, mode {lp['mode']}")
+                         f"đang {trang}, mode {lp['mode']}"
+                         + (f", assistant {lp['agent']}" if lp.get("agent") else ", runs as Javis")
+                         + _recipient_note(lp.get("owner_chat")))
     rem = await _get_reminders(vault_root)
     pending = rem.get("pending") or []
     if pending:
@@ -703,6 +834,8 @@ async def _do_list(vault_root: str) -> str:
                      if r.get("cron") else "")
             if r.get("mode") == "script" and r.get("script"):
                 extra += f" (script {r.get('script')})"
+            extra += f", assistant {r.get('agent')}" if r.get("agent") else ", runs as Javis"
+            extra += _recipient_note(r.get("chat_id"))
             if int(r.get("missed_total") or 0):
                 # issue 1480: runs skipped because an earlier one was late or long
                 extra += f" - {int(r.get('missed_total'))} runs skipped because an earlier run was late"
@@ -724,6 +857,38 @@ async def _do_cancel(vault_root: str, args: dict) -> str:
     return await _cancel_reminder(vault_root, rid)
 
 
+async def _agent_notice(vault_root, op, args, recipient):
+    if op not in ("create", "update", "notify") or not recipient:
+        return "ERROR: notify_agent needs an assistant name or slug and op=notify, create or update."
+    if args.get("chat_id") or args.get("owner_chat") or args.get("agent"):
+        return "ERROR: use notify_agent alone for the recipient. Change the job's runner separately."
+    if op == "update" and (not args.get("id") or set(args) - {"op", "id", "notify_agent"}):
+        return "ERROR: use only id and notify_agent to redirect an existing schedule."
+    message = str(args.get("prompt") or "").strip()
+    if op == "notify" and (not message or args.get("schedule") or args.get("script") or args.get("id")):
+        return "ERROR: op=notify sends prompt now. Use create or update for a schedule."
+    agents = _list_agents(vault_root)
+    slug, err = _resolve_agent(vault_root, recipient, agents)
+    if err or slug == _AGENT_CLEAR:
+        return err or "ERROR: name a private assistant in this brain."
+    try:
+        import agent_notices
+        display = dict(agents).get(slug, "")
+        if _resolve_agent(vault_root, display, agents)[0] != slug:
+            display = ""
+        address = await agent_notices.address(vault_root, slug, display, update=op == "update")
+        if op == "notify":
+            await agent_notices.send(vault_root, address, message)
+            return f"Đã gửi thông báo vào chat riêng của '{slug}'."
+    except Exception as exc:
+        return f"ERROR: cannot notify assistant '{slug}': {exc}"
+    handler = _do_create if op == "create" else _do_update
+    result = await handler(vault_root, dict(args, chat_id=address))
+    if result.startswith("ERROR"):
+        return result
+    return result + f" Kết quả gửi tới chat riêng của '{slug}'."
+
+
 async def javis_schedule(args: dict, cctx) -> str:
     args = args or {}
     vault_root = getattr(cctx, "vault_root", None)
@@ -732,6 +897,11 @@ async def javis_schedule(args: dict, cctx) -> str:
     if not vault_root:
         return "ERROR: không xác định được brain đang làm việc"
     op = str(args.get("op") or "create").strip().lower()
+    recipient = str(args.get("notify_agent") or "").strip()
+    if "notify_agent" in args or op == "notify":
+        return await _agent_notice(vault_root, op, args, recipient)
+    if any(str(args.get(k) or "").strip().startswith("web:agent-dm:") for k in ("chat_id", "owner_chat")):
+        return "ERROR: use notify_agent to select a private assistant."
     if op == "create":
         return await _do_create(vault_root, args)
     if op == "list":
@@ -740,7 +910,7 @@ async def javis_schedule(args: dict, cctx) -> str:
         return await _do_update(vault_root, args)
     if op == "cancel":
         return await _do_cancel(vault_root, args)
-    return f"ERROR: op không hợp lệ: {op!r} (dùng create|list|update|cancel)"
+    return f"ERROR: op không hợp lệ: {op!r} (dùng create|list|update|cancel|notify)"
 
 
 def register(ctx) -> None:
@@ -754,6 +924,11 @@ def register(ctx) -> None:
             "gọi khách' (schedule='30 phút nữa'), 'còn việc gì đang chạy không' (op=list), hoặc "
             "'đổi giờ việc đó sang 8h' (op=update, id lấy từ op=list, schedule='0 8 * * *'), hoặc "
             "'huỷ việc quét đơn đi' (op=cancel, id lấy từ op=list trước). "
+            "Chỉ khi chủ yêu cầu báo cho trợ lý khác, dùng notify_agent với tên hoặc slug. "
+            "op=notify gửi ngay nội dung prompt vào chat riêng, không giao việc hay tạo lịch. "
+            "op=create hoặc update kèm notify_agent chuyển nơi nhận kết quả, giữ nguyên trợ lý chạy. "
+            "To hand existing jobs to another assistant ('let the sales assistant run these jobs'): op=update with id and agent, "
+            "one call per job. "
             "ĐỦ ĐIỀU KIỆN MỚI TẠO: trước khi op=create, tự hỏi việc này tới giờ chạy có ĐỦ thứ "
             "cần không (nguồn dữ liệu đã đấu chưa, kênh báo kết quả đã có chưa). Thiếu thì NÓI "
             "THẲNG thiếu gì và hỏi user, KHÔNG tạo trước rồi im lặng để nó chạy thất bại mỗi ngày. "
@@ -771,11 +946,11 @@ def register(ctx) -> None:
         schema={
             "type": "object",
             "properties": {
-                "op": {"type": "string", "enum": ["create", "list", "update", "cancel"],
+                "op": {"type": "string", "enum": ["create", "list", "update", "cancel", "notify"],
                        "description": ("create = tạo việc mới (cần name/prompt/schedule); "
                                        "list = liệt kê MỌI việc đang có, cả loop lẫn nhắc hẹn; "
                                        "update = sửa việc đã có theo id (truyền name/prompt/"
-                                       "schedule - trường nào không truyền thì giữ nguyên); "
+                                       "schedule/agent - trường nào không truyền thì giữ nguyên); "
                                        "cancel = huỷ 1 việc theo id (lấy từ op=list).")},
                 "name": {"type": "string",
                          "description": "Tên ngắn của việc, vd 'Quét đơn mỗi 2 tiếng' (op=create)."},
@@ -822,6 +997,16 @@ def register(ctx) -> None:
                                                       "bạn đã nói với user thiếu gì, và user vẫn "
                                                       "muốn tạo. TUYỆT ĐỐI không tự đặt true ngay "
                                                       "lần gọi đầu.")},
+                "notify_agent": {"type": "string",
+                                 "description": ("Only on the owner's explicit request. Recipient assistant slug or "
+                                                 "unique name in this brain. op=notify sends prompt now. On create "
+                                                 "or update only the job result goes there. Omit chat_id and agent.")},
+                "agent": {"type": "string",
+                          "description": ("op=update: hand the job to another assistant from the Partners page, by "
+                                          "slug (agents/<slug>.md) or by its name when only one assistant has it; "
+                                          "'javis' gives it back to Javis. From the next run the job runs as that "
+                                          "assistant (its prompt, memory and rules) and the Tasks page files it "
+                                          "under it. op=list shows who runs each job. One call per job id.")},
                 "id": {"type": "string",
                        "description": "id việc cần sửa/huỷ (op=update|cancel) - lấy từ kết quả op=list."},
             },

@@ -40,7 +40,7 @@
     });
     if (step === 4) {
       el("Who").textContent = status.username;
-      el("Name").textContent = el("Assistant").value.trim() || "Javis";
+      el("Name").textContent = el("Assistant").value.trim() || "Civi";
       const zone = el("Tz").selectedOptions[0];
       el("Prefs").textContent = [el("Nick").value.trim(), el("Lang").selectedOptions[0].textContent,
         zone && zone.textContent].filter(Boolean).join(" · ");
@@ -186,7 +186,7 @@
     const data = await response.json();
     configured = data.setup_provider;
     el("Nick").value = data.setup_names?.user || "";
-    el("Assistant").value = data.setup_names?.assistant ?? "Javis";
+    el("Assistant").value = data.setup_names?.assistant ?? "Civi";
     if (!restoreLocale) return;
     el("Lang").value = data.locale?.ui_lang || window.JavisI18n.lang();
     if (data.locale?.tz) el("Tz").value = data.locale.tz;
@@ -307,7 +307,8 @@
   function finish(security) {
     return run(async () => {
       await save("general", { setup_done: true });
-      if (!security) { location.reload(); return; }
+      // CBCC OS: xong trình cài đặt lần đầu thì đi thẳng tới trang khai báo hồ sơ công vụ (plugin cbcc-ho-so).
+      if (!security) { location.href = "/ext/cbcc-ho-so/"; return; }
       try { localStorage.setItem("javis.account.tab", "security"); } catch (e) {}
       close();
       window.JavisNav.go("account");

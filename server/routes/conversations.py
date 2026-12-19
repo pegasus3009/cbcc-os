@@ -242,8 +242,12 @@ async def _gui_tin(c: dict, txt: str, tieng_vong: bool = False, reply_to: Option
     extra = {}
     if tieng_vong and kenh == "zalo_personal" and reply_to and str(c.get("chat_type") or "") == "group":
         extra["mention"] = {"uid": reply_to.get("sender_id"), "name": reply_to.get("sender_name")}
-    if (kenh == "messenger" and reply_comment and str(reply_comment.get("id") or "")
-            and str(c.get("external_chat_id") or "").startswith(("cmt:", "igc:"))):
+    chat = str(c.get("external_chat_id") or "")
+    # A pack channel's comment thread (`COMMENT_CHAT_PREFIX`, 2026-12-15) takes the same Reply target. Only those
+    # modules are given the argument: an older pack's `gui` does not take it.
+    prefix = channels.comment_prefix(kenh)
+    if (reply_comment and str(reply_comment.get("id") or "")
+            and ((kenh == "messenger" and chat.startswith(("cmt:", "igc:"))) or (prefix and chat.startswith(prefix)))):
         extra["reply_comment"] = {"id": str(reply_comment.get("id")), "name": str(reply_comment.get("name") or "")}
     kq = await channels.gui(kenh, tk, str(c.get("external_chat_id") or ""), txt, str(c.get("chat_type") or "private"), **extra)
     if tieng_vong and kq and kq[0]:
@@ -280,12 +284,9 @@ def _mark_owner_answered(c: dict) -> None:
 
 async def owner_reply(conv_id: int, text: str, sender_name: str = "Bạn", via: str = "",
                       take_over: bool = True, reply_to: int = 0) -> dict:
-    """Send `text` into conversation `conv_id` as the owner, on whatever channel it lives (Messenger, Instagram,
-    Telegram, Zalo...), the same path as typing in the inbox. Records it as a `human` message and takes the chat over
-    from its bot. `via` marks who sent it (`"tool"` when an engine called `inbox_reply`). `take_over=False` (the
-    `inbox_reply` tool) leaves the bot running: the owner asked Civi to pass on one message, not to mute the bot for
-    that customer. `reply_to` (a message id of this chat, 2026-11-30): in a comment thread, answer under that comment.
-    Returns a dict with `ok`."""
+    """Send on the conversation's channel. Direct inbox replies take over by default. The agent panel and
+    inbox_reply pass their origin and leave the current mode alone. In a comment thread, reply_to identifies
+    the comment to answer."""
     c = conversations.chi_tiet(int(conv_id or 0))
     if not c:
         return {"ok": False, "code": "not_found",
@@ -299,6 +300,10 @@ async def owner_reply(conv_id: int, text: str, sender_name: str = "Bạn", via: 
                                        f"message longer than {conversations.MAX_CHU} characters")}
     kenh = str(c.get("channel") or "")
     target = _comment_of(c, reply_to)
+    if via == "agent_chat":
+        import inbox_agent_chat
+        agent = inbox_agent_chat.agent_of(c)
+        sender_name = agent.get("name") or agent.get("bot_name") or "Bot"
     ok, loi = await _gui_tin(c, txt, tieng_vong=True, reply_comment=target)
     if not ok:
         return {"ok": False, "code": "send_failed", "error": loi or localefmt.chu("không gửi được", "could not send")}
@@ -312,14 +317,15 @@ async def owner_reply(conv_id: int, text: str, sender_name: str = "Bạn", via: 
         "bot_id": c.get("bot_id") or "",
         "external_chat_id": c.get("external_chat_id"), "chat_type": c.get("chat_type"),
         "chat_title": c.get("title") if c.get("chat_type") == "group" else "",
-        "sender_type": "human", "sender_name": sender_name, "message_type": "text", "text": txt,
+        "sender_type": "ai" if via == "agent_chat" else "human", "sender_name": sender_name,
+        "message_type": "text", "text": txt,
         "metadata": meta,
     })
     tiep_quan = False
     if take_over and c.get("bot_id") and str(c.get("mode") or "ai") == "ai":
         conversations.dat_che_do(c["id"], "human")
         tiep_quan = True
-    # The owner answered by hand: an A.I. draft still waiting is no longer needed (Chatbot v5).
+    # The customer has an answer, so a pending draft is no longer needed.
     conversations.clear_draft(c["id"])
     return {"ok": True, "message_id": r.get("message_id"), "tiep_quan": tiep_quan,
             "conversation": conversations.chi_tiet(c["id"])}
@@ -485,19 +491,32 @@ def register(app, deps: ConversationsDeps):
             self.bots, self.running, self.pending = {}, {}, {}
             self.no_bot = conversations.no_bot_accounts()
 
+        def _load(self, bid: str) -> None:
+            if not bid or bid in self.bots:
+                return
+            self.bots[bid] = chatbot_store.get_bot(bid)
+            try:
+                self.running[bid] = bool((_DEPS.bot_status(bid) or {}).get("running"))
+            except Exception:      # noqa: BLE001
+                self.running[bid] = False
+            try:
+                self.pending[bid] = {str(x.get("chat_id")): int(x.get("lan") or 0)
+                                     for x in (_DEPS.pending(bid) if _DEPS.pending else []) if int(x.get("lan") or 0) > 0}
+            except Exception:      # noqa: BLE001
+                self.pending[bid] = {}
+
+        def called_chats(self):
+            """The chat ids someone called a bot in (any bot of the inbox), for `state_rows(maybe_you=...)`; None when
+            there are too many to hand to one query, and the caller then reads every row."""
+            ids = set()
+            for bid in conversations.inbox_bot_ids():
+                self._load(bid)
+                ids.update(self.pending.get(bid) or {})
+            return sorted(ids) if len(ids) <= conversations.MAX_CALLED_CHATS else None
+
         def of(self, row: dict) -> dict:
             bid = str(row.get("bot_id") or "")
-            if bid and bid not in self.bots:
-                self.bots[bid] = chatbot_store.get_bot(bid)
-                try:
-                    self.running[bid] = bool((_DEPS.bot_status(bid) or {}).get("running"))
-                except Exception:      # noqa: BLE001
-                    self.running[bid] = False
-                try:
-                    self.pending[bid] = {str(x.get("chat_id")): int(x.get("lan") or 0)
-                                         for x in (_DEPS.pending(bid) if _DEPS.pending else []) if int(x.get("lan") or 0) > 0}
-                except Exception:      # noqa: BLE001
-                    self.pending[bid] = {}
+            self._load(bid)
             bot = self.bots.get(bid) if bid else None
             return inbox_state.state(row, bot, self.running.get(bid, False), self.pending.get(bid, {}),
                                      conversations.khach_dang_cho(row, self.hesitant),
@@ -508,8 +527,16 @@ def register(app, deps: ConversationsDeps):
             st = ctx.of(it)
             bot = ctx.bots.get(str(it.get("bot_id") or "")) or {}
             yield_min = bot.get("nhuong_tay_phut")
+            # A group may carry its own "speak when" (2026-12-08): `reply_when` is what applies here, `reply_when_bot`
+            # the bot's own, `reply_when_own` this group's pick ("" = follows the bot).
+            own = ""
+            if bot and it.get("chat_type") == "group":
+                p = conversations.chat_reply_when(it)
+                if p and str(p.get("bot_id") or "") == str(bot.get("id") or ""):
+                    own = str(p.get("value") or "")
+            bot_rw = str(bot.get("reply_when") or "")
             it.update(who=st["who"], who_code=st["who_code"], ai_allowed=st["ai_allowed"], ai_pending=st["pending"],
-                      draft=st["draft"], reply_when=str(bot.get("reply_when") or ""),
+                      draft=st["draft"], reply_when=own or bot_rw, reply_when_bot=bot_rw, reply_when_own=own,
                       yield_min=yield_min if isinstance(yield_min, int) else None)
 
     def _day_range(date_from: str, date_to: str) -> tuple:
@@ -557,11 +584,12 @@ def register(app, deps: ConversationsDeps):
         a search (`q`) finds them too, so a customer the owner hid can always be looked up. `facets.status.hidden`
         counts them.
 
-        #1243: `brain` leaves out the conversations of channel accounts assigned to another brain, in the list, the
-        counts and the facets, by the same rule as the Channels tab (`channel_accounts.keys_of_other_brains`). Without
-        it, every brain's conversations come back, as before (internal callers and "all brains").
+        #1243, #2452: `brain` keeps the conversations of that brain's channel accounts only, in the list, the counts and
+        the facets, by the same rule as the Channels tab (`channel_accounts.keys_of_other_brains`): a personal Zalo
+        belongs to the brain of its bot, and a chat nothing assigns belongs to the default brain. Without it, every
+        brain's conversations come back, as before (internal callers and "all brains").
 
-        The quick row (owner, 2026-11-24): `kind` (message | comment, see `conversations._COMMENT_SQL`) and
+        The quick row (owner, 2026-11-24): `kind` (message | comment, see `conversations._comment_sql`) and
         `has_phone=1` (the customer left a phone number; `has_contact` still means phone or email). The first page also
         returns `quick_counts` {message, comment, phone}: how many rows each choice would show with every other filter,
         `who` included, so a number on the row is what tapping it lists.
@@ -574,7 +602,8 @@ def register(app, deps: ConversationsDeps):
         full phone number, which may ask Zalo."""
         # The store work runs in a worker thread (owner, 2026-11-07: the Chatbot page loaded slowly): this list is asked
         # every 5 seconds, and done on the event loop it held up every other request of the server while it counted.
-        others = channel_accounts.keys_of_other_brains(brain) if str(brain or "").strip() else []
+        # It reads the bot list and the inbox's account rows, so it runs off the event loop as well.
+        others = (await run_in_threadpool(channel_accounts.keys_of_other_brains, brain)) if str(brain or "").strip() else []
         # A full phone number in the search still takes the full path below: it asks Zalo who owns the number.
         if brief and who not in inbox_state.WHO and not conversations.chuan_hoa_sdt(q):
             return await run_in_threadpool(_brief_page, channel, bot_id, account_id, q, mode, limit, offset, status,
@@ -637,8 +666,11 @@ def register(app, deps: ConversationsDeps):
             narrowed = bool(channel or bot_id or account_id or q or status or chat_type or tag or has_contact
                             or base["account_ids"] or base["tags_any"] or base["tags_none"] or since or until
                             or base["last_by"] or pinned or base["network"])
+            # Only "you" is counted from this second read, so it asks for the rows that can be "you" (a few unread
+            # chats) instead of every row of the inbox (performance, 2026-12-14: it was half of a filtered page).
             every = ([(r, ctx.of(r)["who"]) for r in conversations.state_rows(
-                         hesitant=hesitant, hidden="exclude", exclude_account_ids=base["exclude_account_ids"])]
+                         hesitant=hesitant, hidden="exclude", exclude_account_ids=base["exclude_account_ids"],
+                         maybe_you=ctx.called_chats())]
                      if narrowed else pairs)
             by_acc, you_total = {}, 0
             for r, w in every:
@@ -654,6 +686,15 @@ def register(app, deps: ConversationsDeps):
             items = conversations.danh_sach(channel=channel, bot_id=bot_id, account_id=account_id, q=q, mode=mode,
                                             limit=len(page) or 1, offset=0, status=status, chat_type=chat_type,
                                             hesitant=hesitant, ids=page, **extra)
+        elif offset == 0 and not mode and not kind and not (account_id and extra["account_ids"]):
+            # The first page is the head of the rows just read for the state (same filters, same order), so it is
+            # fetched by id instead of running the filter a second time: a search or "needs reply" reads the whole
+            # inbox, and did it twice per page (performance, 2026-12-14). Not with `mode`, `kind` or an account given
+            # both ways: the state read does not apply those exactly as the list does.
+            page = [i for i, _ in states][:max(1, min(int(limit or 50), conversations.MAX_DANH_SACH))]
+            items = conversations.danh_sach(channel=channel, bot_id=bot_id, account_id=account_id, q=q, limit=len(page) or 1,
+                                            offset=0, status=status, chat_type=chat_type, hesitant=hesitant, ids=page,
+                                            **extra)
         else:
             items = conversations.danh_sach(channel=channel, bot_id=bot_id, account_id=account_id,
                                             q=q, mode=mode, limit=limit, offset=offset,
@@ -745,10 +786,11 @@ def register(app, deps: ConversationsDeps):
 
     @router.get("/conversations/insights")
     async def conversations_insights(days: int = 7, date_from: str = Query("", alias="from"),
-                                     date_to: str = Query("", alias="to"), account: str = ""):
+                                     date_to: str = Query("", alias="to"), account: str = "", brain: str = ""):
         """The Stats tab (Chatbot v5): this period against the one of the same length right before it, plus "needs you"
         right now and the bot names. The period is `from`..`to` (days included, the date range picker), or else the
-        last `days` (1, 7 or 30) counted from midnight of the server's day. `account` (0.401.0): one inbox account only."""
+        last `days` (1, 7 or 30) counted from midnight of the server's day. `account` (0.401.0): one inbox account only.
+        `brain` (#2452): that brain's accounts only, in the numbers and the account picker, as the Conversations list."""
         now = time.time()
         since, until = _day_range(date_from, date_to)
         if since and until:
@@ -760,15 +802,17 @@ def register(app, deps: ConversationsDeps):
             midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
             since, until = midnight - (n - 1) * 86400, now
         # Counted in a worker thread: a month of a busy inbox takes a while, and the rest of the server must not wait on it.
-        return await run_in_threadpool(_insights, since, until, n, account)
+        return await run_in_threadpool(_insights, since, until, n, account, brain)
 
-    def _insights(since: float, until: float, n: int, account: str) -> dict:
-        accounts = conversations.stats_accounts()
+    def _insights(since: float, until: float, n: int, account: str, brain: str = "") -> dict:
+        others = channel_accounts.keys_of_other_brains(brain) if str(brain or "").strip() else []
+        accounts = conversations.stats_accounts(exclude_account_ids=others)
         account = account if any(a["id"] == account for a in accounts) else ""
-        cur = conversations.insights_cached(since, until, account)
-        prev = conversations.insights_cached(since - n * 86400, since, account)
+        cur = conversations.insights_cached(since, until, account, exclude_account_ids=others)
+        prev = conversations.insights_cached(since - n * 86400, since, account, exclude_account_ids=others)
         ctx = _StateCtx(_hesitant())
-        you = sum(1 for r in conversations.state_rows(hesitant=ctx.hesitant, hidden="exclude", account_ids=[account] if account else None)
+        you = sum(1 for r in conversations.state_rows(hesitant=ctx.hesitant, hidden="exclude", exclude_account_ids=others,
+                                                      account_ids=[account] if account else None)
                   if ctx.of(r)["who"] == "you")
         names = {bid: _ten_bot(bid) for bid in set(cur["by_bot"]) | set(prev["by_bot"])}
         return {"ok": True, "days": n, "since": since, "until": until, "now": cur, "before": prev, "needs_you": you, "bot_names": names,
@@ -854,7 +898,8 @@ def register(app, deps: ConversationsDeps):
             asyncio.create_task(_fill_post_card(dict(d)))
         elif not moi and not before and _ad_card_due(d):
             asyncio.create_task(_fill_ad_card(dict(d)))
-        msgs = conversations.tin_nhan(conv_id, limit=limit, before_id=before, after_id=after)
+        msgs = [conversations.inbox_message(m) for m in
+                conversations.tin_nhan(conv_id, limit=limit, before_id=before, after_id=after)]
         d["bot_name"] = _ten_bot(str(d.get("bot_id") or ""))
         bot_id = str(d.get("bot_id") or "")
         # The agent's own icon, so its messages carry it (owner, 2026-11-22). A message keeps the icon it was sent with
@@ -1309,6 +1354,28 @@ def register(app, deps: ConversationsDeps):
                 _DEPS.drop_pending(bot_id, chat_id)
             except Exception:      # noqa: BLE001
                 pass
+        return {"ok": True, "conversation": _detail_with_state(conv_id)}
+
+    @router.post("/conversations/{conv_id}/reply-when")
+    async def conversations_reply_when(conv_id: int, value: str = Form("")):
+        """When the A.I. speaks in THIS group (2026-12-08, inbox Info panel): `mention`, `auto` or `always` for this
+        group alone; empty hands it back to the bot's own setting, which every other group keeps following. Only a
+        group with a bot on duty."""
+        c = conversations.chi_tiet(conv_id)
+        if not c:
+            return _404()
+        bot_id = str(c.get("bot_id") or "")
+        if not bot_id or not chatbot_store.get_bot(bot_id):
+            return JSONResponse({"ok": False, "code": "no_bot", "error": localefmt.chu(
+                "Cuộc chat này chưa có bot nào trực", "No bot is on duty in this chat")}, status_code=400)
+        if str(c.get("chat_type") or "") != "group":
+            return JSONResponse({"ok": False, "code": "not_group", "error": localefmt.chu(
+                "Chỉ nhóm mới có cài đặt này", "Only a group has this setting")}, status_code=400)
+        v = str(value or "").strip().lower()
+        if v and v not in conversations.CHAT_REPLY_WHEN_VALUES:
+            return JSONResponse({"ok": False, "error": localefmt.chu(
+                "Lựa chọn không hợp lệ", "Not a valid choice")}, status_code=400)
+        conversations.set_chat_reply_when(conv_id, v, bot_id)
         return {"ok": True, "conversation": _detail_with_state(conv_id)}
 
     @router.post("/conversations/{conv_id}/note")
