@@ -1,11 +1,11 @@
-"""Nhờ Civi qua chat thêm một MCP thì nó phải HIỆN ở trang Kết nối.
+"""Nhờ Civi qua chat thêm một MCP thì nó phải HIỆN ở trang Ứng dụng.
 
     python tests/run.py them_mcp_qua_chat
 
 Bug gốc (người dùng báo 2026-08-06): "yêu cầu Civi thêm mcp nào đó thì nó đang không hiện ra
 phần kết nối". Nguyên nhân: Civi không có tool nào ghi được vào kho kết nối, nên đường duy nhất
 là `claude mcp add` - thứ rơi vào config riêng của Claude Code, không nằm ở khu "Đã kết nối" của
-trang Kết nối mà lọt xuống khu gập "Kết nối sẵn của Claude Code và Codex" (mặc định ĐÓNG).
+trang Ứng dụng mà lọt xuống khu gập "Kết nối sẵn của Claude Code và Codex" (mặc định ĐÓNG).
 
 Test này canh plugin bundled `javis-connect`, và canh mạnh nhất đúng cái người dùng cần: kể cả khi
 thử kết nối THẤT BẠI, mục đó vẫn phải nằm lại kho để họ nhìn thấy và biết vì sao chưa chạy - khác
@@ -102,7 +102,7 @@ check("stdio được thêm vào kho", c is not None)
 check("stdio để TẮT, chờ người dùng duyệt", bool(c) and c.get("enabled") is False)
 check("lệnh gõ nguyên cụm được tách đúng",
       bool(c) and c.get("command") == "npx" and list(c.get("args") or []) == ["-y", "@abc/mcp-server"])
-check("câu trả lời chỉ đường tới trang Kết nối", "trang Kết nối" in r)
+check("câu trả lời chỉ đường tới trang Ứng dụng", "trang Ứng dụng" in r)
 
 # ---- http: thử kết nối OK thì bật, và mức quyền mặc định là chỉ đọc ----
 import mcp_hub  # noqa: E402  - nạp sau khi đã trỏ kho sang thư mục tạm
@@ -203,6 +203,19 @@ _verdict["kind"] = "oauth"
 _started.clear()
 r = chay(op="add", name="Nguồn có key sai", url="https://badkey.example/mcp", headers="Authorization: Bearer x")
 check("401 with a key already given: no sign-in link, generic error", not _started and "401" in r)
+
+async def _fake_begin_paste(cid, redirect_uri, after=None):
+    _started.update(cid=cid, redirect=redirect_uri, after=after)
+    return {"ok": True, "url": "https://auth.example/authorize?state=loop", "paste": True}
+
+
+# #2289: a server that only returns to 127.0.0.1 needs the card's paste box; a chat link would end on a dead page.
+oauth_mcp.begin_custom_sign_in = _fake_begin_paste
+r = chay(op="add", name="Loopback only", url="https://loop.example/mcp")
+check("loopback-only sign-in: no link in chat, points to the card's Sign in and the paste box",
+      "authorize" not in r and "Sign in" in r and "paste" in r)
+oauth_mcp.begin_custom_sign_in = _fake_begin
+_started.clear()
 
 domain_routes.public_base_url = lambda: ""
 r = chay(op="add", name="Không tên miền", url="https://nodomain.example/mcp")

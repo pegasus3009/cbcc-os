@@ -72,6 +72,34 @@ top = messenger_bot.comment_event(change(TOP, POST)["value"], PAGE)
 rep = messenger_bot.comment_event(change(REPLY, TOP)["value"], PAGE)
 check("a top-level comment is its own thread", top and top["root_id"] == TOP, top)
 check("a reply under it joins that thread", rep and rep["root_id"] == TOP, rep)
+
+# Issue #2104: on a photo post Meta sends `parent_id` as `<photo>_<object>` and `post_id` as `<page>_<object>`, so the
+# two never match even for a top-level comment. The answer went out as a new comment on the photo, and every commenter
+# on it shared one thread.
+PHOTO_PAGE = "1589144664707632"
+
+
+def photo_change(cid, parent):
+    return {"item": "comment", "verb": "add", "comment_id": cid, "post_id": f"{PHOTO_PAGE}_1655417483054401",
+            "parent_id": parent, "message": "Còn size M không?", "from": {"id": "9", "name": "Khách"}}
+
+
+photo_top = messenger_bot.comment_event(photo_change("1655417483054401_111", "3751790248267239_1655417483054401"),
+                                        PHOTO_PAGE)
+photo_other = messenger_bot.comment_event(photo_change("1655417483054401_333", "3751790248267239_1655417483054401"),
+                                          PHOTO_PAGE)
+photo_reply = messenger_bot.comment_event(photo_change("1655417483054401_222", "1655417483054401_111"), PHOTO_PAGE)
+check("#2104: a top-level comment on a photo post is its own thread",
+      photo_top and photo_top["root_id"] == "1655417483054401_111", photo_top)
+check("#2104: two people commenting on one photo get two threads",
+      photo_other and photo_other["root_id"] == "1655417483054401_333", photo_other)
+check("#2104: a reply under a photo comment still joins that comment's thread",
+      photo_reply and photo_reply["root_id"] == "1655417483054401_111", photo_reply)
+check("#2104: the post card of a photo comment thread finds the photo post",
+      messenger_bot.post_id_of_comment(photo_top["root_id"], PHOTO_PAGE) == f"{PHOTO_PAGE}_1655417483054401")
+check("#2104: a comment with no parent at all is top-level", messenger_bot.is_top_level_comment("", POST))
+check("#2104: a parent that is the post's bare object id (a video) is top-level too",
+      messenger_bot.is_top_level_comment("1655417483054401", f"{PHOTO_PAGE}_1655417483054401"))
 check("the Page's own comment (a reply Civi sent) is skipped",
       messenger_bot.comment_event(change("555_102", TOP, who=PAGE)["value"], PAGE) is None)
 check("an edited comment is skipped", messenger_bot.comment_event(change(TOP, POST, verb="edited")["value"], PAGE) is None)
@@ -218,12 +246,12 @@ async def _subscribe(refuse_feed):
         return await messenger_bot.subscribe_page(c, PAGE, TOKEN), asked
 
 r, asked = run(_subscribe(False))
-check("subscribe asks for messages, postbacks, echoes, referrals and feed", r == {"ok": True, "feed": True}
-      and asked == ["messages,messaging_postbacks,message_echoes,messaging_referrals,feed"], (r, asked))
+check("subscribe asks for messages, postbacks, echoes, referrals, standby and feed", r == {"ok": True, "feed": True}
+      and asked == ["messages,messaging_postbacks,message_echoes,messaging_referrals,standby,feed"], (r, asked))
 r, asked = run(_subscribe(True))
 check("feed refused: the Page is still subscribed for messages",
       r.get("ok") and r.get("feed") is False
-      and asked[-1] == "messages,messaging_postbacks,message_echoes,messaging_referrals", (r, asked))
+      and asked[-1] == "messages,messaging_postbacks,message_echoes,messaging_referrals,standby", (r, asked))
 
 import messenger_setup  # noqa: E402
 item = messenger_setup.comments_item(["pages_messaging"], ["messages"])
@@ -405,6 +433,8 @@ check("callback and privacy page are public paths",
       "/messenger/oauth/callback" in main._AUTH_PUBLIC_EXACT and "/messenger/privacy" in main._AUTH_PUBLIC_EXACT)
 r = client.get("/messenger/privacy")
 check("privacy page served as HTML", r.status_code == 200 and "Privacy policy" in r.text, r.status_code)
+check("setup behind a proxy requires a session", client.get("/messenger/setup").status_code == 401)
+client.cookies.set("javis_session", main.cfgmod.new_session())
 r = client.get("/messenger/setup")
 d = r.json()
 check("setup gives the redirect address and the privacy address to paste into Meta",
@@ -487,7 +517,7 @@ d = client.get("/messenger/setup").json()
 check("setup lists the saved app with its Pages and never the secret",
       [a["app_id"] for a in d.get("apps", [])] == [APP] and "Shop Áo" in d["apps"][0]["pages"]
       and APP_SECRET not in json.dumps(d), d.get("apps"))
-# A Page or Threads account is one connection of this Javis, not of one brain: the Connections card of EVERY brain lists
+# A Page or Threads account is one connection of this Javis, not of one brain: the Apps-page card of EVERY brain lists
 # it and offers its app (owner, 27/11/2026: "tất cả bộ não sẽ phải nhìn thấy tất cả các kết nối").
 other_app = "777888999000"
 oid, _ = channel_accounts.create_account({"channel": "messenger", "external_id": "888999000111", "brain": "brain-a",
@@ -500,7 +530,7 @@ for b in ("brain-b", "brain-a", ""):
     q = {"brain": b} if b else {}
     ms = client.get("/messenger/setup", params=q).json()
     th = client.get("/threads/setup", params=q).json()
-    check(f"the Connections card of brain '{b or '(none)'}' lists the Pages and Threads accounts of every brain",
+    check(f"the Apps-page card of brain '{b or '(none)'}' lists the Pages and Threads accounts of every brain",
           {"888999000111", PAGE} <= {a["page_id"] for a in ms.get("accounts", [])}
           and "424242" in {a["user_id"] for a in th.get("accounts", [])}
           and other_app in {a["app_id"] for a in ms.get("apps", [])}, (b, ms.get("accounts"), th.get("accounts")))
@@ -555,6 +585,8 @@ try:
     meta = channel_accounts.get_account(acc["id"]).get("meta") or {}
     check("Messenger only on a Page with Instagram on: says Instagram stops until the next full login",
           "Instagram" in notes and meta.get("instagram") == "on", (notes, meta))
+    # The comment picker of the login sets new Pages only: signing in again keeps the mode set on the card (2026-12-15).
+    check("signing in again keeps the comment mode the Page already has", meta.get("comments") == "off", meta)
 finally:
     main.messenger_setup.connect, main._ms_link_instagram = orig_connect, orig_link
 

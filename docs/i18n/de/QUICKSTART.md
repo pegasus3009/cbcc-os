@@ -1,4 +1,4 @@
-<!-- translated-from: QUICKSTART.en.md sha256:338011fb77ad -->
+<!-- translated-from: QUICKSTART.en.md sha256:785c8eed7bc0 -->
 # Javis OS - Schnellstart
 
 *[English](../../../QUICKSTART.en.md) · [Tiếng Việt](../../../QUICKSTART.md) · [简体中文](../zh/QUICKSTART.md) · [Español](../es/QUICKSTART.md) · [日本語](../ja/QUICKSTART.md) · [हिन्दी](../hi/QUICKSTART.md) · [Português](../pt-BR/QUICKSTART.md) · [한국어](../ko/QUICKSTART.md) · [Русский](../ru/QUICKSTART.md) · **Deutsch** · [Français](../fr/QUICKSTART.md) · [Bahasa Indonesia](../id/QUICKSTART.md) · [Türkçe](../tr/QUICKSTART.md)*
@@ -76,7 +76,7 @@ docker compose -f docker-compose.yml up -d
 ## Sobald es läuft
 
 - **Eine Engine/ein Modell wählen**: die Seite **Models** (Claude Code, ChatGPT/Codex, Antigravity CLI, OpenRouter, OpenAI, Google Gemini, Anthropic API, Groq, Ollama).
-- **Verbindungen einrichten** (Kassensystem, Werbung, Kalender, Zalo...), damit Berichte auf echten Zahlen beruhen: die Seite **Connections**, siehe [docs/09](../../../docs/en/09-connections-and-business-data.md).
+- **Verbindungen einrichten** (Kassensystem, Werbung, Kalender, Zalo...), damit Berichte auf echten Zahlen beruhen: die Seite **Apps**, siehe [docs/09](../../../docs/en/09-connections-and-business-data.md).
 - **Das Brain auf GitHub sichern**, damit du keine Daten verlierst: die Seite **Self-learning**, siehe [docs/18](../../../docs/en/18-github-backup.md).
 - **Den Tokenverbrauch im Blick behalten**: die Seite **Usage**, siehe [docs/23](../../../docs/en/23-usage-and-cost.md).
 

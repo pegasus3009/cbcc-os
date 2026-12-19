@@ -1308,8 +1308,6 @@
     host.querySelectorAll("[data-kho-nhom]").forEach(b => b.onclick = () => {
       _kho.nhom = b.dataset.khoNhom; _kho.trang = 1; lai();
     });
-<<<<<<< ours
-=======
     // Chip trên băng báo: nhảy sang tab đó VÀ lọc sẵn còn mỗi gói có bản mới.
     host.querySelectorAll("[data-kho-moi]").forEach(b => b.onclick = () => {
       _kho.loai = b.dataset.khoMoi; _kho.nhom = "Có bản mới";
@@ -1325,7 +1323,6 @@
         showUpdateAll(el, host, list);
       });
     });
->>>>>>> theirs
     // Same typed words, on the All tab.
     host.querySelectorAll("[data-kho-search-all]").forEach(b => b.onclick = () => doiLoai("all", true));
     host.querySelectorAll("[data-kho-trang]").forEach(b => b.onclick = () => {

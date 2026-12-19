@@ -79,6 +79,15 @@ The artifact the workflow submits is the zip GitHub makes of one file, so the ar
 
 **Testing first.** With `SIGNPATH_SIGNING_POLICY_SLUG` set to `test-signing`, press **Run workflow** on *Desktop installers*. The job signs with SignPath's self-signed test certificate, checks that a signature is there, and keeps the file as the run artifact `CBCCOS-Setup-testsigned` (Windows shows the signature as not trusted, which is expected). The release keeps the unsigned `.exe`: a test certificate never reaches users. Once SignPath imports the production certificate, change the variable to `release-signing`.
 
-After that, a change to the installer on `main` (or **Run workflow** by hand) creates a signing request. It waits up to two hours for the approval at SignPath, then the signed file replaces the published one. A run that does not change the installer asks for nothing and keeps the published file, so its hash and its reputation stay.
+**Publishing a signed installer.** A merge to `main` does not run *Desktop installers* (since 2026-12-01 it runs on its own only for branches and pull requests). After a change to what the installer packs, press **Run workflow** on `main`. A run started by hand always replaces the `.exe`, so it always creates a signing request, and SignPath emails the approvers from `notifications@signpath.io`. The job waits up to two hours for the approval; a request nobody approves in time fails the job and publishes nothing, so press **Re-run failed jobs** and approve the new request. Once approved, the signed file replaces the one on the `desktop` release.
+
+Then copy that same file to the download link, from a machine that holds the push token:
+
+```
+gh release download desktop --repo blogminhquy/javis-os --pattern JavisOS-Setup.exe
+python tools/image/publish_download.py JavisOS-Setup.exe desktop/JavisOS-Setup.exe
+```
+
+Never publish a `.exe` built anywhere else (the cloud machine, a personal computer) at that link: it would be unsigned, and a new hash starts again from zero with SmartScreen.
 
 Not signed yet: the uninstaller that Setup writes into the install folder. It never comes from a download, so SmartScreen does not judge it.

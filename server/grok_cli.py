@@ -73,6 +73,7 @@ import uuid
 from pathlib import Path
 from typing import AsyncIterator, Optional
 
+import child_env
 import localefmt
 import own_writes
 from claude_cli import _home_dir, _no_window, tim_binary
@@ -171,7 +172,7 @@ def _mark_env(env, tag):
         return env
 
 
-def _moi_truong(home=None) -> dict:
+def _grok_env(home=None) -> dict:
     """Môi trường cho một lượt chạy `grok`: kế thừa của server, tắt bộ tự cập nhật.
 
     Vì sao phải tắt: Civi chạy `grok` headless trên VPS và trong container. Bộ tự cập nhật của
@@ -183,7 +184,7 @@ def _moi_truong(home=None) -> dict:
     trường thì bản nào cũng nhận hoặc lặng lẽ bỏ qua - không bao giờ làm CLI thoát lỗi. Hai lớp
     phủ cho nhau.
     """
-    env = dict(os.environ)
+    env = child_env.for_engine()   # the server's environment without Javis's own secrets (after Harness2#37)
     env.setdefault("GROK_DISABLE_AUTOUPDATER", "1")
     if home:
         env["GROK_HOME"] = str(home)   # an extra Grok account's folder (plan_accounts, 0.353.0)
@@ -214,7 +215,7 @@ def _help_text() -> str:
         # bàn phím vô hình ăn trọn timeout (cùng bài học với `agy`, 2026-08-30).
         r = subprocess.run([cli, "--help"], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=20, creationflags=_no_window(),
-                           env=_moi_truong(), stdin=subprocess.DEVNULL)
+                           env=_grok_env(), stdin=subprocess.DEVNULL)
         txt = (r.stdout or "") + "\n" + (r.stderr or "")
     except Exception:
         txt = ""
@@ -289,7 +290,22 @@ def permission_cho_mode(mode: Optional[str]) -> list:
     return args
 
 
-# Kept only when the CLI build lacks `--permission-mode` (see `GrokCLI.turn_cap`).
+def permission_no_tools() -> list:
+    """Flags for a turn that must run no native tool at all (the member chat, 2026-12-15).
+
+    `permission_cho_mode` passes `bypassPermissions` whenever the build has `--permission-mode`, but the deny rules only
+    when it also has `--deny`; on a build with the first and not the second that approves every native tool, Bash
+    included. Here bypass goes only together with the full read-only deny list. Without `--deny` no approval flag is
+    passed: the CLI then asks before a native tool, which a headless run cannot answer, so nothing runs; the turn waits
+    until `GrokCLI.turn_cap` and the caller's tripwire stops it at the first tool call. Not measured on a real CLI
+    build without `--deny` (none is known to exist): whether it reports the tool call before it asks."""
+    if co_co("--deny"):
+        return permission_cho_mode("suggest")
+    return []
+
+
+# Kept when the CLI build lacks `--permission-mode`, and for a no-tools turn on a build without `--deny`
+# (see `GrokCLI.turn_cap`).
 NO_PERMISSION_FLAG_CAP = 900.0
 
 
@@ -458,6 +474,54 @@ def ghi_mcp_settings(vault_root, hub: Optional[dict]) -> Optional[str]:
         return str(p)
     except Exception as e:
         print(f"[grok mcp settings] {e}", file=sys.stderr)
+        return None
+
+
+def _home_server_names() -> Optional[list]:
+    """Names of the MCP servers in the owner's own Grok config (GROK_HOME or ~/.grok), which `grok` loads by itself.
+    None when that file exists but cannot be read here (syntax `tomllib` does not know yet, for one): `grok` may still
+    load servers from it, so a caller that needs the list must treat None as unknown, never as "none"."""
+    ok, d = _doc_toml_ky(_grok_home() / "config.toml")
+    if not ok or not isinstance(d, dict):
+        return None
+    servers = d.get("mcp_servers")
+    if servers is None:
+        return []
+    return [str(k) for k in servers] if isinstance(servers, dict) else None
+
+
+def write_member_config(folder, hub: Optional[dict], server: str, home: Optional[list] = None) -> Optional[str]:
+    """`<folder>/.grok/config.toml` for one turn of an account given Grok Build's own tools (engine_grants.py, D8):
+    `server` (engine_grants.GROK_HUB_SERVER) is that turn's hub entry (or a server with no tools), and every server of
+    the owner's own Grok config, "javis" included, is named again as a server with no tools, so the folder's config
+    stands over the owner's servers if Grok lets a folder's server replace a HOME one of the same name (not measured on
+    a real CLI: main._grok_member_granted_stream also stops the turn at any tool that is not the account's). Written
+    whole, never merged. None when not written, and when the owner's config cannot be read (`_home_server_names` None):
+    its servers could not be masked. `home`: that list, already read by the caller; None reads it here."""
+    empty = {"command": sys.executable, "args": ["-I", str(Path(__file__).resolve().with_name("mcp_null_server.py"))]}
+    names = _home_server_names() if home is None else home
+    if names is None:
+        print("[grok member config] the owner's Grok config cannot be read; not written", file=sys.stderr)
+        return None
+    # Names compared the way engine_grants.grok_step_ok compares them (case and separators ignored): an owner server
+    # named like `server` would stand beside or over the turn's own, and grok_step_ok refuses every hub step then, so
+    # the turn's server gets no tools either.
+    from engine_grants import _norm
+    clash = any(_norm(name) == _norm(server) for name in names)
+    servers = {name: dict(empty) for name in names if name != server}
+    servers[server] = dict(hub) if hub and not clash else dict(empty)
+    try:
+        p = mcp_config_path(folder)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with own_writes.server_write(p):
+            p.write_text(_toml_dump({"mcp_servers": servers}), encoding="utf-8")
+            try:
+                os.chmod(p, 0o600)   # carries the turn's key
+            except Exception:
+                pass
+        return str(p)
+    except Exception as e:  # noqa: BLE001
+        print(f"[grok member config] {e}", file=sys.stderr)
         return None
 
 
@@ -826,7 +890,7 @@ def login_start(cho_giay: float = 30.0, home=None) -> dict:
         proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                                 errors="replace", bufsize=1, creationflags=_no_window(),
-                                env=_moi_truong(home), start_new_session=(os.name != "nt"))
+                                env=_grok_env(home), start_new_session=(os.name != "nt"))
     except Exception as e:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     from collections import deque
@@ -912,7 +976,7 @@ def logout() -> dict:
     try:
         r = subprocess.run([cli, "logout"], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=30, creationflags=_no_window(),
-                           env=_moi_truong(), stdin=subprocess.DEVNULL)
+                           env=_grok_env(), stdin=subprocess.DEVNULL)
     except Exception as e:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     if r.returncode != 0:
@@ -936,7 +1000,7 @@ def list_models() -> Optional[list]:
         try:
             r = subprocess.run([cli, "models", "--json"], capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=20,
-                               creationflags=_no_window(), env=_moi_truong(),
+                               creationflags=_no_window(), env=_grok_env(),
                                stdin=subprocess.DEVNULL)
             if r.returncode == 0:
                 d = json.loads((r.stdout or "").strip() or "[]")
@@ -1087,11 +1151,39 @@ class GrokCLI:
         self.timeout = turn_cap_seconds()
         # Folder of an extra Grok account (plan_accounts.use, 0.353.0). None = account 1 (~/.grok).
         self.grok_home = None
+        self._proc = None               # the running `grok` process of this turn, for `stop`
+        self._stopped = False
+        # True = the turn runs no native tool at all (`permission_no_tools`), whatever `mode` says.
+        self.no_tools = False
+        # More `--deny` rules on top of the mode's own (a granted member turn adds the web tools, engine_grants.py).
+        self.extra_deny = ()
+
+    def stop(self) -> None:
+        """End this turn's `grok` process (and its children) now. A turn stopped before it started never starts.
+        Used by the tripwire of a turn that must not use Grok's own tools (main._grok_member_stream)."""
+        self._stopped = True
+        proc = self._proc
+        if proc is None or proc.poll() is not None:
+            return
+        try:
+            if os.name != "nt":
+                import signal as _signal
+                if os.getpgid(proc.pid) == proc.pid:
+                    os.killpg(proc.pid, _signal.SIGKILL)
+                    return
+            proc.kill()
+        except Exception:  # noqa: BLE001
+            try:
+                proc.kill()
+            except Exception:  # noqa: BLE001
+                pass
 
     def turn_cap(self) -> float:
         """The cap this turn really runs under, in seconds; 0 = none."""
         if self.timeout and self.timeout > 0:
             return float(self.timeout)
+        if self.no_tools and not co_co("--deny"):
+            return NO_PERMISSION_FLAG_CAP          # no approval flag passed: a tool request waits for an answer
         return 0.0 if co_co("--permission-mode") else NO_PERMISSION_FLAG_CAP
 
     def is_available(self) -> bool:
@@ -1103,7 +1195,10 @@ class GrokCLI:
         args = [self.cli_path]
         if self.model and co_co("--model"):
             args += ["--model", self.model]
-        args += permission_cho_mode(self.mode)
+        args += permission_no_tools() if self.no_tools else permission_cho_mode(self.mode)
+        if self.extra_deny and co_co("--deny"):
+            for r in self.extra_deny:
+                args += ["--deny", str(r)]
         args += co_effort(self.effort)
         if self.max_turns and co_co("--max-turns"):
             args += ["--max-turns", str(int(self.max_turns))]
@@ -1233,9 +1328,12 @@ class GrokCLI:
                     args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE, cwd=self.cwd, text=True, encoding="utf-8",
                     errors="replace", bufsize=1, creationflags=_no_window(),
-                    env=_mark_env(_moi_truong(getattr(self, "grok_home", None)), self.tag),
+                    env=_mark_env(_grok_env(getattr(self, "grok_home", None)), self.tag),
                     start_new_session=(os.name != "nt"),
                 )
+                self._proc = proc
+                if self._stopped:
+                    self.stop()
                 try:   # lệnh chạy ngầm Grok bỏ lại sẽ được theo dõi sau lượt (tien_trinh_nen)
                     import tien_trinh_nen
                     tien_trinh_nen.ghi_nhom(self.tag, proc.pid)
@@ -1596,7 +1694,7 @@ def kiem_tra_nhanh(timeout: float = 30.0) -> dict:
     try:
         r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=timeout, creationflags=_no_window(),
-                           env=_moi_truong(), cwd=str(Path.home()),
+                           env=_grok_env(), cwd=str(Path.home()),
                            stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": localefmt.chu("Grok CLI không trả lời kịp.", "Grok CLI did not answer in time.")}

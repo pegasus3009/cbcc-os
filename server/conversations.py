@@ -80,6 +80,9 @@ MAX_TIN_MOT_LAN = 500    # trần một trang tin nhắn
 # cũ" skipped every chat that already had a message, so on an account the inbox already watched it imported nothing).
 # Only ever compared inside one conversation.
 ORDER_KEY = "COALESCE(seq, id)"
+# The time the inbox list sorts by (the expression of index ix_conv_order: keep the two spelled the same).
+_LIST_TIME = "COALESCE(last_message_at, updated_at)"
+_LIST_TIME_C = "COALESCE(c.last_message_at, c.updated_at)"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS channel_accounts(
@@ -200,6 +203,7 @@ def _conn() -> sqlite3.Connection:
         _nang_cap(db)
         db.commit()
         _db, _db_path = db, path
+        _KEPT_READS.clear()
         return db
 
 
@@ -254,7 +258,56 @@ def _nang_cap(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE conversations ADD COLUMN network TEXT NOT NULL DEFAULT ''")
         _backfill_network(db)
     db.execute("CREATE INDEX IF NOT EXISTS ix_conv_network ON conversations(network) WHERE network != ''")
+    # Performance, 2026-12-14. The inbox list in its own order (pinned first, then the newest message): one page is
+    # read off this index instead of sorting every conversation. And each account's chats by their last message, for
+    # the "last active" time on the Channels tab.
+    db.execute(f"CREATE INDEX IF NOT EXISTS ix_conv_order ON conversations(pinned, {_LIST_TIME}, id)")
+    # Partial on purpose: only the query that asks for "a message time" can use it. A plain index on the account
+    # would compete with the UNIQUE one for every list filtered by account, and lose nothing but win nothing there.
+    db.execute("CREATE INDEX IF NOT EXISTS ix_conv_acc_last ON conversations(channel_account_id, last_message_at)"
+               " WHERE last_message_at IS NOT NULL")
     _live_schema(db)
+    _count_schema(db)
+    _upgrade_zalo_deletions(db)
+
+
+def _upgrade_zalo_deletions(db: sqlite3.Connection) -> None:
+    """Replace the CLI's old deletion placeholders before any inbox read, including search and previews."""
+    mark = "zalo_deletion_notices_v1"
+    if db.execute("SELECT 1 FROM sync_state WHERE key=?", (mark,)).fetchone():
+        return
+    import zalo_deletions
+    rows = db.execute(
+        "SELECT m.* FROM channel_accounts a JOIN conversations c ON c.channel_account_id=a.id"
+        " JOIN messages m ON m.conversation_id=c.id WHERE a.channel='zalo_personal'"
+        " AND m.message_type='other' AND ltrim(m.text) LIKE '[chat.%'").fetchall()
+    for row in rows:
+        meta = _loads(row["metadata_json"], {})
+        msg = {"type": "other", "text": row["text"],
+               "cliMsgId": meta.get("cliMsgId") if isinstance(meta, dict) else None}
+        event = zalo_deletions.kind(msg)
+        if not event:
+            continue
+        notice = zalo_deletions.notice(msg, event, row["external_message_id"], row["created_at"])
+        if isinstance(meta, dict):
+            for flag in ("lich_su", "recovered"):
+                if meta.get(flag) is True:
+                    notice["metadata"][flag] = True
+        cid = row["conversation_id"]
+        mid = notice["external_message_id"]
+        # A pre-upgrade store can already contain a replay with no event id.
+        if mid != row["external_message_id"] and db.execute(
+                "SELECT 1 FROM messages WHERE conversation_id=? AND external_message_id=?", (cid, mid)).fetchone():
+            mid = row["external_message_id"]
+        db.execute("UPDATE messages SET sender_type='system', sender_id='', sender_name='', message_type='text',"
+                   " text=?, metadata_json=?, external_message_id=? WHERE id=?",
+                   (notice["text"], _json(notice["metadata"]), mid, row["id"]))
+        # Match the actual stored preview, never rewrite a later ordinary message.
+        preview = row["text"].strip().replace("\n", " ")[:200]
+        db.execute("UPDATE conversations SET last_message=?, last_sender_type='system'"
+                   " WHERE id=? AND last_message_at=? AND last_message=?",
+                   (notice["text"], cid, row["created_at"], preview))
+    db.execute("INSERT OR IGNORE INTO sync_state(key, value, updated_at) VALUES(?, '1', ?)", (mark, _now()))
 
 
 # ============================================================
@@ -336,6 +389,82 @@ def _live_schema(db: sqlite3.Connection) -> None:
         db.execute(f'DROP TRIGGER IF EXISTS "{name}"')
     for sql in _live_triggers().values():
         db.execute(sql)
+
+
+# ============================================================
+# Inbox counts: the numbers of the Chatbot page, kept by the database
+# ============================================================
+# Performance, 2026-12-14: every number on the inbox (chats per bot, unread, in a person's hands, per channel, per
+# network, per account) was counted by reading the whole `conversations` table, three times per page load, under the
+# store's lock. With 100,000 chats that took 400 ms, and it grew with every customer. `inbox_counts` holds those sums
+# per (account, bot, chat type, hidden, network), a few hundred rows at most, moved by triggers on `conversations` in
+# the same transaction as the change. A count is then a sum over that small table, whatever the size of the inbox.
+#
+# The trigger bodies use no INSERT OR ... clause: a trigger takes the conflict rule of the statement that fired it
+# (see the live inbox above), so they insert a missing row with WHERE NOT EXISTS and then add or subtract.
+_COUNT_KEY = ("channel_account_id", "bot_id", "chat_type", "hidden", "network")
+# column of inbox_counts -> its value for the conversation row `{p}` (NEW, OLD or the alias c)
+_COUNT_SUMS = {
+    "n": "1",
+    "unread": "({p}.unread_count>0)",
+    "human": "({p}.mode='human')",
+    "person": "({p}.mode IN ('human','waiting'))",
+    # A customer wrote last and nobody answered (the SQL of `_KHACH_CHUA_DAP`).
+    "unanswered": "({p}.last_sender_type='customer' AND {p}.mode IN ('ai','waiting','draft'))",
+    "contact": "({p}.contact!='')",
+    "messages": "{p}.message_count",
+}
+_COUNT_TABLE = ("CREATE TABLE inbox_counts(" + ", ".join(
+    f"{k} {'INTEGER' if k == 'hidden' else 'TEXT'} NOT NULL" for k in _COUNT_KEY) + ", " + ", ".join(
+    f"{k} INTEGER NOT NULL DEFAULT 0" for k in _COUNT_SUMS) + ", PRIMARY KEY(" + ", ".join(_COUNT_KEY)
+    + ")) WITHOUT ROWID")
+
+
+def _count_triggers() -> Dict[str, str]:
+    """name -> CREATE TRIGGER statement of the triggers that keep `inbox_counts` equal to the sums over `conversations`."""
+    def same(p: str) -> str:
+        return " AND ".join(f"{k}={p}.{k}" for k in _COUNT_KEY)
+
+    def move(p: str, sign: str) -> str:
+        return ("UPDATE inbox_counts SET " + ", ".join(f"{k}={k}{sign}{v.format(p=p)}" for k, v in _COUNT_SUMS.items())
+                + f" WHERE {same(p)};")
+
+    add = (f"INSERT INTO inbox_counts({', '.join(_COUNT_KEY)}) SELECT {', '.join('NEW.' + k for k in _COUNT_KEY)}"
+           f" WHERE NOT EXISTS (SELECT 1 FROM inbox_counts WHERE {same('NEW')}); " + move("NEW", "+"))
+    drop = move("OLD", "-") + f" DELETE FROM inbox_counts WHERE {same('OLD')} AND n<=0;"
+    read = sorted({c for v in _COUNT_SUMS.values() for c in re.findall(r"\{p\}\.(\w+)", v)} | set(_COUNT_KEY))
+    t = {
+        "inbox_counts_ins": f"AFTER INSERT ON conversations BEGIN {add} END",
+        "inbox_counts_del": f"AFTER DELETE ON conversations BEGIN {drop} END",
+        "inbox_counts_upd": (f"AFTER UPDATE OF {', '.join(read)} ON conversations WHEN {_live_changed(read)}"
+                             f" BEGIN {drop} {add} END"),
+    }
+    return {name: f"CREATE TRIGGER {name} {body}" for name, body in t.items()}
+
+
+def _count_schema(db: sqlite3.Connection) -> bool:
+    """`inbox_counts` and its triggers. Left alone when they already match this file and the table still adds up to
+    the number of conversations; otherwise (first start after the update, a definition changed here, rows written
+    while the triggers were away) dropped and filled again from `conversations`, once. True when it was rebuilt."""
+    want = _count_triggers()
+    have = {r[0]: r[1] for r in db.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND name LIKE 'inbox!_counts!_%' ESCAPE '!'").fetchall()}
+    table = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='inbox_counts'").fetchone()
+    if have == want and table and table[0] == _COUNT_TABLE:
+        held = db.execute("SELECT COALESCE(SUM(n), 0) FROM inbox_counts").fetchone()[0]
+        if int(held or 0) == int(db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] or 0):
+            return False
+    for name in have:
+        db.execute(f'DROP TRIGGER IF EXISTS "{name}"')
+    db.execute("DROP TABLE IF EXISTS inbox_counts")
+    db.execute(_COUNT_TABLE)
+    db.execute(f"INSERT INTO inbox_counts({', '.join(_COUNT_KEY)}, {', '.join(_COUNT_SUMS)}) SELECT "
+               + ", ".join("c." + k for k in _COUNT_KEY) + ", "
+               + ", ".join(f"SUM({v.format(p='c')})" for v in _COUNT_SUMS.values())
+               + " FROM conversations c GROUP BY " + ", ".join("c." + k for k in _COUNT_KEY))
+    for sql in want.values():
+        db.execute(sql)
+    return True
 
 
 def change_rev() -> int:
@@ -437,6 +566,39 @@ def close() -> None:
             except Exception:
                 pass
         _db, _db_path = None, None
+        _KEPT_READS.clear()
+
+
+# Reads kept while the store does not change (performance, 2026-12-14). An open inbox asks for its first page every
+# five seconds, and that page reads up to MAX_STATE_ROWS rows to say who handles each chat: on a quiet inbox the same
+# rows, tick after tick. The rows of such a read are kept and handed back for as long as nothing was written.
+# "Nothing was written" is exact, not a timer: `total_changes` counts every row this connection inserted, updated or
+# deleted (this module writes through one connection), and `PRAGMA data_version` moves when any other connection
+# commits. Only what SQLite returned is kept; everything worked out from it (the bot on duty, who handles the chat)
+# is worked out again on every request, because that also depends on things outside this store.
+_KEPT_READS: Dict[tuple, tuple] = {}
+_KEPT_READS_MAX = 12
+
+
+def _store_version(db: sqlite3.Connection) -> tuple:
+    return db.total_changes, db.execute("PRAGMA data_version").fetchone()[0]
+
+
+def _kept_read(db: sqlite3.Connection, sql: str, args) -> list:
+    """`db.execute(sql, args).fetchall()` for a read-only statement, answered from the kept copy while the store is
+    unchanged. Call it under `_lock`. The rows are sqlite3.Row objects (read-only): build what you need from them."""
+    version = _store_version(db)
+    key = (sql, tuple(args))
+    hit = _KEPT_READS.get(key)
+    if hit is not None and hit[0] == version:
+        _KEPT_READS[key] = _KEPT_READS.pop(key)        # newest last
+        return hit[1]
+    rows = db.execute(sql, args).fetchall()
+    _KEPT_READS.pop(key, None)
+    _KEPT_READS[key] = (version, rows)
+    while len(_KEPT_READS) > _KEPT_READS_MAX:
+        _KEPT_READS.pop(next(iter(_KEPT_READS)))
+    return rows
 
 
 _ULTIMO_NOW = 0.0
@@ -465,6 +627,8 @@ def _json(v: Any) -> str:
 
 
 def _loads(s: Any, mac_dinh):
+    if s == "{}":       # most rows carry no metadata: skip the parser (the inbox reads thousands of rows per page load)
+        return {}
     try:
         return json.loads(s) if s else mac_dinh
     except Exception:
@@ -723,6 +887,7 @@ def ghi_su_kien(ev: dict, dem_chua_doc: bool = True, late: bool = False, seq: Op
                 # `zalo_personal_channel.catch_up`) may be older than the last one stored: it must not become the
                 # "last message" of the conversation. Live messages keep the old rule (the last written is the last).
                 newest = "(? = 0 OR last_message_at IS NULL OR ? >= last_message_at)"
+                last_sender = "ai" if is_tool_message(e) else e["sender_type"]
                 db.execute(
                     "UPDATE conversations SET"
                     f" last_message=CASE WHEN {newest} THEN ? ELSE last_message END,"
@@ -734,7 +899,7 @@ def ghi_su_kien(ev: dict, dem_chua_doc: bool = True, late: bool = False, seq: Op
                     " email=CASE WHEN ?!='' THEN ? ELSE email END,"
                     " hidden=CASE WHEN ?=1 THEN 0 ELSE hidden END"
                     " WHERE id=?",
-                    (lt, ts, tom, lt, ts, e["sender_type"], lt, ts, ts, them_chua_doc, now, phone, phone, email, email,
+                    (lt, ts, tom, lt, ts, last_sender, lt, ts, ts, them_chua_doc, now, phone, phone, email, email,
                      email, email, unhide, conv_id))
                 # 6. NHÓM chỉ giữ GIU_TIN_NHOM tin gần nhất (cùng giao dịch: không có lúc nào kho chứa thừa). `message_count` vẫn là số tin
                 # từng nhận, không giảm theo.
@@ -1092,6 +1257,40 @@ def last_customer_message_at(channel: str, account_id: str, external_chat_id: st
         return None
 
 
+def inbound_mark_at(channel: str, account_id: str, external_chat_id: str) -> Optional[float]:
+    """Up to when the inbox holds this customer's messages: the newest customer message stored, or when the owner
+    deleted the chat (what came before is gone on purpose). None when neither. Never raises (None on a read error)."""
+    try:
+        key, chat = _tai_khoan_id(channel, account_id), str(external_chat_id)
+        with _lock:
+            db = _conn()
+            r = db.execute(
+                "SELECT MAX(m.created_at) FROM messages m JOIN conversations c ON c.id=m.conversation_id"
+                " WHERE c.channel_account_id=? AND c.external_chat_id=? AND m.sender_type='customer'", (key, chat)).fetchone()
+            d = db.execute("SELECT deleted_at FROM deleted_chats WHERE channel_account_id=? AND external_chat_id=?",
+                           (key, chat)).fetchone()
+        marks = [float(x) for x in ((r[0] if r else None), (d[0] if d else None)) if x is not None]
+        return max(marks) if marks else None
+    except Exception as ex:      # noqa: BLE001
+        print(f"[conversations] inbound mark read failed: {type(ex).__name__}: {ex}", file=sys.stderr)
+        return None
+
+
+def last_customer_message_on_account(channel: str, account_id: str) -> Optional[float]:
+    """Time of the newest customer message stored for this channel account, in any chat. None when there is none.
+    Never raises."""
+    try:
+        with _lock:
+            r = _conn().execute(
+                "SELECT MAX(m.created_at) FROM messages m JOIN conversations c ON c.id=m.conversation_id"
+                " WHERE c.channel_account_id=? AND m.sender_type='customer'",
+                (_tai_khoan_id(channel, account_id),)).fetchone()
+        return float(r[0]) if r and r[0] is not None else None
+    except Exception as ex:      # noqa: BLE001
+        print(f"[conversations] last customer message read failed: {type(ex).__name__}: {ex}", file=sys.stderr)
+        return None
+
+
 def own_messages_between(channel: str, account_id: str, external_chat_id: str, start: float, end: float,
                          n: int = 50) -> list:
     """Messages this account sent in a chat (the bot, or the owner from the inbox or the phone) with `start <=
@@ -1214,6 +1413,8 @@ def _conv_public(r: dict) -> dict:
     # How a rename from the inbox reaches the platform: "title", "alias" or "" (Javis only). See `channels.rename_kind`.
     d["rename_remote"] = _channels.rename_kind(d.get("channel") or "", d.get("chat_type") or "")
     _comment_title(d)
+    # Whether the row is a public comment thread, so the dashboard need not know each channel's chat id rules.
+    d["is_comment"] = is_comment_chat(d)
     if not d.get("title"):
         if d.get("chat_type") == "group":
             # KHÔNG mượn tên khách: khách gắn với cuộc chat là NGƯỜI NHẮN ĐẦU TIÊN, nên nhóm
@@ -1291,8 +1492,22 @@ BOT_KHONG_CO = "-"      # giá trị `bot_id` của bộ lọc để chỉ lấy
 # and groups alike, is a message. `is_comment_chat` is the same rule for one row.
 KINDS = ("message", "comment")
 _POST_ID_RE = re.compile(r"\d{5,25}_\d{5,25}")
-_COMMENT_SQL = ("(c.channel_account_id LIKE 'threads:%' OR (c.channel_account_id LIKE 'messenger:%'"
-                " AND (c.external_chat_id LIKE 'cmt:%' OR c.external_chat_id LIKE 'igc:%')))")
+_CORE_COMMENT_SQL = ("c.channel_account_id LIKE 'threads:%' OR (c.channel_account_id LIKE 'messenger:%'"
+                     " AND (c.external_chat_id LIKE 'cmt:%' OR c.external_chat_id LIKE 'igc:%'))")
+
+
+def _comment_sql() -> str:
+    """The SQL test for a public comment thread: Messenger and Threads by their own rules, plus every Store pack
+    channel that declares `COMMENT_CHAT_PREFIX` (2026-12-15, Pancake comments). Built per call because a pack can be
+    installed while Javis runs; `channels.comment_prefixes` only returns ids and prefixes made of [a-z0-9_:], so they
+    are safe inside the LIKE patterns."""
+    parts = [_CORE_COMMENT_SQL]
+    try:
+        for ch, prefix in sorted(_channels.comment_prefixes().items()):
+            parts.append(f"(c.channel_account_id LIKE '{ch}:%' AND c.external_chat_id LIKE '{prefix}%')")
+    except Exception as ex:  # noqa: BLE001 - a broken registry costs only the pack threads, never the inbox
+        print(f"[conversations] comment prefixes: {type(ex).__name__}: {ex}", file=sys.stderr)
+    return "(" + " OR ".join(parts) + ")"
 # `contact` holds a phone as `0xxxxxxxxx` or else an email (`find_contact`): a phone is a contact without "@".
 _PHONE_SQL = "(c.contact!='' AND c.contact NOT LIKE '%@%')"
 
@@ -1303,7 +1518,14 @@ def is_comment_chat(conv: dict) -> bool:
     channel = str(c.get("channel_account_id") or "").split(":", 1)[0]
     if channel == "threads":
         return True
-    return channel == "messenger" and str(c.get("external_chat_id") or "").startswith(("cmt:", "igc:"))
+    chat = str(c.get("external_chat_id") or "")
+    if channel == "messenger":
+        return chat.startswith(("cmt:", "igc:"))
+    try:
+        prefix = _channels.comment_prefix(channel)
+    except Exception:  # noqa: BLE001
+        prefix = ""
+    return bool(prefix) and chat.startswith(prefix)
 
 
 def _comment_title(d: dict) -> None:
@@ -1440,7 +1662,7 @@ def danh_sach(channel: str = "", bot_id: str = "", account_id: str = "", q: str 
               hidden: str = "", account_ids=None, ids=None, tags_any=None, tags_none=None,
               since: float = 0, until: float = 0, last_by: str = "", pinned: bool = False,
               _light: bool = False, exclude_account_ids=None, kind: str = "", has_phone: bool = False,
-              network: str = "") -> List[dict]:
+              network: str = "", _maybe_you=None) -> List[dict]:
     """Danh sách hội thoại, ĐÃ GHIM rồi tới MỚI NHẤT TRƯỚC, kèm tên khách và kênh.
 
     `q` tìm theo tên khách, tiêu đề, id chat, tin cuối (LIKE, không phân biệt hoa thường).
@@ -1461,7 +1683,7 @@ def danh_sach(channel: str = "", bot_id: str = "", account_id: str = "", q: str 
     conversations carrying at least one of, or none of, those tags.
 
     The quick row (2026-11-24): `kind` ("message" | "comment", anything else ignored) keeps chats or public comment
-    threads (`_COMMENT_SQL`); `has_phone` keeps conversations whose customer left a phone number (an email alone does not
+    threads (`_comment_sql`); `has_phone` keeps conversations whose customer left a phone number (an email alone does not
     count, unlike `has_contact`).
     """
     n = max(1, min(int(limit or 50), MAX_STATE_ROWS if _light else MAX_DANH_SACH))
@@ -1473,19 +1695,34 @@ def danh_sach(channel: str = "", bot_id: str = "", account_id: str = "", q: str 
             " c.unread_count, c.last_message, c.metadata_json, c.contact, a.channel AS channel" if _light else
             "c.*, a.channel AS channel, a.display_name AS account_name,"
             " k.name AS customer_name, k.external_user_id AS customer_external_id, k.phone AS customer_phone")
+    # Two ways to read a page in the list's order (performance, 2026-12-14). Walking index ix_conv_order reads the
+    # rows already sorted and stops when the page is full: right when the filters keep a fair share of the inbox.
+    # When they keep few rows (a search, a tag, one small account), SQLite finds those rows first and sorts them, as
+    # it always did: the "+" keeps it from walking the whole index for a handful of matches.
+    walk = sort != "waiting" and ids is None and _walk_in_order(
+        n + o, status, channel, bot_id, account_id, q, mode, status, chat_type, tag, has_contact, hidden, account_ids,
+        tags_any, tags_none, since, until, last_by, pinned, exclude_account_ids, kind, has_phone, network)
     sql = (
         "SELECT " + cols +
-        " FROM conversations c"
-        " JOIN channel_accounts a ON a.id=c.channel_account_id"
+        " FROM conversations c" + (" INDEXED BY ix_conv_order" if walk else "") +
+        (" CROSS" if walk else "") + " JOIN channel_accounts a ON a.id=c.channel_account_id"
         " LEFT JOIN customers k ON k.id=c.customer_id"
         + (" WHERE " + " AND ".join(where) if where else "")
         + (" ORDER BY " + _SORT_WAITING if sort == "waiting" else
-           " ORDER BY c.pinned DESC, COALESCE(c.last_message_at, c.updated_at) DESC, c.id DESC")
+           f" ORDER BY {'' if walk else '+'}c.pinned DESC, {_LIST_TIME_C} DESC, c.id DESC")
         + " LIMIT ? OFFSET ?"
     )
     args += [n, o]
+    if _light and _maybe_you is not None:
+        # `state_rows(maybe_you=...)`: the same rows, cut by SQLite to those that can be under "Needs you" before
+        # Python builds one dict per row. The cut is applied AFTER the limit, so it is the same window of rows.
+        called = [str(x) for x in _maybe_you][:MAX_CALLED_CHATS]
+        sql = ("SELECT * FROM (" + sql + ") WHERE " + _MAYBE_YOU_SQL
+               + (" OR external_chat_id IN (" + ",".join("?" * len(called)) + ")" if called else ""))
+        args += called
     with _lock:
-        rows = _conn().execute(sql, args).fetchall()
+        # The state read is the heavy one (thousands of rows) and the one a quiet inbox repeats: kept. A page is small.
+        rows = _kept_read(_conn(), sql, args) if _light else _conn().execute(sql, args).fetchall()
     if _light:
         out = []
         for r in rows:
@@ -1498,6 +1735,63 @@ def danh_sach(channel: str = "", bot_id: str = "", account_id: str = "", q: str 
     for c in out:
         c["tags"] = tags.get(int(c["id"]), [])
     return out
+
+
+def _key_filters(channel, bot_id, account_id, q, mode, status, chat_type, tag, has_contact, hidden, account_ids,
+                 tags_any, tags_none, since, until, last_by, pinned, exclude_account_ids, kind, has_phone,
+                 network, sums: bool = False) -> Optional[tuple]:
+    """(WHERE parts, arguments) over `inbox_counts c` and `channel_accounts a` when every filter given is one of that
+    table's key columns (account, bot, chat type, hidden, network, and the channel through the account); None as soon
+    as any other filter is set. The same conditions `_list_where` writes for those filters.
+
+    `sums=True` also lets `status` unread or human through: the caller then sums that column (`_STATUS_SUM`) instead
+    of `n`, and the WHERE parts here do not carry the status."""
+    if (q or mode or status == "need_reply" or (status in _LOC_TINH_TRANG and not sums) or (tag and int(tag) > 0)
+            or has_contact or has_phone or kind in KINDS or since or until or last_by in LAST_BY or pinned
+            or [t for t in (tags_any or []) if str(t).isdigit()] or [t for t in (tags_none or []) if str(t).isdigit()]):
+        return None
+    where, args = _base_where(account_ids=account_ids, exclude_account_ids=exclude_account_ids, network=network)
+    if channel:
+        where.append("a.channel=?"); args.append(str(channel))
+    if bot_id == BOT_KHONG_CO:
+        where.append("c.bot_id=''")
+    elif bot_id:
+        where.append("c.bot_id=?"); args.append(str(bot_id))
+    if chat_type in ("group", "private"):
+        where.append("c.chat_type=?"); args.append(chat_type)
+    if account_id:
+        where.append("c.channel_account_id=?"); args.append(str(account_id))
+    if hidden == "exclude":
+        where.append("c.hidden=0")
+    elif hidden == "only":
+        where.append("c.hidden=1")
+    return where, args
+
+
+_COUNTS_FROM = "inbox_counts c JOIN channel_accounts a ON a.id=c.channel_account_id"
+_STATUS_SUM = {"unread": "unread", "human": "human"}      # `status` filter -> the inbox_counts column counting it
+
+
+def _walk_in_order(need: int, status: str, *filters) -> bool:
+    """Whether a page of `need` rows is cheaper read off index ix_conv_order than found first and sorted. Only when
+    every filter is a key column of `inbox_counts`, which then says exactly how many conversations match: walking
+    reads about `need` x (all / matching) index rows, finding and sorting reads the matching ones. `filters`: the
+    arguments of `_key_filters`, in its order."""
+    key = _key_filters(*filters, sums=True)
+    if key is None:
+        return False
+    where, args = key
+    col = _STATUS_SUM.get(status, "n")
+    with _lock:
+        db = _conn()
+        match = int(db.execute(f"SELECT COALESCE(SUM(c.{col}), 0) FROM {_COUNTS_FROM}"
+                               + (" WHERE " + " AND ".join(where) if where else ""), args).fetchone()[0] or 0)
+        if not match:
+            return False
+        every = int(db.execute("SELECT COALESCE(SUM(n), 0) FROM inbox_counts").fetchone()[0] or 0)
+    # Measured on 100,000 conversations (2026-12-14): walking wins up to about twice the matching rows read, then the
+    # sort of the matching rows is cheaper (a 5,000-row state read of one account among eight, for instance).
+    return need * every <= 2 * match * match
 
 
 def _list_where(channel: str = "", bot_id: str = "", account_id: str = "", q: str = "", mode: str = "",
@@ -1533,7 +1827,7 @@ def _list_where(channel: str = "", bot_id: str = "", account_id: str = "", q: st
     if has_phone:
         where.append(_PHONE_SQL)
     if kind in KINDS:
-        where.append(("" if kind == "comment" else "NOT ") + _COMMENT_SQL)
+        where.append(("" if kind == "comment" else "NOT ") + _comment_sql())
     if hidden == "exclude":
         where.append("c.hidden=0")
     elif hidden == "only":
@@ -1562,6 +1856,13 @@ def count_list(channel: str = "", bot_id: str = "", account_id: str = "", q: str
                has_phone: bool = False, network: str = "") -> int:
     """How many conversations `danh_sach` would list with these filters, counted in SQL (one number, no rows). The
     Channels tab pages an account's chats with it instead of reading every row to count them (owner, 2026-11-30)."""
+    key = _key_filters(channel, bot_id, account_id, q, mode, status, chat_type, tag, has_contact, hidden, account_ids,
+                       tags_any, tags_none, since, until, last_by, pinned, exclude_account_ids, kind, has_phone, network)
+    if key is not None:
+        # Only filters `inbox_counts` knows (one account's chats, a chat type): the number is already there.
+        with _lock:
+            return int(_conn().execute(f"SELECT COALESCE(SUM(c.n), 0) FROM {_COUNTS_FROM}"
+                                       + (" WHERE " + " AND ".join(key[0]) if key[0] else ""), key[1]).fetchone()[0] or 0)
     where, args = _list_where(channel, bot_id, account_id, q, mode, status, chat_type, hesitant, tag, has_contact,
                               hidden, account_ids, None, tags_any, tags_none, since, until, last_by, pinned,
                               exclude_account_ids, kind, has_phone, network)
@@ -1590,21 +1891,28 @@ def dem_bo_loc(hesitant=None, exclude_account_ids=None) -> dict:
     "All bots (N)" matches what the list shows and drops by one when a chat is hidden. They are counted once, in
     `status.hidden`, for the "Hidden" filter option.
     """
-    sql_nr, args_nr = _sql_can_tra_loi(hesitant)
     where_x, args_x = _exclude_accounts_sql(exclude_account_ids)
     and_x = "".join(" AND " + w for w in where_x)
+    # Read from `inbox_counts` (aliased `c`: it carries the same key columns, so the account filter applies as is).
+    # "Needs a reply" is every unanswered private chat, plus the groups among `hesitant`, looked up by their chat id.
+    pairs = [(str(a), str(b)) for a, b in (hesitant or [])][:200]
     with _lock:
         rows = _conn().execute(
-            "SELECT c.bot_id AS bot_id, COUNT(*) AS tong,"
-            " SUM(CASE WHEN c.unread_count>0 THEN 1 ELSE 0 END) AS unread,"
-            f" SUM(CASE WHEN {sql_nr} THEN 1 ELSE 0 END) AS need_reply,"
-            " SUM(CASE WHEN c.mode='human' THEN 1 ELSE 0 END) AS human,"
-            " SUM(CASE WHEN c.chat_type='group' THEN 1 ELSE 0 END) AS grp,"
-            " SUM(CASE WHEN c.contact!='' THEN 1 ELSE 0 END) AS contact"
-            " FROM conversations c WHERE c.hidden=0" + and_x + " GROUP BY c.bot_id", args_nr + args_x).fetchall()
-        n_hidden = _conn().execute("SELECT COUNT(*) FROM conversations c WHERE c.hidden=1" + and_x, args_x).fetchone()[0]
-        nets = _conn().execute("SELECT c.network AS network, COUNT(*) AS n FROM conversations c"
+            "SELECT c.bot_id AS bot_id, SUM(c.n) AS tong, SUM(c.unread) AS unread,"
+            " SUM(CASE WHEN c.chat_type='private' THEN c.unanswered ELSE 0 END) AS need_reply,"
+            " SUM(c.human) AS human, SUM(CASE WHEN c.chat_type='group' THEN c.n ELSE 0 END) AS grp,"
+            " SUM(c.contact) AS contact"
+            " FROM inbox_counts c WHERE c.hidden=0" + and_x + " GROUP BY c.bot_id", args_x).fetchall()
+        groups = _conn().execute(
+            "SELECT c.bot_id AS bot_id, COUNT(*) AS n FROM conversations c INDEXED BY ix_conv_chat"
+            f" WHERE c.external_chat_id IN ({','.join('?' * len(pairs))})"
+            f" AND (c.bot_id, c.external_chat_id) IN (VALUES {','.join(['(?,?)'] * len(pairs))})"
+            f" AND c.hidden=0 AND c.chat_type!='private' AND {_KHACH_CHUA_DAP}" + and_x + " GROUP BY c.bot_id",
+            [b for _, b in pairs] + [x for pr in pairs for x in pr] + args_x).fetchall() if pairs else []
+        n_hidden = _conn().execute("SELECT SUM(c.n) FROM inbox_counts c WHERE c.hidden=1" + and_x, args_x).fetchone()[0]
+        nets = _conn().execute("SELECT c.network AS network, SUM(c.n) AS n FROM inbox_counts c"
                                " WHERE c.hidden=0 AND c.network!=''" + and_x + " GROUP BY c.network", args_x).fetchall()
+    called = {str(r["bot_id"] or ""): int(r["n"] or 0) for r in groups}
     out = {"tong": 0, "bots": {}, "status": {"unread": 0, "need_reply": 0, "human": 0, "hidden": int(n_hidden or 0)},
            "type": {"group": 0, "private": 0}, "has_contact": 0,
            # #1633: chats per social network (the Filter menu's Network options); a chat without one is not counted.
@@ -1612,11 +1920,12 @@ def dem_bo_loc(hesitant=None, exclude_account_ids=None) -> dict:
     for r in rows:
         tong = int(r["tong"] or 0)
         out["tong"] += tong
-        out["bots"][str(r["bot_id"] or "")] = {
-            "tong": tong, "unread": int(r["unread"] or 0), "need_reply": int(r["need_reply"] or 0),
-            "human": int(r["human"] or 0)}
+        bot = {"tong": tong, "unread": int(r["unread"] or 0),
+               "need_reply": int(r["need_reply"] or 0) + called.get(str(r["bot_id"] or ""), 0),
+               "human": int(r["human"] or 0)}
+        out["bots"][str(r["bot_id"] or "")] = bot
         for k in ("unread", "need_reply", "human"):
-            out["status"][k] += int(r[k] or 0)
+            out["status"][k] += bot[k]
         out["type"]["group"] += int(r["grp"] or 0)
         out["type"]["private"] += tong - int(r["grp"] or 0)
         out["has_contact"] += int(r["contact"] or 0)
@@ -1628,7 +1937,9 @@ LAST_BY = ("customer", "ai", "human")
 
 def _exclude_accounts_sql(exclude_account_ids) -> tuple:
     """WHERE part leaving out conversations of these account keys (#1243, the accounts of other brains)."""
-    keys = [str(a) for a in (exclude_account_ids or []) if str(a).strip()][:500]
+    # #2452: for a brain other than the default this is every account of the inbox but its own, so the cap is set well
+    # above any real number of channel accounts (a key past it would show in the wrong brain).
+    keys = [str(a) for a in (exclude_account_ids or []) if str(a).strip()][:5000]
     if not keys:
         return [], []
     return ["c.channel_account_id NOT IN (" + ",".join("?" * len(keys)) + ")"], keys
@@ -1676,23 +1987,39 @@ def _base_where(account_ids=None, ids=None, tags_any=None, tags_none=None, since
 
 
 MAX_STATE_ROWS = 5000     # most conversations the "who is handling it" filter looks at in one request
+# `state_rows(maybe_you=...)`: the rows that can be under "Needs you", over the light columns. Keep in step with
+# `inbox_state.state`: every way it answers "you" must be let through here (tests/python/test_inbox_filter_speed.py).
+_MAYBE_YOU_SQL = "unread_count>0 OR metadata_json LIKE '%draft%'"
+MAX_CALLED_CHATS = 500    # most called chat ids one such read takes; past it the caller reads every row
 
 
 def state_rows(channel: str = "", bot_id: str = "", q: str = "", status: str = "", chat_type: str = "",
                hesitant=None, tag: int = 0, has_contact: bool = False, hidden: str = "", account_ids=None,
                tags_any=None, tags_none=None, sort: str = "", since: float = 0, until: float = 0, last_by: str = "",
                pinned: bool = False, exclude_account_ids=None, kind: str = "", has_phone: bool = False,
-               network: str = "") -> List[dict]:
+               network: str = "", maybe_you=None) -> List[dict]:
     """Every conversation matching the inbox filters (newest first, at most MAX_STATE_ROWS), with only the columns the
     "who is handling it" state needs: id, bot_id, chat_type, external_chat_id, channel_account_id, channel, mode,
     last_sender_type, unread_count, last_message, metadata, plus `contact` for the quick row's counts. Same filters as
-    `danh_sach`, no paging."""
+    `danh_sach`, no paging.
+
+    `maybe_you` (performance, 2026-12-14): a list of chat ids (possibly empty) keeps, out of those same rows, only the
+    ones that CAN be under "Needs you", for a caller that counts nothing else. `inbox_state.state` answers "you" in
+    three ways only: a customer waits (`khach_dang_cho`, which needs an unread chat), a draft waits in the metadata,
+    or someone called the bot in a chat it is not allowed in (`maybe_you` lists the chats with such a call). A row
+    outside all three is never "you", so it is dropped in SQL instead of read. None reads every row, as before."""
     rows = danh_sach(channel=channel, bot_id=bot_id, q=q, status=status, chat_type=chat_type, hesitant=hesitant,
                      tag=tag, has_contact=has_contact, hidden=hidden, account_ids=account_ids, tags_any=tags_any,
                      tags_none=tags_none, sort=sort, since=since, until=until, last_by=last_by, pinned=pinned,
                      limit=MAX_STATE_ROWS, _light=True, exclude_account_ids=exclude_account_ids, kind=kind,
-                     has_phone=has_phone, network=network)
+                     has_phone=has_phone, network=network, _maybe_you=maybe_you)
     return rows
+
+
+def inbox_bot_ids() -> List[str]:
+    """Every bot on duty in at least one conversation (read off `inbox_counts`, a handful of rows)."""
+    with _lock:
+        return [str(r[0]) for r in _conn().execute("SELECT DISTINCT bot_id FROM inbox_counts WHERE bot_id!=''")]
 
 
 def cuoc_chat_cua_tai_khoan(channel: str, account_id: str, q: str = "", limit: int = 80, *,
@@ -2084,6 +2411,7 @@ def _pinned_ids(db, conversation_id: int) -> List[int]:
 
 
 def _pin_snap(m: dict) -> dict:
+    m = inbox_message(m)
     md = m.get("metadata") if isinstance(m.get("metadata"), dict) else {}
     return {"sender_type": str(m.get("sender_type") or ""), "sender_name": str(m.get("sender_name") or ""),
             "message_type": str(m.get("message_type") or "text"), "text": str(m.get("text") or "")[:_PIN_TEXT],
@@ -2424,6 +2752,48 @@ def chat_partner_of_chat(channel: str, account_id: str, external_chat_id: str) -
         return {}
 
 
+# When the A.I. speaks in ONE group (2026-12-08, inbox Info panel): "mention", "auto" or "always" for this group alone,
+# instead of the bot's own `reply_when` that every other group follows. Kept like the partner pick: with the bot it was
+# set under, so a group whose account later moves to another bot follows that bot's own setting.
+CHAT_REPLY_WHEN_KEY = "reply_when"
+CHAT_REPLY_WHEN_VALUES = ("mention", "auto", "always")
+
+
+def set_chat_reply_when(conversation_id: int, value: str, bot_id: str) -> bool:
+    """Keep this group's own "speak when" (`metadata.reply_when`). An empty or unknown value hands the group back to the
+    bot's setting. False when there is no such conversation."""
+    value = str(value or "").strip().lower()
+    if value not in CHAT_REPLY_WHEN_VALUES:
+        return _set_meta_key(conversation_id, CHAT_REPLY_WHEN_KEY, None)
+    return _set_meta_key(conversation_id, CHAT_REPLY_WHEN_KEY,
+                         {"value": value, "bot_id": str(bot_id or ""), "at": _now()})
+
+
+def _clean_reply_when(p) -> dict:
+    return dict(p) if isinstance(p, dict) and str(p.get("value") or "") in CHAT_REPLY_WHEN_VALUES else {}
+
+
+def chat_reply_when(conv: Optional[dict]) -> dict:
+    """This group's own "speak when" (a `chi_tiet` or list row): {"value", "bot_id", "at"}, or {} when it follows its
+    bot."""
+    meta = (conv or {}).get("metadata")
+    return _clean_reply_when(meta.get(CHAT_REPLY_WHEN_KEY)) if isinstance(meta, dict) else {}
+
+
+def chat_reply_when_of_chat(channel: str, account_id: str, external_chat_id: str) -> dict:
+    """`chat_reply_when` by channel key, {} when there is none or the store fails. Read on group turns: never raises."""
+    try:
+        with _lock:
+            r = _conn().execute(
+                "SELECT metadata_json FROM conversations WHERE channel_account_id=? AND external_chat_id=?",
+                (_tai_khoan_id(channel, account_id), str(external_chat_id))).fetchone()
+        meta = _loads(r["metadata_json"], {}) if r else {}
+        return _clean_reply_when(meta.get(CHAT_REPLY_WHEN_KEY)) if isinstance(meta, dict) else {}
+    except Exception as ex:      # noqa: BLE001
+        print(f"[conversations] chat reply_when read failed: {type(ex).__name__}: {ex}", file=sys.stderr)
+        return {}
+
+
 def conversation_id_of(channel: str, account_id: str, external_chat_id: str) -> int:
     """Id of the conversation for a channel key, 0 when there is none yet."""
     try:
@@ -2512,25 +2882,34 @@ def thong_ke(bot_id: str = "", channel: str = "", account_id: str = "", exclude_
     dau = _dau_ngay()
     with _lock:
         db = _conn()
+        # The totals come from `inbox_counts` (aliased `c`, same key columns); only today's chats and today's
+        # messages are read from the tables, each through its time index, so nothing here follows the inbox's size.
         r = db.execute(
-            f"SELECT COUNT(*) AS tong,"
-            f" SUM(CASE WHEN COALESCE(c.last_message_at,0)>=? THEN 1 ELSE 0 END) AS hom_nay,"
-            f" SUM(CASE WHEN c.unread_count>0 AND c.hidden=0 THEN 1 ELSE 0 END) AS chua_doc,"
-            f" SUM(CASE WHEN c.mode IN ('human','waiting') THEN 1 ELSE 0 END) AS can_nguoi,"
-            f" SUM(c.message_count) AS tin"
-            f" FROM conversations c JOIN channel_accounts a ON a.id=c.channel_account_id WHERE {w}",
-            [dau] + args).fetchone()
-        tin_hom_nay = db.execute(
-            f"SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id=m.conversation_id"
-            f" JOIN channel_accounts a ON a.id=c.channel_account_id"
-            f" WHERE m.created_at>=? AND m.sender_type='customer' AND {w}",
-            [dau] + args).fetchone()[0]
+            "SELECT SUM(c.n) AS tong, SUM(CASE WHEN c.hidden=0 THEN c.unread ELSE 0 END) AS chua_doc,"
+            " SUM(c.person) AS can_nguoi, SUM(c.messages) AS tin"
+            f" FROM inbox_counts c JOIN channel_accounts a ON a.id=c.channel_account_id WHERE {w}", args).fetchone()
+        # Both of today's numbers follow one day's volume, and the inbox asks for them on every tick: kept while the
+        # store is unchanged (`_kept_read`; the start of the day is one of the arguments, so midnight asks again).
+        hom_nay = _kept_read(
+            db, "SELECT COUNT(*) FROM conversations c INDEXED BY ix_conv_last"
+            f" CROSS JOIN channel_accounts a ON a.id=c.channel_account_id WHERE c.last_message_at>=? AND {w}",
+            [dau] + args)[0][0]
+        # Today's customer messages, counted per conversation first: the filters then look up each active chat once,
+        # not once per message.
+        tin_hom_nay = _kept_read(
+            db, "SELECT COALESCE(SUM(x.n), 0) FROM (SELECT m.conversation_id AS cid, COUNT(*) AS n"
+            " FROM messages m INDEXED BY ix_msg_time WHERE m.created_at>=? AND m.sender_type='customer'"
+            " GROUP BY m.conversation_id) x"
+            " CROSS JOIN conversations c ON c.id=x.cid"
+            " CROSS JOIN channel_accounts a ON a.id=c.channel_account_id"
+            f" WHERE {w}",
+            [dau] + args)[0][0]
         theo_kenh = db.execute(
-            f"SELECT a.channel AS channel, COUNT(*) AS n FROM conversations c"
+            "SELECT a.channel AS channel, SUM(c.n) AS n FROM inbox_counts c"
             f" JOIN channel_accounts a ON a.id=c.channel_account_id WHERE {w} AND c.hidden=0 GROUP BY a.channel",
             args).fetchall()
     return {
-        "tong": int(r["tong"] or 0), "hom_nay": int(r["hom_nay"] or 0),
+        "tong": int(r["tong"] or 0), "hom_nay": int(hom_nay or 0),
         "chua_doc": int(r["chua_doc"] or 0), "can_nguoi": int(r["can_nguoi"] or 0),
         "tin": int(r["tin"] or 0), "tin_khach_hom_nay": int(tin_hom_nay or 0),
         "theo_kenh": {str(x["channel"]): int(x["n"]) for x in theo_kenh},
@@ -2540,12 +2919,15 @@ def thong_ke(bot_id: str = "", channel: str = "", account_id: str = "", exclude_
 def tai_khoan() -> List[dict]:
     """Các tài khoản kênh đã từng có tin, kèm số hội thoại và số chưa đọc."""
     with _lock:
+        # Counts from `inbox_counts`, the last message off index ix_conv_acc_last: one seek per account (it was a
+        # GROUP BY over every conversation, asked each time the Chatbot page opens; performance, 2026-12-14).
         rows = _conn().execute(
-            "SELECT a.*, COUNT(c.id) AS so_hoi_thoai,"
-            " COALESCE(SUM(CASE WHEN c.unread_count>0 THEN 1 ELSE 0 END),0) AS chua_doc,"
-            " MAX(c.last_message_at) AS lan_cuoi"
-            " FROM channel_accounts a LEFT JOIN conversations c ON c.channel_account_id=a.id"
-            " GROUP BY a.id ORDER BY lan_cuoi DESC").fetchall()
+            "SELECT a.*,"
+            " COALESCE((SELECT SUM(k.n) FROM inbox_counts k WHERE k.channel_account_id=a.id),0) AS so_hoi_thoai,"
+            " COALESCE((SELECT SUM(k.unread) FROM inbox_counts k WHERE k.channel_account_id=a.id),0) AS chua_doc,"
+            " (SELECT MAX(c.last_message_at) FROM conversations c INDEXED BY ix_conv_acc_last"
+            "   WHERE c.channel_account_id=a.id AND c.last_message_at IS NOT NULL) AS lan_cuoi"
+            " FROM channel_accounts a ORDER BY lan_cuoi DESC").fetchall()
     out = []
     for r in rows:
         d = _row(r)
@@ -2658,6 +3040,27 @@ def _trung_vi(xs: list) -> Optional[float]:
 # `via` is the owner pressing Send in the inbox (perhaps on a bot draft): a person, so it stays a manual reply. A new
 # machine path that writes `human` rows adds its `via` here.
 JAVIS_SENT_VIA = ("tool",)
+
+
+def sent_via(row: dict) -> str:
+    """Read the origin from an inbox event or a raw history row. A bare tu_javis also marks manual sends."""
+    md = row.get("metadata")
+    if md is None:
+        md = _loads(row.get("metadata_json"), {})
+    if not isinstance(md, dict) or md.get("tu_javis") != 1:
+        return ""
+    return str(md.get("via") or "")
+
+
+def is_tool_message(row: dict) -> bool:
+    return row.get("sender_type") == "human" and sent_via(row) in JAVIS_SENT_VIA
+
+
+def inbox_message(row: dict) -> dict:
+    """Keep tool sends distinct from the chat bot's own turns in storage, but attribute them to AI in the inbox."""
+    return dict(row, sender_type="ai", sender_name="Javis") if is_tool_message(row) else row
+
+
 # The sender as the Stats tab counts it: "javis" for such a row, else the stored sender. The LIKE test keeps the JSON
 # functions off every other row (the Stats query can see hundreds of thousands), and `json_valid` keeps an odd stored
 # value from failing the whole query.
@@ -2669,7 +3072,7 @@ _STATS_SENDER = (
     " ELSE m.sender_type END")
 
 
-def insights(since: float, until: float, account: str = "") -> dict:
+def insights(since: float, until: float, account: str = "", exclude_account_ids=None) -> dict:
     """Numbers for the Stats tab (Chatbot v5) between two timestamps: messages the A.I. sent, messages the owner sent,
     customer messages, the average wait of a customer for the first answer (A.I. or owner), and the same counts per
     channel and per bot. A waiting run starts at the first customer message after an answer; reactions do not count.
@@ -2685,9 +3088,13 @@ def insights(since: float, until: float, account: str = "") -> dict:
     `"<channel>:<id>"`) keeps one account only, and `by_account` gives each account its own A.I., hand and customer counts.
 
     Issue #1775: a message Civi itself sent (a tool, a schedule, an admin chat turn) counts as A.I., not as a hand reply
-    (`_STATS_SENDER`); it is not counted for the chat's bot in `by_bot`."""
+    (`_STATS_SENDER`); it is not counted for the chat's bot in `by_bot`.
+
+    #2452: `exclude_account_ids` leaves out the chats of these account keys (the accounts of other brains)."""
     import localefmt
     tz = localefmt.tz()
+    where_x, args_x = _exclude_accounts_sql(exclude_account_ids)
+    and_x = "".join(" AND " + w for w in where_x)
     with _lock:
         db = _conn()
         cur_rows = db.cursor()
@@ -2697,17 +3104,17 @@ def insights(since: float, until: float, account: str = "") -> dict:
             " FROM messages m JOIN conversations c ON c.id=m.conversation_id"
             " JOIN channel_accounts a ON a.id=c.channel_account_id"
             " WHERE m.created_at>=? AND m.created_at<? AND m.sender_type IN ('customer','ai','human')"
-            " AND m.message_type!='reaction'" + (" AND c.channel_account_id=?" if account else "") +
+            " AND m.message_type!='reaction'" + (" AND c.channel_account_id=?" if account else "") + and_x +
             " ORDER BY m.conversation_id, m.created_at, m.id",
-            (float(since), float(until)) + ((str(account),) if account else ())).fetchall()
+            (float(since), float(until)) + ((str(account),) if account else ()) + tuple(args_x)).fetchall()
         # A new chat: a private chat whose very first message falls in the period, that is, it has a message in the period
         # and none before it. Asked per chat through ix_msg_conv_time instead of grouping every message ever stored.
         moi = db.execute(
             "SELECT COUNT(*) FROM conversations c WHERE c.chat_type='private'" +
-            (" AND c.channel_account_id=?" if account else "") +
+            (" AND c.channel_account_id=?" if account else "") + and_x +
             " AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>=? AND m.created_at<?)"
             " AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at<?)",
-            ((str(account),) if account else ()) + (float(since), float(until), float(since))).fetchone()[0]
+            ((str(account),) if account else ()) + tuple(args_x) + (float(since), float(until), float(since))).fetchone()[0]
     out = {"ai": 0, "human": 0, "customer": 0, "wait_avg": None, "waits": 0, "by_channel": {}, "by_bot": {}, "by_account": {},
            "wait_ai": None, "wait_human": None, "waits_ai": 0, "waits_human": 0, "ai_rest": 0,
            "chats": 0, "new_chats": int(moi or 0), "hours": [0] * 24}
@@ -2774,16 +3181,19 @@ INSIGHTS_CACHE_MAX = 32
 _insights_cache: Dict[tuple, tuple] = {}
 
 
-def insights_cached(since: float, until: float, account: str = "", now: Optional[float] = None) -> dict:
+def insights_cached(since: float, until: float, account: str = "", now: Optional[float] = None,
+                    exclude_account_ids=None) -> dict:
     """`insights` through a short-lived cache. A period ending at `now` (or later) is the running one: its key leaves
-    the end out, since the end moves on every call."""
+    the end out, since the end moves on every call. Each set of left-out accounts (one per brain) has its own entry."""
     now = time.time() if now is None else float(now)
     closed = float(until) < now - 1
-    key = (str(_db_path or DB_PATH), round(float(since), 3), round(float(until), 3) if closed else "open", str(account or ""))
+    gone = tuple(sorted({str(a) for a in (exclude_account_ids or [])}))
+    key = (str(_db_path or DB_PATH), round(float(since), 3), round(float(until), 3) if closed else "open", str(account or ""),
+           gone)
     hit = _insights_cache.get(key)
     if hit and hit[0] > now:
         return copy.deepcopy(hit[1])
-    out = insights(since, until, account)
+    out = insights(since, until, account, exclude_account_ids=list(gone))
     if len(_insights_cache) >= INSIGHTS_CACHE_MAX:
         for k in [k for k, v in list(_insights_cache.items()) if v[0] <= now] or list(_insights_cache)[:1]:
             _insights_cache.pop(k, None)
@@ -2791,11 +3201,22 @@ def insights_cached(since: float, until: float, account: str = "", now: Optional
     return copy.deepcopy(out)
 
 
-def stats_accounts() -> List[dict]:
-    """Every channel account the inbox knows, for the Stats tab's account picker: `[{id, channel, name}]` by name."""
+def stats_accounts(exclude_account_ids=None) -> List[dict]:
+    """Every channel account the inbox knows, for the Stats tab's account picker: `[{id, channel, name}]` by name.
+    `exclude_account_ids`: account keys left out (another brain's, #2452)."""
+    gone = {str(a) for a in (exclude_account_ids or [])}
     with _lock:
         rows = _conn().execute("SELECT id, channel, display_name FROM channel_accounts ORDER BY display_name, id").fetchall()
-    return [{"id": r["id"], "channel": r["channel"], "name": r["display_name"] or r["id"]} for r in rows]
+    return [{"id": r["id"], "channel": r["channel"], "name": r["display_name"] or r["id"]} for r in rows
+            if str(r["id"]) not in gone]
+
+
+def account_bots() -> Dict[str, str]:
+    """Every account key the inbox has chats of -> the last bot that wrote in it ("" = none). `channel_accounts`
+    uses it to place the chats of an account no store holds any more in the brain of the bot that answered them (#2452)."""
+    with _lock:
+        rows = _conn().execute("SELECT id, bot_id FROM channel_accounts").fetchall()
+    return {str(r["id"]): str(r["bot_id"] or "") for r in rows}
 
 
 def xoa_trang_thai(tien_to: str) -> None:
@@ -3178,12 +3599,13 @@ def dat_ghi_chu_khach(customer_id: int, note: str) -> bool:
 # comment thread (Facebook `cmt:`, Instagram `igc:`, every Threads chat): nobody messages the shop there, and the
 # customer linked to such a chat is only whoever wrote FIRST. Those never get a profile written from them, never show
 # one as their note and never hand one to the bot (owner, 2026-11-13: a Zalo group showed one member's profile).
-_PROFILE_CHAT_SQL = "c.chat_type='private' AND NOT " + _COMMENT_SQL
+def _profile_chat_sql() -> str:
+    return "c.chat_type='private' AND NOT " + _comment_sql()
 
 
 def is_profile_chat(conv: dict) -> bool:
     """Whether a conversation row (`chat_type`, `channel_account_id`, `external_chat_id`) is a private direct-message
-    chat, the only kind that has a customer profile. The same rule as `_PROFILE_CHAT_SQL`."""
+    chat, the only kind that has a customer profile. The same rule as `_profile_chat_sql`."""
     c = conv or {}
     return str(c.get("chat_type") or "private") == "private" and not is_comment_chat(c)
 
@@ -3200,7 +3622,7 @@ def profile_of_chat(channel: str, account_id: str, external_chat_id: str) -> str
         with _lock:
             r = _conn().execute(
                 "SELECT k.note FROM conversations c JOIN customers k ON k.id=c.customer_id"
-                f" WHERE c.channel_account_id=? AND c.external_chat_id=? AND {_PROFILE_CHAT_SQL}",
+                f" WHERE c.channel_account_id=? AND c.external_chat_id=? AND {_profile_chat_sql()}",
                 (_tai_khoan_id(channel, account_id), str(external_chat_id))).fetchone()
         return str(r["note"] or "").strip() if r else ""
     except Exception as ex:      # noqa: BLE001
@@ -3217,7 +3639,7 @@ def customer_avatar(channel: str, account_id: str, external_chat_id: str) -> Opt
         r = _conn().execute(
             "SELECT c.id AS conversation_id, c.channel_account_id, c.external_chat_id, c.chat_type, k.id AS customer_id,"
             " k.name, k.avatar_url, k.metadata_json FROM conversations c JOIN customers k ON k.id=c.customer_id"
-            f" WHERE c.channel_account_id=? AND c.external_chat_id=? AND {_PROFILE_CHAT_SQL}",
+            f" WHERE c.channel_account_id=? AND c.external_chat_id=? AND {_profile_chat_sql()}",
             (_tai_khoan_id(channel, account_id), str(external_chat_id))).fetchone()
     if r is None:
         return None
@@ -3258,7 +3680,7 @@ def profile_read(conversation_id: int) -> Optional[dict]:
         db = _conn()
         r = db.execute(
             "SELECT c.id, c.customer_id, c.bot_id, c.metadata_json, k.note, k.name FROM conversations c"
-            f" JOIN customers k ON k.id=c.customer_id WHERE c.id=? AND {_PROFILE_CHAT_SQL}",
+            f" JOIN customers k ON k.id=c.customer_id WHERE c.id=? AND {_profile_chat_sql()}",
             (int(conversation_id),)).fetchone()
         if r is None:
             return None
@@ -3280,7 +3702,7 @@ def profile_candidates(since: float, limit: int = 5000) -> List[dict]:
         rows = _conn().execute(
             "SELECT c.id, c.bot_id, c.last_message_at, c.metadata_json,"
             " (SELECT MAX(m.id) FROM messages m WHERE m.conversation_id=c.id) AS last_id"
-            f" FROM conversations c WHERE {_PROFILE_CHAT_SQL} AND c.bot_id != '' AND c.customer_id IS NOT NULL"
+            f" FROM conversations c WHERE {_profile_chat_sql()} AND c.bot_id != '' AND c.customer_id IS NOT NULL"
             " AND c.last_message_at >= ?"
             " AND EXISTS(SELECT 1 FROM messages a WHERE a.conversation_id=c.id AND a.sender_type='ai')"
             " ORDER BY c.last_message_at ASC LIMIT ?", (float(since or 0), n)).fetchall()
@@ -3324,7 +3746,7 @@ def profile_save(conversation_id: int, upto: int, text: Optional[str] = None, ex
     with _lock:
         db = _conn()
         r = db.execute("SELECT c.customer_id, c.metadata_json, k.note FROM conversations c"
-                       f" JOIN customers k ON k.id=c.customer_id WHERE c.id=? AND {_PROFILE_CHAT_SQL}",
+                       f" JOIN customers k ON k.id=c.customer_id WHERE c.id=? AND {_profile_chat_sql()}",
                        (int(conversation_id),)).fetchone()
         if r is None:
             return False

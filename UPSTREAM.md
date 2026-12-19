@@ -29,16 +29,16 @@ CBCC OS bắt đầu từ một **bản chụp** của Javis OS, không mang the
 | `server/deploy_info.py` | `OFFICIAL_IMAGE` → `ghcr.io/pegasus3009/cbcc-os`; không gợi ý "chuyển image" cho máy chạy image CBCC | Máy CBCC không bao giờ bị dẫn sang image Javis (không có rào công vụ) |
 | `docker-compose.yml`, `docker-compose.hostinger.yml`, `docker-compose.build.yml`, `docker-compose.multi.yml`, `Dockerfile` | Image và nhãn nguồn trỏ về `ghcr.io/pegasus3009/cbcc-os` | Cùng lý do (trước 0.697 compose còn trỏ nhầm image Javis) |
 | `server/chat_bridge.py` | `SYNC_SCRIPT_URL` tải từ repo CBCC | Mã chạy trên máy người dùng phải từ repo CBCC |
-| `dashboard/console.js` | Hướng dẫn Docker ở trang Cập nhật (tải compose, ghim image) trỏ về CBCC | Cùng lý do |
+| `dashboard/console-settings.js` (Javis 0.723 tách trang Cập nhật ra khỏi `console.js`) | Hướng dẫn Docker ở trang Cập nhật (tải compose, ghim image) trỏ về CBCC | Cùng lý do |
 | `server/updater.py` | `release_source()` → `pegasus3009/cbcc-os` | Nút Cập nhật không kéo Javis gốc đè lên |
 | `server/self_upgrade.py` | `SOURCE_REPO` → `pegasus3009/cbcc-os` | Cùng lý do |
-| `dashboard/app.js` | Xong trình cài đặt lần đầu chuyển tới `/ext/cbcc-ho-so/` (1 dòng) | Khai báo hồ sơ công vụ ngay |
+| `dashboard/setup.js` (Javis 0.715 chuyển trình cài đặt lần đầu sang đây) | Bấm hoàn tất trình cài đặt chuyển tới `/ext/cbcc-ho-so/`; tên trợ lý mặc định Civi. `index.html`, i18n `setup.start`: nút ghi "Tiếp: khai báo hồ sơ công vụ" | Khai báo hồ sơ công vụ ngay |
 | `dashboard/index.html`, `dashboard/manifest.json`, `dashboard/i18n/vi.json`, `en.json` | Tên CBCC OS ở tiêu đề, thanh trên, thanh bên, trình cài đặt, PWA | Thương hiệu |
 | `dashboard/logo.png`, `favicon.png`, `icon-192.png`, `icon-512.png` | Logo CBCC OS | Thương hiệu |
 | `.gitignore` | Bỏ qua `server/cbcc-mac-dinh.json` (dấu đã áp mặc định CBCC) và `server/branding/` (logo, bộ màu của máy đang chạy) | Như `core-off.json` |
 | `tests/python/test_cloudflare_mac_dinh.py` | Chạy trên sổ gỡ trống riêng | Plugin `cbcc-mac-dinh` gỡ Cloudflare trên STATE_DIR dùng chung |
 | `tests/python/test_packs_kho_state.py` | Chạy trên sổ gỡ trống riêng | Cùng lý do: trên STATE_DIR dùng chung, `load()` ít hơn `tat_ca()` |
-| `tests/js/test_startup_bundle_single_page.js` | Trần JS lúc khởi động 3261 KB (Javis: 3260 KB) | Phần CBCC trong các tệp khởi động thêm khoảng 300 byte; đồng bộ Javis 0.704.1 vượt trần 247 byte |
+| `tests/js/test_i18n.mjs` | Trần chữ Việt trong `packs.js` 12 dòng (Javis: 11) | `bindNavbar` của Thư viện Repo giữ thêm một dòng chip "Có bản mới" |
 | `.github/workflows/ci.yml` | Lấy các commit cũ cho test quay về từ `blogminhquy/javis-os` thay vì `origin` | Repo CBCC không có lịch sử Javis |
 | `packaging/windows/*`, `packaging/macos/bootstrap.sh`, `.github/workflows/desktop-installers.yml` | Repo `pegasus3009/cbcc-os`, thư mục `CBCCOS`, AppId và tên CBCC OS | Bộ cài riêng |
 | `tests/python/test_update_diagnose.py`, `test_desktop_installer.py`, `tests/js/test_linh_vat.js` | Đi theo các thay đổi trên | |

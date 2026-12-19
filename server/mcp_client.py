@@ -28,6 +28,7 @@ from pathlib import Path
 
 import httpx
 
+import child_env
 import mcp_orphans
 import tool_images
 import winproc
@@ -195,7 +196,7 @@ class McpHttpSession:
             (15 phút) không bao giờ dọn tới, chừng nào người dùng còn thử lại.
           - `discover_resolved` thấy 0 tool thì `continue`, KHÔNG ghi vào `bo_qua` → hub
             tưởng vòng dò đủ, đóng băng danh sách thiếu nguồn suốt 60 giây.
-          - `connect_health` thấy không có ngoại lệ → `ok=True, tools=0` → trang Kết nối
+          - `connect_health` thấy không có ngoại lệ → `ok=True, tools=0` → trang Ứng dụng
             chấm XANH ghi "Hoạt động bình thường (0 công cụ)", `javis_connections` báo "ổn".
         Đúng cảnh chủ repo gặp nhiều lần: kết nối xanh, quyền đủ, mà không bộ não nào tìm ra
         một tool POS nào, rồi "để 15-20 phút tự hết" - chính là lúc phiên chết bị dọn.
@@ -379,13 +380,23 @@ class McpStdioSession:
         venv_bin = str(Path(sys.executable).parent)
         search = venv_bin + os.pathsep + os.environ.get("PATH", "")
         resolved = shutil.which(self.command, path=search) or self.command
+        args = self.args
+        import npx_cache
+        if npx_cache.online_pending(self._online_key()):
+            # The last start failed on npm's stale cached package list (#2273): this one asks the registry again.
+            args = npx_cache.online_args(args)
         # CreateProcess không chạy .cmd/.bat trực tiếp (npx trên Windows là npx.cmd)
         if str(resolved).lower().endswith((".cmd", ".bat")):
             direct = npx_node_argv(resolved)
             if direct:
-                return direct + self.args
-            return ["cmd.exe", "/c", resolved] + self.args
-        return [resolved] + self.args
+                return direct + args
+            return ["cmd.exe", "/c", resolved] + args
+        return [resolved] + args
+
+    def _online_key(self) -> str:
+        """Who `npx_cache.want_online` remembers: the connection, or the command line when there is none. Kept on the
+        module, not on this object: the pool replaces a session whose handshake failed."""
+        return getattr(self, "key", "") or (str(self.command) + " " + " ".join(str(a) for a in self.args))
 
     async def _drain_stderr(self):
         try:
@@ -440,9 +451,15 @@ class McpStdioSession:
                 await asyncio.to_thread(mcp_orphans.reap_same_home, self.single_socket_home())
             except Exception as e:      # noqa: BLE001
                 print(f"[mcp orphans] {type(e).__name__}: {e}", file=sys.stderr)
-        env = dict(os.environ)
+        # No credential from the server's environment reaches a third-party server (child_env, after Harness2#37);
+        # a key this connection needs is in its own env, added back here.
+        env = child_env.for_mcp()
         env.update(_owner_tz_env(self.env))
         env.update(self.env)
+        _withheld = child_env.withheld_from_mcp(given=self.env)
+        if _withheld:
+            print(f"[mcp] {self.label}: not passing {', '.join(_withheld[:8])} from the server's environment; set it "
+                  "in this connection's env if the server needs it", file=sys.stderr)
         kwargs = {}
         if os.name == "nt":
             kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -563,6 +580,7 @@ class McpStdioSession:
                 await self._rpc("notifications/initialized", notify=True)
                 self._init_done = True
                 self.last_init_error = ""
+                npx_cache.online_done(self._online_key())
             except Exception as e:
                 # Never reuse a process whose handshake failed. A second `initialize` sent to the
                 # same pid would keep a server that hangs at startup alive for good, reading as
@@ -570,6 +588,8 @@ class McpStdioSession:
                 # fresh process through start(), which also checks the npx folder again.
                 self.last_init_error = f"{type(e).__name__}: {e}"[:300]
                 await self._discard_process()
+                if npx_cache.stale_metadata(" ".join(self._stderr) + " " + str(e)):
+                    npx_cache.want_online(self._online_key())
                 raise
             finally:
                 npx_cache.release(folder)
@@ -580,7 +600,7 @@ class McpStdioSession:
         installs again. Also clears the stderr tail of an earlier failed run of this session."""
         import npx_cache
         self._stderr.clear()
-        env = dict(os.environ)
+        env = child_env.for_mcp()
         env.update(self.env)
         try:
             self.npx_check = await asyncio.to_thread(npx_cache.prepare, self.command, self.args, env)
@@ -869,12 +889,14 @@ class SessionPool:
         own = str(getattr((self._sessions.get(key) or {}).get("obj"), "last_init_error", "") or "")
         return own or str(self._init_errors.get(key) or "")
 
-    def invalidate(self, key, defer_if_starting=False):
+    def invalidate(self, key, defer_if_starting=False, defer_if_busy=False):
         """Close the session under `key`. With `defer_if_starting`, a session still in its
         handshake (often a first package download) is only marked stale: killing it would leave
         a half-installed npx folder, and starting a second one now would race it in the same
-        folder. `_get` and `_sweep` close it as soon as the handshake is over."""
-        if defer_if_starting and self.is_starting_key(key):
+        folder. `_get` and `_sweep` close it as soon as the handshake is over.
+        With `defer_if_busy`, a session in the middle of a tool call is only marked stale too, and closed once the
+        call is over: closing kills the whole process tree, and with it a message half sent."""
+        if (defer_if_starting and self.is_starting_key(key)) or (defer_if_busy and self.dang_ban_theo_key(key)):
             self._sessions[key]["stale"] = True
             return
         ent = self._sessions.pop(key, None)
@@ -1042,7 +1064,7 @@ class SessionPool:
         if down and down[1] == h and time.time() - down[0] < _DOWN_TTL:
             return (f"ERROR: nguồn {spec.get('label') or key} vừa không khởi động được "
                     f"({down[2]}). Civi tạm ngừng gọi nguồn này {_DOWN_TTL} giây, đừng gọi lại "
-                    "liên tục: báo người dùng bấm Kiểm tra ở trang Kết nối.")
+                    "liên tục: báo người dùng bấm Kiểm tra ở trang Ứng dụng.")
         started = [False]
 
         async def _op(s):
@@ -1093,14 +1115,14 @@ def co_server_de_dial(conn) -> bool:
 
     Ba dạng CÓ: http (`url`), stdio (`command`), và **internal** (module Python trong repo,
     xem `_INTERNAL`). Dạng KHÔNG có là connection chỉ giữ token OAuth cho một plugin dùng
-    (vd Meta Ads Graph API): trang Kết nối vẫn hiện nó, nhưng không có MCP server nào để dial.
+    (vd Meta Ads Graph API): trang Ứng dụng vẫn hiện nó, nhưng không có MCP server nào để dial.
 
     Vì sao phải là một hàm dùng chung chứ không viết tay ở từng chỗ: câu hỏi này được hỏi ở
     BA nơi (dò tool ở `discover_resolved`, nút Test ở `mcp_hub.validate_connection`, vòng kiểm
     sức khoẻ ở `connect_health`) và cả ba từng viết tay `not (url or command)`. Transport
     internal không có url cũng không có command, nên **Substack và Botcake rơi hết vào nhánh
     "không có server"**: vòng dò quét sạch chúng nên không bộ não nào gọi được tool, trong khi
-    hai chỗ kia lại trả về "ổn" mà chưa hề gọi thử. Kết quả là trang Kết nối báo xanh, hộp
+    hai chỗ kia lại trả về "ổn" mà chưa hề gọi thử. Kết quả là trang Ứng dụng báo xanh, hộp
     công cụ thì trống, và không có một dòng lỗi nào ở đâu cả.
     """
     if (conn.get("url") or "").strip() or (conn.get("command") or "").strip():

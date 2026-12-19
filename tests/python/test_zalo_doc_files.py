@@ -197,7 +197,6 @@ async def run():
                     replyTo={"msgId": "f4", "senderId": "7002", "text": "bao-gia.pdf"}))
     await read_once()
     check("a call that quotes a file gets that file, even from another member", len(DOWNLOADS) == 1, DOWNLOADS)
-<<<<<<< ours
     DOWNLOADS.clear()
     TURNS.clear()
     from zipfile import ZipFile
@@ -221,7 +220,6 @@ async def run():
     await read_once()
     check("a tagged call sent before a ZIP reads the ZIP in a single turn",
           len(DOWNLOADS) == 1 and len(TURNS) == 1 and "Nội dung từ ZIP thử" in TURNS[0], (DOWNLOADS, TURNS))
-=======
 
     # Issue #2094: a file sent before the call, by someone else or before a restart, is read from the group's history.
     DOWNLOADS.clear()
@@ -264,7 +262,6 @@ async def run():
     FEED.append(msg("m12", "shop hoa ơi xem file giúp", uid="7003"))
     await read_once()
     check("issue #2094: a file older than the window is not fetched", not DOWNLOADS, DOWNLOADS)
->>>>>>> theirs
     chatbot_runtime.stop_bot(bid)
 
 asyncio.run(run())

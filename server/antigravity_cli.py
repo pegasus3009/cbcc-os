@@ -43,6 +43,7 @@ import uuid
 from pathlib import Path
 from typing import AsyncIterator, Optional
 
+import child_env
 import localefmt
 import own_writes
 from claude_cli import _ACTIVE_PROCS, _PROC_LOCK, _home_dir, _kill_tree, _no_window, tim_binary
@@ -860,6 +861,32 @@ def _su_kien_doc_file(ev: dict, ten_ngan: str) -> str:
 # ---------------------------------------------------------------------------
 # Mức quyền
 # ---------------------------------------------------------------------------
+BOT_TEMP_DIR = ".tmp"
+_TEMP_VARS = ("TMPDIR", "TMP", "TEMP")
+
+
+def bot_temp_env(env, cwd) -> dict:
+    """`env` with the temp folder moved inside a bot or account turn's own empty folder (`cwd/.tmp`).
+
+    Measured on agy 1.5.32 (D9, 2026-12-16, five rounds on the owner's machine, on the path a bot turn takes): in an
+    `agy acp` session without --dangerously-skip-permissions, agy reads and writes inside its working folder without
+    asking and asks before any read or write elsewhere (HOME, the state folder, the folder next to its own) and before
+    every shell command. The one other place it reads and writes without asking is the system temp folder, and that
+    place follows TMPDIR: with TMPDIR on a private folder, a read or write in /tmp asks too. So a turn whose every
+    permission request is refused (agy_acp.BOT_POLICY) reaches nothing outside its emptied folder, and the tripwire
+    is a second net instead of the only one. TMP and TEMP are the names Windows reads.
+    """
+    out = dict(env or {})
+    tmp = Path(str(cwd)) / BOT_TEMP_DIR
+    try:
+        tmp.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print(f"[antigravity bot] {tmp}: {type(e).__name__}: {e}", file=sys.stderr)
+    for k in _TEMP_VARS:
+        out[k] = str(tmp)
+    return out
+
+
 def co_quyen_cho_mode(mode: Optional[str]) -> list[str]:
     """Ba mức quyền của Civi -> cờ của `agy`. Giá trị lạ về nấc CHẶT NHẤT (fail-closed).
 
@@ -889,6 +916,10 @@ def co_quyen_cho_mode(mode: Optional[str]) -> list[str]:
         return co
     # suggest + mọi giá trị lạ: bật sandbox nếu bản CLI có. suggest không tự duyệt tool nên
     # không dính tổ hợp hỏng ở trên.
+    #
+    # Đo 2026-12-16 trên agy 1.5.32 (D9): `--help` không còn liệt kê `--sandbox` nên nhánh này không truyền gì, và có
+    # truyền thì agy vẫn nhận nhưng không đổi được điều gì đo thấy. Rào thật của suggest là agy hỏi quyền trước mọi
+    # việc ngoài thư mục làm việc (lượt bot trả lời "không", agy_acp.BOT_POLICY) cộng TMPDIR riêng (bot_temp_env).
     if co_co("--sandbox"):
         co.append("--sandbox")
     return co
@@ -933,8 +964,11 @@ def _tach_model(doc) -> list[str]:
 _MODELS_JSON_REFUSED: dict = {}
 
 
-def list_models() -> Optional[list]:
+def list_models(env: Optional[dict] = None) -> Optional[list]:
     """Danh sách model hỏi thẳng CLI. None = chưa cài CLI (phía trên còn biết mà nói lý do).
+
+    `env`: variables of the plan account to ask (`plan_accounts.run_env`), merged over the server's own; None or {}
+    asks account 1 (#2193: an extra account may be offered other models than account 1).
 
     Không giữ bảng model chép tay: Google đổi tên model liên tục, và chính người dùng mới là
     người biết tài khoản mình được cấp những gì. `agy models` trả đúng thứ hiện trong trình
@@ -943,6 +977,7 @@ def list_models() -> Optional[list]:
     cli = find_antigravity_cli()
     if not cli:
         return None
+    run_env = {**child_env.for_engine(), **env} if env else None   # `agy models` only lists, no agent turn
     # Bản >= 1.1.12 có --output-format cho `models`; bản cũ thì chỉ in chữ. Thử JSON trước.
     # 1.5.15 dropped the flag from `models` again ("flags provided but not defined"), so every
     # refresh paid for a failing process first. A binary that refused it once is not asked again.
@@ -950,7 +985,7 @@ def list_models() -> Optional[list]:
         try:
             r = subprocess.run([cli, "models", "--output-format", "json"], capture_output=True,
                                text=True, encoding="utf-8", errors="replace", timeout=30,
-                               creationflags=_no_window(), stdin=subprocess.DEVNULL)
+                               creationflags=_no_window(), stdin=subprocess.DEVNULL, env=run_env)
             if r.returncode == 0 and (r.stdout or "").strip():
                 ds = _tach_model(json.loads(r.stdout))
                 if ds:
@@ -964,7 +999,7 @@ def list_models() -> Optional[list]:
         # phím; cắt stdin cho nó thoát nhanh thay vì ngồi đủ 30 giây.
         r = subprocess.run([cli, "models"], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=30, creationflags=_no_window(),
-                           stdin=subprocess.DEVNULL)
+                           stdin=subprocess.DEVNULL, env=run_env)
     except Exception:
         return []
     if r.returncode != 0:
@@ -1502,6 +1537,13 @@ class AntigravityCLI:
         self.resume_prompt: Optional[str] = None
         self.resumable = False
         self.retry_one_shot = False
+        # A customer bot's turn (issue #2314, main._antigravity_bot_stream): `agy acp` only, held to the bot's own
+        # access (agy_acp's docstring). `bot_tripped` names the native step that ended the turn, "" when none did.
+        self.bot_turn = False
+        self.bot_tripped = ""
+        # D8: a bot-held turn of an account given Antigravity's own tools (engine_grants.py): no tripwire on its own
+        # steps, every permission request still refused unless it calls "javis" (agy_acp.BOT_POLICY).
+        self.bot_native_ok = False
         # Time cap for one turn in seconds, 0 = none (the default since 2026-11-07, see `turn_cap_seconds`). The old
         # 900s default stopped heavy tool work half way. Read it through `turn_cap()`, which adds the suggest-mode net.
         self.timeout = turn_cap_seconds()
@@ -1520,18 +1562,22 @@ class AntigravityCLI:
         return self.cli_path is not None
 
     def engine_env(self):
-        """The environment agy starts with (None = the server's own)."""
+        """The environment agy starts with: the server's own without Javis's secrets (child_env, after
+        Harness2#37), so an `env` agy's shell prints never shows the admin password or a Javis token."""
+        base = child_env.for_engine()
         try:   # what agy's shell leaves running is adopted after the turn (tien_trinh_nen.ENV_MARK)
             import tien_trinh_nen
-            env = tien_trinh_nen.mark_env(None, self.tag)
+            env = tien_trinh_nen.mark_env(base, self.tag)
         except Exception:  # noqa: BLE001
-            env = None
+            env = base
         # An extra Google account (plan_accounts, Linux only): agy runs with that account's own HOME and keeps
         # its token in a file there instead of the machine's one keyring login.
         if getattr(self, "agy_home", None):
-            env = dict(env if env is not None else os.environ)
+            env = dict(env)
             env["HOME"] = self.agy_home
             env["GEMINI_FORCE_FILE_STORAGE"] = "true"
+        if self.bot_turn:
+            env = bot_temp_env(env, self.cwd)
         return env
 
     def stream_args(self, conversation_id: str = "") -> list[str]:
@@ -1561,6 +1607,9 @@ class AntigravityCLI:
     def acp_args(self) -> list[str]:
         """argv of `agy acp`, the Agent Client Protocol server (agy_acp.py). It takes no --model or --effort: those
         are set on the session. The permission and folder flags are the same as on the other paths."""
+        if self.bot_turn:
+            # Never --dangerously-skip-permissions for a customer: every permission request reaches agy_acp's BOT_POLICY.
+            return [self.cli_path, "acp"] + co_quyen_cho_mode("suggest")
         args = [self.cli_path, "acp"] + co_quyen_cho_mode(self.mode)
         if co_co("--add-dir"):
             for d in self.include_dirs:
@@ -1621,6 +1670,29 @@ class AntigravityCLI:
             return "argv"     # vừa dòng lệnh thì cứ đường cũ, đã chạy tốt trên Linux/macOS
         return duong_prompt_dai(self.cli_path)
 
+    async def _bot_query(self, prompt: str) -> AsyncIterator[dict]:
+        """A customer bot's turn (issue #2314): `agy acp` only, held to the bot's own access (agy_acp's docstring).
+        No stream-json or one-shot way, even with JAVIS_AGY_ACP=0: both load agy's HOME MCP servers as they are."""
+        import agy_acp
+        import agy_warm
+        self.bot_tripped = ""
+        if not agy_acp.available():
+            yield {"type": "error", "content": localefmt.chu(
+                "Bản Antigravity CLI trên máy chưa có lệnh `agy acp`, thứ Javis cần để cho bot trả lời khách mà "
+                "không chạm vào công cụ và cấu hình MCP của máy. Cập nhật agy (cài lại bằng lệnh trên trang Models) "
+                "rồi nhắn lại.",
+                "This Antigravity CLI has no `agy acp` command, which Javis needs so a bot can answer customers "
+                "without touching the machine's own tools and MCP config. Update agy (reinstall with the command on "
+                "the Models page), then send the message again.")}
+            return
+        try:
+            async for ev in agy_acp.run(self, prompt):
+                yield ev
+        except agy_warm.Fallback as e:
+            yield {"type": "error", "content": localefmt.chu(
+                f"Antigravity CLI không mở được phiên riêng cho bot ({str(e)[:200]}).",
+                f"Antigravity CLI could not open the bot's own session ({str(e)[:200]}).")}
+
     async def query(self, prompt: str) -> AsyncIterator[dict]:
         """Một lượt chat. Tự chọn đường đưa prompt, và tự thử lại nếu đường đó không tới nơi."""
         if not self.cli_path:
@@ -1634,6 +1706,10 @@ class AntigravityCLI:
                        f"in to Google.")}
             return
         self.resumable = False
+        if self.bot_turn:
+            async for ev in self._bot_query(prompt):
+                yield ev
+            return
         import agy_warm
         if self.stream_turns and agy_warm.enabled():
             # A warm process that resumes the conversation: `agy acp` first (it streams the model's thinking,
@@ -1790,6 +1866,15 @@ class AntigravityCLI:
                       file=sys.stderr)
                 text += localefmt.chu(_CANH_BAO_HONG_DAU, _CANH_BAO_HONG_DAU_EN)
             yield {"type": "final", "content": text}
+        elif not ket.get("loi") and ket.get("co_tool"):
+            # Issue #2314: the CLI ran its own tools, then ended with no answer. Its output arrived, so this is not
+            # the old lost-stdout bug below; saying "upgrade the CLI" sent owners the wrong way.
+            yield {"type": "error",
+                   "content": localefmt.chu(
+                       "Antigravity CLI đã dùng công cụ nhưng kết thúc mà không viết câu trả lời nào. Hỏi lại; "
+                       "nếu lặp lại, báo nhà phát triển qua GitHub Issues.",
+                       "Antigravity CLI used its tools but ended without writing an answer. Ask again; if it "
+                       "happens again, tell the developer via GitHub Issues.")}
         elif not ket.get("loi"):
             # Lưới an toàn cuối. Bản 1.0.0 của agy có lỗi nuốt stdout khi chạy qua ống dẫn
             # (issue #76 của google-antigravity/antigravity-cli); im lặng ở đây thì người dùng
@@ -2363,7 +2448,7 @@ def kiem_tra_nhanh(timeout: float = 60.0) -> dict:
         # (xem chú thích dưới) - cắt stdin để nó thoát ngay với mã lỗi thay vì treo đủ timeout.
         r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=timeout, creationflags=_no_window(),
-                           stdin=subprocess.DEVNULL)
+                           stdin=subprocess.DEVNULL, env=child_env.for_engine())   # a real agent turn
     except subprocess.TimeoutExpired as e:
         # Hết giờ ở đây gần như LUÔN là "chưa đăng nhập" chứ không phải máy chậm: chưa có phiên
         # thì `agy` mở menu "Select login method" rồi ngồi chờ bàn phím, mà ở đây không có ai
