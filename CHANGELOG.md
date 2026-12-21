@@ -6,6 +6,31 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.778.0] - 2026-12-21
+### Cải thiện
+- **Cập nhật lõi từ Javis OS 0.765.3 lên 0.778.0**, đã qua duyệt. Các bản Javis đi kèm:
+  - Javis 0.778.0 (2026-12-21): Giao diện không còn chậm theo việc nền.
+  - Javis 0.777.1 (2026-12-21): Cài đặt chatbot đã ghi đúng phiên bản cần để lọc theo nhãn. Hãy cập nhật gói Pancake hội thoại lên 1.3.3 trở lên trước khi bật bộ lọc.
+  - Javis 0.777.0 (2026-12-21): Trong cài đặt chatbot, nhập tên nhãn để bot chỉ trả lời tin riêng Pancake có ít nhất một nhãn đã chọn. Để trống để trả lời như trước. Khi bật lọc, cần gói Pancake hội thoại 1.3.2 trở lên để bot đọc được nhãn.; Nghe lại tin thoại và xem video Messenger mới trong Hội thoại khi Javis tải được tệp. Có thể nghe cả khi chưa bật chuyển giọng nói thành chữ.; Gửi 2 đến 30 ảnh cùng lúc trong tin riêng Messenger. Khi Meta từ chối cách gửi theo cụm, Javis có thể chuyển sang gửi từng ảnh.
+  - Javis 0.776.5 (2026-12-21): Trang Cộng sự không còn báo "Không mở được hội thoại" chỉ vì một lượt hỏi máy chủ hỏng.; Bấm đổi cộng sự nhẹ hơn hẳn với máy chủ.; Sau khi tải lại trang, bấm vào cộng sự là thấy hội thoại ngay.
+  - Javis 0.776.4 (2026-12-21): Lịch sử quy trình chỉ cho tài khoản xem lần chạy của brain nó được mở.; Chatbot trả lời khách không còn dùng được `javis_workflow`.
+  - Javis 0.776.3 (2026-12-21): Khi bạn đổi ngôn ngữ ở tab khác rồi lưu các bước của quy trình, Javis giữ nguyên tên và mô tả trong cả hai ngôn ngữ.; Trợ lý nhập từ Agency Agents giữ vai trò bạn đã sửa. Telegram và công cụ quản lý dự án nhận cả tên gốc lẫn tên đã dịch.
+  - Javis 0.776.2 (2026-12-21): Bot giữ lại cả câu khi gặp dấu báo chủ có dấu tiếng Việt. Khi khách nhắn thêm lúc bot đang soạn, bot chỉ đọc trên các kênh dùng hàng chờ chung có thể trả lời gộp. Zalo cá nhân không hiện đang soạn khi bot chỉ thả cảm xúc.; Hội thoại hiện đủ ảnh trong tin gộp và thay mã nhãn dán, danh thiếp Zalo bằng lời dễ đọc. Tin thoại giữ bản chép lời và ẩn hướng dẫn nội bộ. Bàn với Agent dùng múi giờ đã chọn.; Javis xử lý nhanh hơn khi công cụ trả về một dòng rất dài.
+  - Javis 0.776.1 (2026-12-21): Các gói có bản dịch hiển thị tên trợ lý, vai trò, quy trình và hướng dẫn kết nối theo ngôn ngữ giao diện. Trợ lý dùng ngôn ngữ trả lời đã chọn khi nhận việc.
+  - Javis 0.776.0 (2026-12-21): Link đặt mật khẩu gửi thẳng vào Telegram hay Zalo của chính người đó.; Gói có thể để lại thông báo trong chuông của một người.; Kết quả việc nền của nhân viên giờ tới được Telegram hay Zalo đã gắn của họ.
+  - Javis 0.775.0 (2026-12-21): Nhật ký thao tác và mức dùng theo từng người; Chủ máy xem được cuộc trò chuyện của một người, chỉ để đọc; Mỗi lần xem đều được ghi lại và người đó được báo
+  - Javis 0.774.1 (2026-12-21): Mở Terminal trong Javis không còn làm treo cả máy chủ.; `javis-guard` tự khởi động lại Javis khi bị treo.
+  - Javis 0.774.0 (2026-12-21): Thành viên tự đặt việc nền.; Mục Việc nền của tôi; Việc nền của thành viên luôn chạy dưới tên người đó, trên đúng đường chat bị giới hạn của họ: chỉ dùng các kết nối và mức được cấp, không có lệnh máy. Kết quả chỉ về khung chat của chính người đó (nơi nhận khác thì chỉ vào chuông của họ). Bị khoá, bị xoá hay bị rút quyền thì việc tự tạm dừng, không bao giờ chuyển sang chủ. Mỗi người tối đa 20 nhắc hẹn, 5 việc lặp, 20 việc chờ, một việc chạy một lúc, lặp thưa nhất 15 phút.
+  - Javis 0.773.0 (2026-12-21): Tài khoản khác chủ có Hòm thư bot riêng.
+  - Javis 0.772.0 (2026-12-21): Link mời đặt mật khẩu.; Mật khẩu tạm phải đổi ở lần đăng nhập đầu.; Thành viên tự đổi mật khẩu
+  - Javis 0.771.0 (2026-12-21): Phần quản lý người dùng có thêm bốn câu hỏi quyền mới:; Gói cũ không bị ảnh hưởng.
+  - Javis 0.770.1 (2026-12-21): Sub Brain riêng của một người chỉ người đó và chủ máy mở được.; Xoá một người không làm Sub Brain riêng của họ mở ra cho người khác.; Câu hỏi quyền về brain nay cho biết đó là brain chính hay Sub Brain.
+  - Javis 0.770.0 (2026-12-21): Javis dùng tiếng Anh khi thiết lập lần đầu.; Việc mới trên bảng Nhiệm vụ ghi nhớ ngôn ngữ khi được giao. Lời xin cấp quyền và báo hết lượt có bản tiếng Anh.
+  - Javis 0.769.0 (2026-12-20): Ảnh đại diện của riêng mỗi người trên trang Tài khoản.
+  - Javis 0.768.0 (2026-12-20): Gói trên Javis Store cài xong là bật, thẻ không còn nút Tắt.
+  - Javis 0.767.0 (2026-12-20): Javis đếm số máy đang cài, bật sẵn.; Tắt ở cuối trang Cài đặt,
+  - Javis 0.766.0 (2026-12-20): Mỗi người có tài khoản riêng có thể có Sub Brain riêng của một brain chính.; Sub Brain riêng là của người đó.; Xoá tài khoản thì Sub Brain ở lại và thành của chủ.
+
 ## [0.765.4] - 2026-12-20
 ### Sửa lỗi
 - **Zalo: bot nhận được tệp gửi ngay sau lời gọi.** Khi được gọi xử lý tệp trong nhóm, bot có thể nhận tệp được gửi ngay sau lời nhắn từ cùng người.

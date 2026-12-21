@@ -492,6 +492,11 @@ class TaskStore:
         title = (title or intent or "Task")[:160]
         normalized = norm_title(title)
         owner_of = identity.creator(user_id)
+        # Snapshot before entering the SQLite transaction. Spec and retry paths carry metadata forward.
+        import localefmt
+        languages = localefmt.job_languages(owner_of)
+        if languages:
+            metadata = {**(metadata or {}), "languages": languages}
         ts = now()
         with self._lock:
             self._tx()
@@ -572,6 +577,31 @@ class TaskStore:
         with self._lock:
             row = self._db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
         return self._task_from_row(row) if row else None
+
+    def user_tasks(self, user_id: str, limit: int = 50) -> list[dict]:
+        """C7: the latest jobs of one account (its `user_id`, never the owner's ""), not archived nor team jobs, newest
+        first: id, title, status, brain_root, created_at."""
+        uid = identity.creator(user_id)
+        if not uid:
+            return []
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT id, title, status, brain_root, created_at FROM tasks
+                   WHERE user_id=? AND lane<>'team' AND status<>'archived' ORDER BY created_at DESC LIMIT ?""",
+                (uid, max(1, min(200, int(limit))))).fetchall()
+        return [dict(r) for r in rows]
+
+    def user_counts(self, user_id: str) -> dict:
+        """C7: how many jobs of one account are queued (triage, todo, ready) and running, every board."""
+        uid = identity.creator(user_id)
+        if not uid:
+            return {"queued": 0, "running": 0}
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT status, COUNT(*) AS n FROM tasks WHERE user_id=? AND lane<>'team'
+                   AND status IN ('triage','todo','ready','running') GROUP BY status""", (uid,)).fetchall()
+        by = {str(r["status"]): int(r["n"]) for r in rows}
+        return {"queued": by.get("triage", 0) + by.get("todo", 0) + by.get("ready", 0), "running": by.get("running", 0)}
 
     def open_task_texts(self) -> list[str]:
         """Title, intent and metadata of every task not finished yet, in every brain (2026-12-05: a chat being deleted
@@ -1171,6 +1201,16 @@ class TaskStore:
             except Exception:
                 self._db.rollback()
                 raise
+
+    def queued_users(self, brain_root: str) -> list:
+        """The accounts (stored `user_id`, never the owner's "") with a job queued on this board, sorted."""
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT DISTINCT user_id FROM tasks
+                   WHERE brain_root=? AND status IN ('triage','todo','ready') AND user_id<>''""",
+                (brain_root,),
+            ).fetchall()
+        return sorted(str(r["user_id"]) for r in rows)
 
     def next_candidate(self, brain_root: str, allow=None) -> Optional[dict]:
         """The next job to start on this board. `allow(user_id)` can hold back the jobs of an account (the stored

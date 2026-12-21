@@ -43,6 +43,7 @@ import memory_control
 import plugins_host
 import once_ledger
 import task_store
+import install_ping   # daily install count (on activity)
 import turn_context
 import verify_rubric      # the six criteria every independent check applies (after Harness2)
 from task_store import TaskStore, VALID_STATUS, agent_prefix as _agent_prefix
@@ -77,30 +78,91 @@ _TEN_GOI = {
 }
 
 
-def _account_may_run(stored_user) -> bool:
-    """May a queued job of this account start now. `stored_user` is the job's `user_id` column, "" for the owner.
-    A job of an account that is locked, removed, or left without a permission provider stays queued (access.py),
-    and so does one whose stored value is not an account id at all."""
+def _account_hold_reason(stored_user, brain_root=None) -> str:
+    """Why a queued job of this account may not start now, "" when it may. `stored_user` is the job's `user_id` column,
+    "" for the owner, whose jobs are never held. A job of an account that is locked, removed, or left without a
+    permission provider stays queued (access.py), and so does one whose stored value is not an account id at all.
+
+    With `brain_root` (the job's board), the account must also still open that brain, asked exactly as its chat asks
+    (member_chat.brain_refusal, the default brain included), so a brain taken back, or someone else's private Sub
+    Brain (own_sub_brain.py, 2026-12-20), holds its queued work as it holds its chat. The words go on the board card."""
     stored_user = str(stored_user or "").strip()
-    return access.account_open(stored_user) if stored_user else True
+    if not stored_user:
+        return ""
+    if not access.account_open(stored_user):
+        return localefmt.chu("Đang chờ: tài khoản này tạm dừng (bị khoá, đã xoá hoặc chưa bật quản lý người dùng).",
+                             "Waiting: this account is on hold (locked, removed, or user management is off).")
+    # C7 (2026-12-20): a provider that declared the "background" kind and gives this account no level took its
+    # background work back: its queued jobs wait. A provider that did not declare it changes nothing here.
+    if "background" in access.provider_kinds() and not access.background_level(stored_user):
+        return localefmt.chu("Đang chờ: tài khoản này không còn được chạy việc nền.",
+                             "Waiting: this account may no longer run background work.")
+    if brain_root is None:
+        return ""
+    closed = localefmt.chu("Đang chờ: tài khoản này không còn được mở brain này.",
+                           "Waiting: this account may no longer open this brain.")
+    try:
+        import default_brain
+        import member_chat
+        root = str(brain_root or "")
+        if not root:
+            return closed
+        brains_dir = default_brain.brains_dir_from_env()
+        try:
+            is_default = Path(root).resolve() == default_brain.path(brains_dir).resolve()
+        except OSError:
+            is_default = False
+        return closed if member_chat.brain_refusal(stored_user, root, root, brains_dir, default=is_default) else ""
+    except Exception as e:  # noqa: BLE001 - in doubt the job waits
+        print(f"[tasks] cannot tell whether a job's brain is open to its account: {type(e).__name__}: {e}",
+              file=sys.stderr)
+        return closed
+
+
+# C7: how many jobs of one account (not the owner) run at once, across every board.
+ACCOUNT_RUNNING_MAX = 1
+
+
+def _own_board_account(store, root) -> str:
+    """The account whose own Sub Brain this board is, when it has a job queued here and may run background work
+    (level "reminder" or more); "" otherwise. Such a board runs that account's jobs whatever its orchestration switch
+    says (C7). Asked only for boards that are not on "auto", and only when an account has a job queued there."""
+    try:
+        queued = store.queued_users(root)
+        if not queued:
+            return ""
+        import account_background
+        import own_sub_brain
+        uid = own_sub_brain.owner_of(root)
+        if not uid or uid not in queued or not access.account_open(uid):
+            return ""
+        return uid if account_background.may_create_any(uid) else ""
+    except Exception as e:  # noqa: BLE001 - in doubt, the switch decides as before
+        print(f"[tasks] cannot tell whose own Sub Brain a board is: {type(e).__name__}: {e}", file=sys.stderr)
+        return ""
+
+
+def _account_may_run(stored_user, brain_root=None) -> bool:
+    """May a queued job of this account start now (`_account_hold_reason` is empty)."""
+    return not _account_hold_reason(stored_user, brain_root)
 
 
 def _scan_gate():
-    """`_account_may_run` for one pass over the queue: each account is asked once, not once per queued job, since
-    the store calls it for every row while it holds its lock."""
+    """`_account_may_run` for one pass over the queue: each (account, board) is asked once, not once per queued job,
+    since the store calls it for every row while it holds its lock. `allow(stored_user, brain_root)`."""
     answers: dict = {}
 
-    def allow(stored_user) -> bool:
-        key = str(stored_user or "").strip()
+    def allow(stored_user, brain_root=None) -> bool:
+        key = (str(stored_user or "").strip(), None if brain_root is None else str(brain_root))
         if key not in answers:
-            answers[key] = _account_may_run(key)
+            answers[key] = _account_may_run(key[0], key[1])
         return answers[key]
     return allow
 
 
 def _ten_goi_het_luot(engine: str) -> str:
     """"Claude Ultra" when Claude Code's own profile copy names the plan, else the brand alone."""
-    ten = _TEN_GOI.get(engine, "") or "thuê bao đang dùng"
+    ten = _TEN_GOI.get(engine, "") or localefmt.reply_text("thuê bao đang dùng", "Subscription")
     if engine == "claude-code":
         try:
             import plan_limits
@@ -724,12 +786,27 @@ class TasksFeature:
     def _scan_candidates(self, active: set) -> list[dict]:
         """The blocking half of one dispatch pass: housekeeping writes and the next job of each auto board."""
         candidates: list[dict] = []
-        allow = _scan_gate()
+        gate = _scan_gate()
+        busy: dict = {}
+
+        def allow(user, r) -> bool:
+            # C7: at most one running job per account (ACCOUNT_RUNNING_MAX), whatever board it is on.
+            if user and user not in busy:
+                busy[user] = self._account_busy(user)
+            return not (user and busy[user]) and gate(user, r)
         for root in self._brain_roots():
             self._housekeep(root, active)
             if self.store.board_mode(root) != "auto":
+                # C7 (2026-12-20): an account's jobs on its OWN Sub Brain start without the board's orchestration
+                # switch once its provider grants background work: the grant is the owner's consent, and the owner
+                # stops them by taking the level back or locking the account. Only that account's jobs.
+                uid = _own_board_account(self.store, root)
+                if uid:
+                    task = self.store.next_candidate(root, allow=lambda user, r=root, u=uid: user == u and allow(user, r))
+                    if task:
+                        candidates.append(task)
                 continue
-            task = self.store.next_candidate(root, allow=allow)
+            task = self.store.next_candidate(root, allow=lambda user, r=root: allow(user, r))
             if task:
                 candidates.append(task)
         return candidates
@@ -754,6 +831,13 @@ class TasksFeature:
         for task in candidates[:slots]:
             await self._claim_and_spawn(task["id"])
 
+    def _account_busy(self, user) -> bool:
+        """C7: does this account (a job's stored `user_id`) already have ACCOUNT_RUNNING_MAX jobs running."""
+        try:
+            return self.store.user_counts(user)["running"] >= ACCOUNT_RUNNING_MAX
+        except Exception:  # noqa: BLE001 - in doubt the job waits
+            return True
+
     def _prune_workers(self) -> None:
         for tid, worker in list(self._workers.items()):
             if worker.done():
@@ -768,8 +852,10 @@ class TasksFeature:
 
         def _claim() -> Optional[dict]:
             task = self.store.get_task(task_id)
-            if not task or not _account_may_run(task.get("user_id")):
+            if not task or not _account_may_run(task.get("user_id"), task.get("brain_root") or ""):
                 return None
+            if task.get("user_id") and self._account_busy(task.get("user_id")):
+                return None      # C7: the account already has a job running
             provider = str(aux_engine.read_spec().get("provider") or "")
             return self.store.claim(task_id, worker_id, LEASE_SECONDS, engine_provider=provider)
         # Off the event loop (2026-11-08), like the scan above. The claim itself is atomic in the store, so two callers
@@ -812,6 +898,10 @@ class TasksFeature:
                 return
 
     async def _run_worker(self, task: dict, worker_id: str) -> None:
+        with localefmt.job_context((task.get("metadata") or {}).get("languages")):
+            await self._run_localized_worker(task, worker_id)
+
+    async def _run_localized_worker(self, task, worker_id):
         tid = str(task["id"])
         root = str(task["brain_root"])
         heartbeat = asyncio.create_task(
@@ -857,7 +947,9 @@ class TasksFeature:
                 task.get("capability") == "external-write"
                 and task.get("execution_mode") != "full"
             ):
-                final_task = await asyncio.to_thread(self.store.block, tid, worker_id, "capability", LY_DO_CAN_QUYEN)
+                final_task = await asyncio.to_thread(self.store.block, tid, worker_id, "capability",
+                    localefmt.chu(LY_DO_CAN_QUYEN, "This job needs access to change external data. Choose Grant access "
+                                  "on the Tasks page to allow this job to continue, or cancel it if already handled."))
                 return
 
             # 0.238.0: thao tác ra ngoài của việc ghi sổ theo mã việc (once_ledger.py), nên lần chạy lại không
@@ -870,6 +962,7 @@ class TasksFeature:
                 return
             # The job runs as the account that queued it (identity.py): what it creates and the notice of its
             # result belong to that account.
+            install_ping.poke("activity")   # a turn begins: real activity for the daily install count
             tok = turn_context.bind(identity.stamp_turn(
                 turn_context.make("kanban", chat_id=str(task.get("chat_id") or ""), job=job),
                 identity.user(identity.created_by(task.get("user_id")), "system"), str(task.get("brain_root") or "")))
@@ -1083,6 +1176,12 @@ class TasksFeature:
         tag_suffix: str,
     ):
         root = str(task["brain_root"])
+        if str(task.get("user_id") or "").strip():
+            # C7: every engine run of an account's job (specifier, worker, checker) runs in the account's confined lane:
+            # hub tools only, its model, its connection levels, at this step's level. Never the owner's engine.
+            import account_background
+            return account_background.AccountEngine(identity.created_by(task.get("user_id")), root, mode,
+                                                    f"dispatch:{task['id']}:{tag_suffix}")
         system_prompt = self.deps.build_system_prompt(root)
         persona = self._persona(task, root)
         if persona:
@@ -1252,7 +1351,7 @@ handoff: steps that are part of the goal but are not the worker's: they need a p
 media to judge it, approving, signing in), go past a tool's limit (uploading a file larger than the tool allows,
 an app the server does not have), or belong to another job. They show on the card as "Left for you" and are never
 checked. Never put such a step in acceptance. [] when there is none.
-Write acceptance and handoff lines in the language of the goal, one short line each.
+Write acceptance and handoff lines in the pinned response language or, if unset, the language of the goal, one short line each.
 
 Permission rule: files/research/mcp-read/code/image use auto. external-write uses full only if the goal says
 plainly that acting on its own is allowed; otherwise auto, so the kernel stops it and asks for permission.
@@ -1334,7 +1433,8 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
         capability = "files"
         if any(k in text for k in ("github", "code", "mã nguồn", "test", "bug", "deploy")):
             capability = "code"
-        elif any(k in text for k in ("gửi ", "đăng ", "tạo lịch", "tạo đơn", "thanh toán")):
+        elif (any(k in text for k in ("gửi ", "đăng ", "tạo lịch", "tạo đơn", "thanh toán"))
+              or re.search(r"\b(send|publish|post|create (?:an? )?(?:calendar event|order)|make a payment)\b", text)):
             capability = "external-write"
         elif any(k in text for k in (
                 "tạo ảnh", "làm ảnh", "vẽ ảnh", "sinh ảnh", "ảnh vuông", "ảnh minh hoạ",
@@ -1343,7 +1443,7 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
             capability = "image"
         elif any(k in text for k in ("mcp", "doanh thu", "calendar", "lịch", "email", "pos")):
             capability = "mcp-read"
-        elif any(k in text for k in ("tìm hiểu", "nghiên cứu", "web", "website")):
+        elif any(k in text for k in ("tìm hiểu", "nghiên cứu", "web", "website", "research", "investigate")):
             capability = "research"
         return {
             "intent": str(task.get("intent") or task.get("title") or ""),
@@ -1442,6 +1542,18 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
               if isinstance(x, dict) and x.get("a")]
         if not qa:
             return ""
+        if localefmt.ngon_ngu_giao_dien() == "en":
+            lines = ["Owner decisions. Use these answers without asking again."]
+            for x in qa:
+                if x.get("kind") == "acceptance_fix":
+                    lines.append("Fix this failed check and preserve completed work: " + str(x.get("q") or ""))
+                elif x.get("kind") == "followup":
+                    lines.append("Follow-up takes precedence over the original goal: " + str(x["a"]))
+                else:
+                    lines.append(f"Question: {x.get('q') or ''}\nOwner: {x['a']}")
+            if qa[-1].get("progress"):
+                lines.append("Resume here. Never repeat completed actions: " + str(qa[-1]["progress"]))
+            return "\n".join(lines)
         dong = ["HỎI ĐÁP VỚI CHỦ (câu trả lời là dữ kiện chủ đã chốt, dùng luôn, KHÔNG hỏi lại):"]
         for i, x in enumerate(qa, 1):
             if x.get("kind") == "acceptance_fix":
@@ -1467,6 +1579,10 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
         tools, mode, disallowed = self._lane_tools(task)
         hoi_dap = self._hoi_dap(task)
 
+        if route.startswith("wf:") and str(task.get("user_id") or "").strip():
+            # C7: a workflow runs its steps on the owner's assistants and engines; an account's job never does.
+            return ("", localefmt.chu("Việc của tài khoản không chạy quy trình.", "An account's job does not run a "
+                                      "workflow."), False, {"route": route, "capability": task.get("capability")})
         if route.startswith("wf:"):
             slug = route[3:].strip()
             result = ""
@@ -1596,7 +1712,7 @@ answers and the job continues with that answer. If a done condition turns out to
 (only a person can do it, or a tool limit such as a file size cap blocks it), do everything up to it,
 then say so plainly in the report: what is left, why you cannot do it, and the path of the file the
 owner needs. When finished, report briefly: what you did, which data/files/artifacts were created,
-and how you verified it. Write the report in the language of the goal.
+and how you verified it. Use the pinned response language for reports and questions, otherwise the language of the goal.
 """.strip()
         cfg_spec = aux_engine.read_spec(tag=getattr(cli, "tag", None) or f"dispatch:{task.get('id')}:execute")
         result, error, tool_calls = await self._query(cli, prompt)
@@ -1692,13 +1808,15 @@ and how you verified it. Write the report in the language of the goal.
         # Giờ theo múi giờ NGƯỜI DÙNG (localefmt), không phải giờ máy chủ: VPS/Docker thường
         # chạy UTC, in "03:15" cho một mốc 10:15 ở Việt Nam là người dùng đợi sai giờ.
         try:
-            gio = datetime.fromtimestamp(moc, localefmt.tz()).strftime("%H:%M ngày %d/%m")
+            gio = datetime.fromtimestamp(moc, localefmt.tz()).strftime(localefmt.chu("%H:%M ngày %d/%m", "%H:%M on %Y-%m-%d"))
         except Exception:
-            gio = time.strftime("%H:%M ngày %d/%m", time.localtime(moc))
+            gio = time.strftime(localefmt.chu("%H:%M ngày %d/%m", "%H:%M on %Y-%m-%d"), time.localtime(moc))
         nha_noi = str(getattr(hit, "reset_text", "") or "").strip()
         if moc - ts > LIMIT_MAX_WAIT_SECONDS:
             ly_do = (f"Gói {ten} hết lượt, mốc mở lại quá xa để tự đợi"
                      f" ({nha_noi or gio}). Kéo việc về Sẵn sàng khi gói mở lại.")
+            ly_do = localefmt.chu(ly_do, f"{ten} usage limit reached. Reset is too far away to wait "
+                                  f"({nha_noi or gio}). Move the job to Ready after the reset.")
             print(f"[kanban] {tid}: {ly_do}", file=sys.stderr)
             return self.store.block(tid, worker_id, "limit", ly_do)
         if biet_moc:
@@ -1708,6 +1826,8 @@ and how you verified it. Write the report in the language of the goal.
         else:
             ly_do = (f"Gói {ten} hết lượt, nhà cung cấp không nói mở lại lúc nào."
                      f" Thử lại lúc {gio}.")
+        ly_do = localefmt.chu(ly_do, f"{ten} usage limit reached. Retrying at {gio}." if biet_moc else
+                              f"{ten} usage limit reached. Reset unknown. Retrying at {gio}.")
         print(f"[kanban] {tid}: {ly_do}", file=sys.stderr)
         return self.store.block(
             tid, worker_id, "limit", ly_do, transient=True,
@@ -1847,10 +1967,11 @@ owner_only: true ONLY when EVERY unmet condition is one the worker could not rea
 listen, watch, approve, sign in; a tool limit blocks it: a file over an upload cap, an app the server
 lacks; it is another job's step) AND the report says so plainly, with the reason and the path of the
 file the owner needs. A condition the worker could have done but skipped, or did badly, is never
-owner_only. When owner_only is true, list those steps in handoff, one short line each, in the language
-of the goal, naming the file.
+owner_only. When owner_only is true, list those steps in handoff, one short line each, naming the file.
 
-POINTS: when pass is false, list every unmet condition in points, at most 5, in the language of the goal.
+Write handoff, points and missing in the pinned response language. If none is set, write them in the language of the goal.
+
+POINTS: when pass is false, list every unmet condition in points, at most 5.
 - text: what is wrong, in plain words a non-technical owner reads in two seconds, at most 12 words. Counts, not
   ids ("4 Facebook posts have comments 3 minutes late", not "#13816, #13934, ... offset +3 min").
 - detail: the ids, times, file names and exact values the worker needs to fix it. Empty when text says it all.
@@ -1859,7 +1980,7 @@ POINTS: when pass is false, list every unmet condition in points, at most 5, in 
   wrongly outside, wrong data, a step not done, a broken file. When unsure, false.
 
 Return ONLY one line of JSON, no markdown:
-{{"pass": true|false, "points": [{{"text": "", "detail": "", "minor": false}}], "missing": "the unmet condition and why, one short sentence in the language of the goal", "owner_only": true|false, "handoff": []}}
+{{"pass": true|false, "points": [{{"text": "", "detail": "", "minor": false}}], "missing": "the unmet condition and why, one short sentence", "owner_only": true|false, "handoff": []}}
 """.strip()
             out, error, _ = await asyncio.wait_for(
                 self._query(cli, prompt), timeout=ACCEPTANCE_TIMEOUT_SECONDS
@@ -1929,17 +2050,18 @@ Return ONLY one line of JSON, no markdown:
         # One bucket per recipient AND source brain (0.186.0): an empty chat id means "this brain's Javis Core", and
         # two brains' blocked jobs must not merge into one message.
         # And per account: a blocked job of another account is told to that account, never merged into the owner's.
-        # The owner's bucket keeps its two-part key.
+        # Separate language choices even within the same chat.
         chat_id = str(task.get("chat_id") or "") + _BUCKET_SEP + str(task.get("brain_root") or "")
-        if str(task.get("user_id") or ""):
-            chat_id += _BUCKET_SEP + str(task.get("user_id"))
+        chat_id += _BUCKET_SEP + str(task.get("user_id") or "") + _BUCKET_SEP + localefmt.ngon_ngu_giao_dien()
         try:
             cho = [t["title"] for t in await asyncio.to_thread(self.store.waiting_on, str(task.get("id") or ""))]
         except Exception:
             cho = []
         self._ro_bao.setdefault(chat_id, []).append({
             "title": str(task.get("title") or ""),
-            "reason": str(task.get("block_reason") or task.get("block_kind") or "").strip(),
+            "reason": (localefmt.chu(LY_DO_CAN_QUYEN, "This action changes external data.")
+                       if task.get("block_reason") == LY_DO_CAN_QUYEN else
+                       str(task.get("block_reason") or task.get("block_kind") or "").strip()),
             "waiting": cho,
             "kind": str(task.get("block_kind") or ""),
         })
@@ -1972,10 +2094,12 @@ Return ONLY one line of JSON, no markdown:
         ky_thuat = [it for it in items if it.get("kind") != "capability"]
         cid, _, root = chat_id.partition(_BUCKET_SEP)
         root, _, who = root.partition(_BUCKET_SEP)
+        who, _, language = who.partition(_BUCKET_SEP)
         for nhom, kieu in ((xin, "permission"), (ky_thuat, "technical")):
             if not nhom:
                 continue
-            parts = self._tin_tam_dung(nhom, kieu)
+            with localefmt.job_context({"interface": language} if language else None):
+                parts = self._tin_tam_dung(nhom, kieu)
             try:
                 await self.deps.report(
                     cid, channel_context.strip_control_blocks("\n\n".join(parts)), quiet=(kieu == "technical"),
@@ -2004,7 +2128,7 @@ Return ONLY one line of JSON, no markdown:
                     parts.append(localefmt.chu(f"…và {con} việc nữa.", f"…and {con} more."))
             parts.append(localefmt.chu(
                 "Đồng ý thì bấm Cấp quyền ở trang Nhiệm vụ. Không đồng ý thì không cần làm gì, việc chỉ nằm chờ.",
-                "If you agree, press Grant on the Tasks page. If not, do nothing: the job just waits."))
+                "If you agree, press Grant access on the Tasks page. If not, do nothing: the job just waits."))
             return parts
         if len(items) == 1:
             parts = [localefmt.chu(
@@ -2240,7 +2364,7 @@ Return ONLY one line of JSON, no markdown:
         if status == "done" and (task.get("metadata") or {}).get("silent"):
             return      # issue 1483: the job answered [SILENT], nothing to tell anyone
         # A job waiting for the owner (needs_input) or for a plan to reopen (limit) is not broken (0.199.0).
-        if (status == "blocked" and self.deps.incident_hook
+        if (status == "blocked" and self.deps.incident_hook and not str(task.get("user_id") or "").strip()
                 and str(task.get("block_kind") or "") not in ("needs_input", "limit", task_store.ACCEPTANCE_FAILED)):
             try:
                 self.deps.incident_hook("kanban", str(task.get("id") or ""), brain=str(task.get("brain_root") or ""),
@@ -2427,7 +2551,25 @@ Return ONLY one line of JSON, no markdown:
         root = self._ensure(brain)
         live = bool(self._dispatcher_task and not self._dispatcher_task.done())
         busy = sum(1 for tid, w in self._workers.items() if self._worker_brains.get(tid) == root and not w.done())
-        return f"{self.store.board_rev(root)}|{int(live)}|{busy}|{int(history_limit)}"
+        held = self._holds(root)
+        mark = ("|h:" + hashlib.sha1("\n".join(f"{u}={r}" for u, r in sorted(held.items())).encode("utf-8"))
+                .hexdigest()[:10]) if held else ""
+        return f"{self.store.board_rev(root)}|{int(live)}|{busy}|{int(history_limit)}{mark}"
+
+    def _holds(self, root: str) -> dict:
+        """{account id: why its queued jobs on this board wait} for the accounts that have queued jobs here and may not
+        start them now (`_account_hold_reason`). Part of the board's rev, so a lock or a brain taken back shows at once."""
+        out = {}
+        try:
+            users = self.store.queued_users(root)
+        except Exception as e:  # noqa: BLE001 - a hold note must never cost the board
+            print(f"[kanban] queued accounts: {type(e).__name__}: {e}", file=sys.stderr)
+            return out
+        for user in users:
+            why = _account_hold_reason(user, root)
+            if why:
+                out[user] = why
+        return out
 
     def board_view(self, brain: str, history_limit: int = 20, rev: str = "") -> dict:
         """The Work page's board. `rev` is what the page got last time: when nothing changed the answer is just
@@ -2444,8 +2586,13 @@ Return ONLY one line of JSON, no markdown:
                 "cancelled",
             )
         }
+        held = self._holds(root)
         for task in lists["open"] + lists["history"]:
-            columns.setdefault(task.get("status", "triage"), []).append(self._card(task))
+            card = self._card(task)
+            # A queued job of an account that may not start it now says why on its card (2026-12-20).
+            if card.get("status") in ("triage", "todo", "ready") and held.get(str(card.get("user_id") or "")):
+                card["held"] = held[str(card.get("user_id") or "")]
+            columns.setdefault(task.get("status", "triage"), []).append(card)
         # Counts are the real totals: `columns` holds only the newest finished jobs.
         counts = {status: int(lists["counts"].get(status, 0)) for status in columns}
         workers = [
@@ -2834,7 +2981,8 @@ Return ONLY one line of JSON, no markdown:
             def _scan():
                 root = self._ensure(brain)
                 self._housekeep(root, active)
-                return self.store.next_candidate(root, allow=_scan_gate())
+                gate = _scan_gate()
+                return self.store.next_candidate(root, allow=lambda user, r=root: gate(user, r))
             candidate = await asyncio.to_thread(_scan)
             if not candidate:
                 return {"ok": True, "started": False, "note": localefmt.chu("không có task sẵn sàng", "no task is ready")}
@@ -2849,12 +2997,9 @@ Return ONLY one line of JSON, no markdown:
             task = await asyncio.to_thread(self.store.get_task, id)
             if not task or task.get("brain_root") != root:
                 return {"ok": False, "error": localefmt.chu("Không tìm thấy việc", "Job not found")}
-            if not await asyncio.to_thread(_account_may_run, task.get("user_id")):
-                return {"ok": False, "started": False, "id": id, "error": localefmt.chu(
-                    "Việc này của một tài khoản đang tạm dừng (bị khoá, đã xoá hoặc chưa bật quản lý người dùng), "
-                    "nên nằm chờ trong hàng",
-                    "This job belongs to an account that is on hold (locked, removed, or user management is off), "
-                    "so it waits in the queue")}
+            held = await asyncio.to_thread(_account_hold_reason, task.get("user_id"), task.get("brain_root") or "")
+            if held:
+                return {"ok": False, "started": False, "id": id, "held": held, "error": held}
             if task.get("status") not in ("triage", "ready"):
                 if not await asyncio.to_thread(self.store.move, id, "ready", "operator run"):
                     return {"ok": False, "error": localefmt.chu("task đang chạy", "task is running")}
