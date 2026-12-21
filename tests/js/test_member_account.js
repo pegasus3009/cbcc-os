@@ -50,7 +50,12 @@ check("Open Telegram goes to the owner's bot, only with a real username", () => 
 check("the member's page loads lazily and only for a member", () => {
   const html = read("index.html");
   const lazy = JSON.parse(html.match(/<script id="javis-lazy" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-  assert.deepEqual(lazy.account.map(u => u.split("?")[0]), ["/static/member-account.css", "/static/member-account.js"]);
+  // 2026-12-20: the profile picture card (profile-picture.css/js) and the password form of the Security section
+  // (set-password.css/js) load with it, before member-account.js draws them; so does "My background work"
+  // (member-background.js, C7).
+  assert.deepEqual(lazy.account.map(u => u.split("?")[0]), ["/static/member-account.css", "/static/profile-picture.css",
+    "/static/set-password.css", "/static/profile-picture.js", "/static/set-password.js", "/static/member-background.js",
+    "/static/member-account.js"]);
   assert.ok(!/<script src="\/static\/member-account\.js/.test(html), "not start-up code");
   const con = read("console.js");
   assert.ok(/if \(who && who\.member\) \{[\s\S]{0,200}JavisNapCham\.cho\("account"\)[\s\S]{0,700}JavisMemberAccount\.render\(el\)/.test(con));

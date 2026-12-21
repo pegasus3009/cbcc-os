@@ -163,7 +163,20 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    reads GET /plan-limits/account and shows the ring for a key). The ring sits under the chat box of every chat, so
 //    that part is start-up code by nature; drawing the pill, the drop-down and the key panel is the lazy group
 //    "planacct" (plan-account.js).
-const CEILING = 2879 * 1024;
+//    2880 (2026-12-20, +0.4 KB): each person's own profile picture as the icon of the menu's Account item (console.js
+//    draws it; account-mode.js reads it from the page and checks its address, also for teams.js). The menu is on every
+//    screen, so this is start-up code by nature; the card, its camera icon, the upload and the frame dialog are lazy.
+//    2881 (2026-12-20, +1.5 KB): the customer inbox of an account (C6): console.js asks GET /me/customer-inbox once at
+//    start for a member and opens the Chatbot page in its menu (rail-layout.js setMemberExtra); account-mode.js lists
+//    the three member routes. The menu is on every screen, so this is start-up code by nature; the page, its helpers
+//    and its render call are the lazy group "memberinbox" (member-inbox.js).
+//    2882 (2026-12-21, +0.5 KB): the C6 inbox gate and the first sign-in hold (app.js hands a held session to the
+//    lazy set-password screen) landed together; each fit alone, both together pass 2881 by a few hundred bytes. Both
+//    run at start by nature; their screens stay lazy.
+//    2883 (2026-12-21, +1.1 KB): a chat switch batches only that chat's own reads. fetch-gop.js gained aside() and
+//    endMoment(), and app.js marks every chat load made ahead of need. Both files wrap or make the very first reads,
+//    so this is start-up code by nature; it removes up to 35 wasted reads from each partner click.
+const CEILING = 2883 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

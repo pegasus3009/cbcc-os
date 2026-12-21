@@ -15,8 +15,8 @@ Contract:
 4. A push rings only the devices signed in as the account the notice is for. A device registered with no login is
    the owner's.
 5. A report for an account that is not the owner goes to that account only: its own chat when that is where the
-   work was asked, the outside channel that asked, and its bell. Never into a chat of someone else, never into
-   Javis Core, never to the owner's Telegram.
+   work was asked, the outside channel that asked when it is its own linked chat, and its bell. Never into a chat of
+   someone else, never into Javis Core, never to the owner's Telegram.
 6. A background job reports to the account that queued it, named explicitly by the runner.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
@@ -236,7 +236,14 @@ async def fake_channel(cid, text, **k):
 
 main.webpush.gui_het = fake_push
 main.webpush.so_sub = lambda: 4
+async def fake_account_chat(user, cid, text):
+    # C11: an account's report to its own linked chat leaves through its own sender, not the owner's.
+    outside.append(cid)
+    return True, ""
+
+
 main._gui_qua_kenh = fake_channel
+main._account_chat_send = fake_account_chat
 main._owner_telegram_id = lambda: "111"
 
 
@@ -263,8 +270,15 @@ async def reports():
     new, chats, out, pushes = await report(f"web:{owner_chat}", "Lan job pointing at the owner's chat", user_id="lan")
     check("a report for another account is never posted into the owner's chat",
           chats == [] and out == [] and len(new) == 1 and inbox.recipient(new[0]) == "lan", (chats, out, new))
+    # C7 (2026-12-20): an outside chat is the account's own only when it linked that chat to itself (channel_links).
+    import channel_links
+    channel_links.redeem("zalo", "999", channel_links.issue_code("lan", "zalo")["code"], name="Lan", private=True)
     new, chats, out, pushes = await report("zalo:999", "Lan job asked from Zalo", user_id="lan")
-    check("the outside channel that asked still gets it", out == ["zalo:999"] and chats == [], (chats, out))
+    check("the outside channel that asked (its own linked chat) still gets it", out == ["zalo:999"] and chats == [],
+          (chats, out))
+    new, chats, out, pushes = await report("zalo:4242", "Lan job pointing at a chat that is not its own", user_id="lan")
+    check("an outside chat that is not its own gets nothing: the account's bell only",
+          out == [] and chats == [] and len(new) == 1 and inbox.recipient(new[0]) == "lan", (chats, out, new))
 
     _bound = identity.bind_connection(identity.user("minh", "session"))
     try:

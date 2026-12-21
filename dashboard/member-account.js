@@ -2,14 +2,19 @@
 
    The owner's Account page is about the install (password, 2FA, devices, tokens). Another account has none of that to
    manage; its page holds what is its own:
-   - its name;
+   - its name and its own profile picture (profile-picture.js, 2026-12-20);
    - its linked Telegram and Zalo chats (server/channel_links.py): per channel one card with one big button "Get a link
      code". The code shows large with a ten-minute countdown, a copy button and three numbered steps; for Telegram an
      "Open Telegram" button opens the owner's bot (t.me/<username>, the server gives the name with the code). A linked
      chat is a row with its own Unlink (at once, no question: a new code links it again); "Unlink every chat" sits at
      the end and asks once, in place. A channel the owner has not switched on for this account is a grey card with the
      button off and "Ask the owner to turn this channel on". Every explanation sits behind a closed (i).
-   - rows other features add (JavisMemberAccount.addRow, used by the menu order of D7).
+   - rows other features add (JavisMemberAccount.addRow, used by the menu order of D7);
+   - "My background work" (member-background.js, C7 2026-12-20): its own reminders, loops and jobs, each with a switch
+     and a cancel, drawn only when its provider grants background work;
+   - a collapsed Security section before the danger zone (2026-12-20): "Change password", the shared form of
+     set-password.js (mode "change": current password, the new one twice), a toast when done and no reload; the (i)
+     says other devices are signed out (POST /me/password ends every other session of the account).
 
    Loaded with the lazy group "account"; console.js renderAccount hands a member's page here. The pure helpers are
    tested in node (tests/js/test_member_account.js). No em dash here. */
@@ -62,7 +67,9 @@
 
   var rows = [];              // [{id, html(), onClick(el)}] from other features (D7)
   var page = null, data = { links: [], channels: {} }, name = "", codes = {}, busy = {}, errs = {}, askAll = false;
-  var ticker = 0, poller = 0;
+  var ticker = 0, poller = 0, ppFresh = true;
+  var secOpen = false, pwHost = null;   // the Security section, and the form kept across redraws
+  var bgHost = null;                     // "My background work" (member-background.js, C7), kept across redraws
 
   async function getJson(url, opts) {
     try {
@@ -150,21 +157,59 @@
     return '<section class="ma-danger"><button type="button" class="ma-btn dan" data-all="ask">' + esc(t("macc.unlink_all")) +
       "</button></section>";
   }
+  function securityHtml() {
+    if (!root.JavisSetPassword) return "";
+    var info_ = root.JavisInfo;
+    return '<section class="ma-card ma-sec"><button type="button" class="ma-sec-h" data-sec="1" aria-expanded="' +
+      (secOpen ? "true" : "false") + '">' + ic("shield") + '<span class="ma-nm">' + esc(t("macc.security")) + "</span>" +
+      ic(secOpen ? "chevron-up" : "chevron-down") + "</button>" +
+      (secOpen ? '<div class="ma-sec-b"><div class="ma-card-h"><div class="ma-nm">' + esc(t("macc.pw_title")) + "</div>" +
+        (info_ ? info_.btn(t("info.more")) : "") + "</div>" + (info_ ? info_.body(esc(t("macc.pw_info"))) : "") +
+        '<div class="ma-pw"></div></div>' : "") + "</section>";
+  }
+  function placeBackground() {
+    var slot = page.querySelector(".ma-bg");
+    if (!slot) return;
+    if (!bgHost) {
+      bgHost = document.createElement("div");
+      root.JavisMemberBackground.mount(bgHost);
+    }
+    slot.appendChild(bgHost);
+  }
+  function placeForm() {
+    var slot = page.querySelector(".ma-pw");
+    if (!slot) return;
+    if (!pwHost) {
+      pwHost = document.createElement("div");
+      root.JavisSetPassword.mount(pwHost, { mode: "change", onDone: function () { toast(t("macc.pw_done")); } });
+    }
+    slot.appendChild(pwHost);
+  }
   function draw() {
     if (!page || !page.isConnected) return stop();
     var now = Date.now();
     var keep = document.activeElement && page.contains(document.activeElement) ? document.activeElement : null;
-    var spot = keep ? ["data-get", "data-copy", "data-cancel", "data-unlink", "data-all", "data-row"].map(function (a) {
+    var inForm = keep && pwHost && pwHost.contains(keep) ? keep : null;
+    var spot = keep ? ["data-get", "data-copy", "data-cancel", "data-unlink", "data-all", "data-sec", "data-row", "data-pp"].map(function (a) {
       return keep.hasAttribute(a) ? "[" + a + '="' + keep.getAttribute(a) + '"]' : "";
     }).filter(Boolean)[0] : "";
     page.innerHTML =
-      '<section class="ma-card ma-prof"><span class="ma-av">' + esc((name || "?").charAt(0).toUpperCase()) + "</span>" +
-      "<div><b>" + esc(name) + '</b><span class="ma-muted">' + esc(t("macc.role")) + "</span></div></section>" +
+      // The profile picture card (profile-picture.js, 2026-12-20); the plain initial is the fallback when it is missing.
+      (root.JavisProfilePicture ? '<div class="ma-pp"></div>'
+        : '<section class="ma-card ma-prof"><span class="ma-av">' + esc((name || "?").charAt(0).toUpperCase()) + "</span>" +
+          "<div><b>" + esc(name) + '</b><span class="ma-muted">' + esc(t("macc.role")) + "</span></div></section>") +
       (rows.length ? '<section class="ma-card ma-lines">' + rows.map(function (r) {
         return '<button type="button" class="ma-line" data-row="' + esc(r.id) + '">' + r.html() + "</button>";
       }).join("") + "</section>" : "") +
       '<div class="ma-st" role="group" aria-label="' + esc(t("macc.status")) + '">' + CHANNELS.map(chip).join("") + "</div>" +
-      CHANNELS.map(function (ch) { return cardHtml(ch, now); }).join("") + dangerHtml();
+      CHANNELS.map(function (ch) { return cardHtml(ch, now); }).join("") +
+      (root.JavisMemberBackground ? '<div class="ma-bg"></div>' : "") + securityHtml() + dangerHtml();
+    placeForm();
+    placeBackground();
+    if (inForm) try { inForm.focus(); } catch (e) {}
+    var pp = page.querySelector(".ma-pp");
+    if (pp) root.JavisProfilePicture.render(pp, { name: name, role: t("macc.role"), fresh: ppFresh });
+    ppFresh = false;
     if (spot) { var el = page.querySelector(spot); if (el) try { el.focus(); } catch (e) {} }
     var live = CHANNELS.some(function (ch) { return codes[ch] && codes[ch].expires > now; });
     if (live && !ticker) ticker = setInterval(tick, 1000);
@@ -231,8 +276,9 @@
   }
 
   function onClick(e) {
-    var b = e.target.closest("button[data-get], button[data-copy], button[data-cancel], button[data-unlink], button[data-all], button[data-row]");
+    var b = e.target.closest("button[data-get], button[data-copy], button[data-cancel], button[data-unlink], button[data-all], button[data-row], button[data-sec]");
     if (!b || !page.contains(b) || b.disabled) return;
+    if (b.dataset.sec) { secOpen = !secOpen; return draw(); }
     if (b.dataset.get) return getCode(b.dataset.get);
     if (b.dataset.cancel) { delete codes[b.dataset.cancel]; return draw(); }
     if (b.dataset.unlink) return unlink(b.dataset.unlink, b.dataset.chat);
@@ -255,6 +301,8 @@
 
   async function render(el) {
     stop();
+    ppFresh = true;
+    bgHost = null;      // a new page loads the account's background work afresh
     page = document.createElement("div");
     page.className = "ma-page";
     el.innerHTML = "";

@@ -283,10 +283,11 @@ def _mark_owner_answered(c: dict) -> None:
 
 
 async def owner_reply(conv_id: int, text: str, sender_name: str = "Bạn", via: str = "",
-                      take_over: bool = True, reply_to: int = 0) -> dict:
+                      take_over: bool = True, reply_to: int = 0, by_user: str = "") -> dict:
     """Send on the conversation's channel. Direct inbox replies take over by default. The agent panel and
     inbox_reply pass their origin and leave the current mode alone. In a comment thread, reply_to identifies
-    the comment to answer."""
+    the comment to answer. `by_user` (C6, 2026-12-20): the account that is not the owner sending it, from its inbox
+    page or its chat turn's `inbox_reply`; stored on the message (`metadata.by_user`) so the inbox shows who answered."""
     c = conversations.chi_tiet(int(conv_id or 0))
     if not c:
         return {"ok": False, "code": "not_found",
@@ -310,6 +311,8 @@ async def owner_reply(conv_id: int, text: str, sender_name: str = "Bạn", via: 
     meta = {"tu_javis": True}
     if via:
         meta["via"] = via
+    if by_user:
+        meta["by_user"] = str(by_user)
     if target:
         meta.update(reply_to_comment=target["id"], reply_to_name=target["name"], reply_to_text=target["text"])
     r = conversations.ghi_su_kien({
@@ -416,8 +419,13 @@ async def owner_send_file(conv_id: int, name: str, data: bytes, caption: str = "
     if not ok:
         await run_in_threadpool(dest.unlink, True)
         return {"ok": False, "code": "send_failed", "error": err or localefmt.chu("không gửi được", "could not send")}
+    return _record_sent_file(c, dest, name, len(data), caption, sender_name, via, take_over)
+
+
+def _record_sent_file(c, dest, name, size, caption="", sender_name="Bạn", via="", take_over=True):
+    channel, chat = c["channel"], c["external_chat_id"]
     _mark_owner_answered(c)
-    meta = {"tu_javis": True, "sent_file": {"p": str(dest), "name": name, "size": len(data)}}
+    meta = {"tu_javis": True, "sent_file": {"p": str(dest), "name": name, "size": size}}
     if via:
         meta["via"] = via
     r = conversations.ghi_su_kien({
@@ -1090,6 +1098,44 @@ def register(app, deps: ConversationsDeps):
             return _404()
         r = await ca.profile(c)
         return r if r.get("ok") else JSONResponse(r, status_code=400)
+
+    @router.post("/conversations/{conv_id}/send-images")
+    async def conversations_send_images(conv_id: int, files: list[UploadFile] = File(...)):
+        """Only Page DMs. A fallback tells the composer that no album reached the recipient."""
+        import uuid
+        c = conversations.chi_tiet(conv_id)
+        if not c:
+            return _404()
+        chat = str(c.get("external_chat_id") or "")
+        names = [_safe_name(f.filename or "") for f in files]
+        if (c.get("channel") != "messenger" or not chat or ":" in chat or c.get("chat_type") != "private"
+                or not 2 <= len(files) <= 30 or any(not is_image_name(n) or file_refusal(c, n) for n in names)):
+            return JSONResponse({"ok": False, "error": localefmt.chu(
+                "Chọn từ 2 đến 30 ảnh cho tin riêng Messenger.", "Choose 2 to 30 photos for a Messenger DM.")}, status_code=400)
+        staged = []
+        sent = False
+        try:
+            for f, name in zip(files, names):
+                data = await f.read(MAX_SENT_FILE + 1)
+                if not data or len(data) > MAX_SENT_FILE:
+                    return JSONResponse({"ok": False, "error": localefmt.chu(
+                        "Ảnh rỗng hoặc lớn hơn 25 MB.", "Image is empty or larger than 25 MB.")}, status_code=400)
+                dest = _sent_dir(conv_id) / f"{uuid.uuid4().hex}_{name}"
+                staged.append((dest, name, len(data)))
+                await run_in_threadpool(_store_sent_file, dest, data)
+            result = await channels.module("messenger").send_images(_send_account(c), chat, [x[0] for x in staged])
+            if result.get("fallback"):
+                return {"fallback": True}
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=400)
+            sent = True
+            for dest, name, size in staged:
+                _record_sent_file(c, dest, name, size)
+            return {"ok": True}
+        finally:
+            if not sent:
+                for dest, _, _ in staged:
+                    await run_in_threadpool(dest.unlink, True)
 
     @router.post("/conversations/{conv_id}/send-file")
     async def conversations_send_file(conv_id: int, file: UploadFile = File(...), text: str = Form("")):

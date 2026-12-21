@@ -455,7 +455,7 @@ class PluginContext:
                       schema: Optional[dict] = None, parameters: Optional[dict] = None,
                       min_mode: str = "readonly", check_fn: Optional[Callable] = None,
                       emoji: str = "", visible_fn: Optional[Callable] = None,
-                      op_modes: Optional[dict] = None, op_key: str = "op") -> None:
+                      op_modes: Optional[dict] = None, op_key: str = "op", description_en: str = "") -> None:
         """Thêm 1 tool cho MỌI engine. handler(args: dict, ctx: PluginContext) -> str (sync|async).
         min_mode: readonly(mặc định, luôn chạy) | safe(chặn ở chế độ suggest) | full(chỉ chế độ full).
         check_fn(): None nếu sẵn sàng, hoặc str lý do để chặn (vd chưa đăng nhập).
@@ -480,6 +480,7 @@ class PluginContext:
                 ops[k] = v
         self._tools.append({
             "name": name, "description": description or name, "handler": handler,
+            "description_en": description_en,
             "schema": schema or parameters or {"type": "object", "properties": {}},
             "min_mode": min_mode, "check_fn": check_fn, "emoji": emoji, "visible_fn": visible_fn,
             "op_modes": ops, "op_key": str(op_key or "op"),
@@ -611,12 +612,44 @@ class PluginContext:
         """call_tool for a plain (sync) webhook event handler, which runs in a worker thread."""
         return plugin_tool_calls.call_sync(name, args, self.vault_root, timeout)
 
-    def register_permission_provider(self, provider: Callable) -> None:
+    # ---- what accounts did, without what they said (C10, 2026-12-20, account_activity.py) ----
+    # For the plugin that manages people: managers and Admins see usage and an action log, never content.
+
+    def connection_audit(self, user_ids=None, since=None, limit: int = 200) -> list:
+        """Connection calls from the hub audit, newest first: [{ts, user_id, connection, connector, label, tool, level,
+        kind, ok, args_keys}]. `user_ids` a list of account ids ("owner" for the owner; None for all), `since` epoch
+        seconds or an ISO time, `limit` 1 to 1000. Never the arguments' values, the error text or the result.
+        Only for a bundled plugin or a plugin of an installed pack."""
+        if self.source not in ("bundled", "pack"):
+            raise PermissionError("only a bundled plugin or a plugin of an installed pack may read the action log")
+        import account_activity
+        return account_activity.connection_audit(user_ids, since, limit)
+
+    def usage_for(self, user_ids=None, days: int = 7) -> dict:
+        """Per account per day model calls, tokens and cost over the last `days` days (1 to 90), with `last_used`:
+        {"from", "to", "accounts": {id: {"days": {day: {...}}, "total": {...}, "last_used"}}}. `cost_usd` is Javis's
+        estimate from its price table (`estimated`) for API models and 0 for subscription plans (`plan_turns`).
+        Only for a bundled plugin or a plugin of an installed pack."""
+        if self.source not in ("bundled", "pack"):
+            raise PermissionError("only a bundled plugin or a plugin of an installed pack may read usage")
+        import account_activity
+        return account_activity.usage_for(user_ids, days)
+
+    def register_permission_provider(self, provider: Callable, kinds=None) -> None:
         """Answer "may this account do this" for accounts that are not the owner (access.py).
 
         provider(question: dict) -> bool. The question holds `version`, `user_id`, `via`, `need` ("admin", "member"
         or "plugin") and what is being asked about (`kind`, `method`, `path`...). Only an answer of exactly True
         allows; an error counts as no. The owner is never asked, and nothing public is asked about.
+
+        `kinds` (optional, a list of names, or one name) declares which of the newer question kinds
+        (access.DECLARED_KINDS: "inbox", "background", "share", "spend") the provider answers. A newer kind it does
+        not declare is not put to it: the core answers that kind's fallback (access.FALLBACKS), which keeps what
+        accounts could do before. Older kinds are always asked, declared or not. List the kinds by name; never pass
+        access.DECLARED_KINDS itself, or a later core's new kinds would be declared for a provider that cannot answer
+        them. The spend question wants a number (USD a day; 1 is one dollar) or True (no limit) rather than a yes; see
+        access.spend_limit. A pack that must also load on a core without `kinds` calls it as
+        `try: ctx.register_permission_provider(fn, kinds=[...])` / `except TypeError: ctx.register_permission_provider(fn)`.
 
         One plugin holds this at a time, and only a plugin that ships with Javis or came in an installed pack: a
         plugin folder inside a brain can be written by a model, so it may not decide who is allowed. The provider is
@@ -624,13 +657,15 @@ class PluginContext:
         if self.source not in ("bundled", "pack"):
             raise PermissionError("only a bundled plugin or a plugin of an installed pack may answer permission questions")
         import access
-        access.set_provider(provider, self.slug)
+        access.set_provider(provider, self.slug, kinds)
         _PROVIDER_PLUGINS.add(self.slug)
         self.on_unload(lambda: access.clear_provider(self.slug))
 
     def accounts(self):
         """The account store (accounts.py), for the plugin that manages who else may use this Javis: `listed`, `get`,
-        `create`, `rename`, `set_password`, `set_status`, `remove`, and the names `ACTIVE`, `LOCKED`, `AccountError`.
+        `create`, `rename`, `set_password`, `set_status`, `remove`, `set_temporary_password`, `must_change_password`,
+        and the names `ACTIVE`, `LOCKED`, `AccountError`. Prefer `ctx.set_temporary_password` (it also takes back the
+        account's invite links and logs it) and `ctx.create_invite` for a person's way in.
         Javis only keeps the accounts and signs them in; what each may do is the permission provider's answer.
 
         Only for a plugin that ships with Javis or came in an installed pack, for the reason given in
@@ -639,6 +674,99 @@ class PluginContext:
             raise PermissionError("only a bundled plugin or a plugin of an installed pack may manage accounts")
         import accounts
         return accounts
+
+    def own_sub_brains(self):
+        """Own Sub Brains of accounts (own_sub_brain.py, 2026-12-18), for the plugin that manages people: `create`,
+        `find`, `release`, `release_account`, `owner_of`, and `OwnSubBrainError`. An account opens and writes its own
+        Sub Brain without the permission provider being asked.
+
+        Only for a plugin that ships with Javis or came in an installed pack, as `accounts`."""
+        if self.source not in ("bundled", "pack"):
+            raise PermissionError("only a bundled plugin or a plugin of an installed pack may manage Sub Brains")
+        import own_sub_brain
+        return own_sub_brain
+
+    # ---- an account's way in (2026-12-20, Javis Business v4; invites.py) ----
+    # The core owns the security-sensitive part: the token, its hash, expiry and one use, the temporary-password hold.
+    # The plugin decides who may ask for these (the owner now, managers and Admins later) before it calls them.
+
+    def _account_manager(self, what: str):
+        if self.source not in ("bundled", "pack"):
+            raise PermissionError(f"only a bundled plugin or a plugin of an installed pack may {what}")
+
+    def create_invite(self, account_id: str, reset: bool = False, deliver: Optional[str] = None) -> dict:
+        """A one-time link for an account to set its own password: {"url_path": "/invite#<token>", "expires": epoch
+        seconds, "reset": bool}. Show the link once and do not store it: the token is in `url_path` only, in its
+        fragment, so browsers never send it to the server (prefix it with the address people open Javis at). Valid 7
+        days.
+
+        Without `reset` the account must have no password yet (one made with `ctx.accounts().create(id, name)`). With
+        `reset=True` the account's password and sessions end now, and the link sets a new one. A newer link replaces
+        the account's earlier one. Raises invites.InviteError (`code`: unknown, locked, has_password,
+        owner_has_no_password). Only for a bundled plugin or a plugin of an installed pack.
+
+        `deliver="linked_chat"` (C11): the core sends the full link to the account's own linked Telegram or Zalo chat
+        (`linked_chats`) and the plugin never sees it. Sent: {"delivered": "telegram" | "zalo", "expires", "reset"},
+        no `url_path`. Not sent: {"delivered": "", "reason": "no_linked_chat" | "no_public_address" | "send_failed"}
+        and nothing changed (no link made, the password of a reset kept, the earlier link still working); the link is
+        never handed back instead. With a reset the password and sessions end only once the link was sent.
+
+        With `deliver` this call BLOCKS on the network (up to 15 seconds per chat it tries). From a sync HTTP route
+        handler that is fine (it runs in a worker thread). From async code, and from a tool handler (sync tool handlers
+        run on the event loop), call it as `await asyncio.to_thread(ctx.create_invite, id, reset, "linked_chat")`."""
+        self._account_manager("make invite links")
+        if deliver not in (None, "", "linked_chat"):
+            raise ValueError("deliver must be None or 'linked_chat'")
+        if deliver:
+            import invite_delivery
+            return invite_delivery.deliver(account_id, reset=bool(reset), source=f"plugin:{self.slug}")
+        import invites
+        return invites.create(account_id, reset=bool(reset), source=f"plugin:{self.slug}")
+
+    def linked_chats(self, account_id: str) -> list:
+        """The channels `create_invite(..., deliver="linked_chat")` would send to for this account, best first:
+        [{"channel": "telegram" | "zalo", "label"}]. Only the account's own private chats with the owner's bots that
+        still speak for it (not on the owner's list, the channel still allowed for the account, the bot switched on).
+        No chat ids or names. Empty when there is none."""
+        self._account_manager("read linked chats")
+        import invite_delivery
+        return invite_delivery.linked_chats(account_id)
+
+    def notify_account(self, account_id: str, title: str, text: str, level: str = "info") -> dict:
+        """A notice in one account's own bell, never the owner's: `title` and `text` already in that person's
+        language, `level` "info", "important" or "urgent". Returns the bell item. Raises ValueError for the owner, an
+        unknown account, another level or an empty text."""
+        self._account_manager("leave notices for accounts")
+        import invite_delivery
+        return invite_delivery.notify_account(account_id, title, text, level=level, source=self.slug)
+
+    def revoke_invites(self, account_id: str) -> int:
+        """Take back every invite link of an account. Returns how many there were."""
+        self._account_manager("take back invite links")
+        import invites
+        return invites.revoke(account_id, source=f"plugin:{self.slug}")
+
+    def invite_status(self, account_id: str):
+        """The account's live invite link without its token, {"created", "expires", "reset"}, or None."""
+        self._account_manager("read invite links")
+        import invites
+        return invites.pending(account_id)
+
+    def set_temporary_password(self, account_id: str, password: str) -> dict:
+        """Give an account a one-time password (at least 8 characters). Its sessions end; at its next sign-in it can do
+        nothing but set its own password (`must_change_password` in `ctx.accounts().get(id)` until then). Its invite
+        links stop working. Returns the account as `ctx.accounts().get` does. Raises accounts.AccountError."""
+        self._account_manager("set temporary passwords")
+        import accounts
+        import invites
+        out = accounts.set_temporary_password(account_id, password)
+        invites.revoke(out["id"], why="a temporary password was set", source=f"plugin:{self.slug}")
+        try:
+            import security_log
+            security_log.record("temporary_password_set", user=out["id"], source=f"plugin:{self.slug}")
+        except Exception as e:  # noqa: BLE001 - a log line never undoes the change
+            print(f"[plugins] temporary password log: {type(e).__name__}: {e}", file=sys.stderr)
+        return out
 
     def register_well_known(self, name: str, handler: Callable) -> None:
         """Phục vụ `GET /.well-known/<name>` và `/.well-known/<name>/<phần sau>` (ví dụ metadata
@@ -1222,8 +1350,22 @@ def _make_call(tool: dict, ctx: PluginContext, mode: str):
         # A turn of an account that is not the owner calls no plugin tool yet: what plugins create (reminders, loops,
         # team jobs) does not record who made it and would later run with the owner's reach. Checked at the call,
         # because an engine can wire plugin tools in-process without the hub's list.
+        # C6 (2026-12-20): the two customer inbox tools of the bundled inbox-reply plugin. They create nothing that runs
+        # later, and the plugin asks per call what the account may see and answer (account_inbox.py).
+        # C7 (2026-12-20): the background tools of the bundled javis-task and javis-schedule plugins, for an account whose
+        # provider grants background work: what they create records the account and every run is stamped with it
+        # (account_background.py); the plugin asks per call what the account may create.
+        # A look-alike name from another plugin stays refused.
         import identity
-        if identity.turn_account(turn_context.current()):
+        import account_inbox
+        import account_background
+        who = identity.turn_account(turn_context.current())
+        slug, source = getattr(ctx, "slug", ""), getattr(ctx, "source", "")
+        opened = bool(who) and who != identity.NO_ACCOUNT and account_inbox.is_tool_of_plugin(name, slug, source)
+        if who and who != identity.NO_ACCOUNT and not opened and account_background.is_tool_of_plugin(name, slug, source):
+            import asyncio
+            opened = await asyncio.to_thread(account_background.may_create_any, who)
+        if who and not opened:
             return "ERROR: " + localefmt.chu(
                 f"Tài khoản của bạn chưa dùng được công cụ '{name}'. Nhờ chủ máy làm việc này.",
                 f"Your account cannot use the tool '{name}' yet. Ask the owner to do this.")
@@ -1361,6 +1503,8 @@ def plugin_tools(mode: str = "full", vault_root: Optional[str] = None, *,
     mode: mức quyền lượt chạy. vault_root: brain để ctx của plugin biết đang ở đâu.
     scope_vault=False: KHÔNG nạp plugin riêng-của-vault (chỉ bundled + global) nhưng ctx VẪN
     thấy vault_root. Tách hai nghĩa vì trước đây một chữ None gánh cả hai, làm ctx mù brain."""
+    # Plugin registrations are shared. Choose the translation when building the language-specific tool list.
+    import localefmt
     ent = _load_all(vault_root, scope_vault)
     tools: List[dict] = []
     route: Dict[str, dict] = {}
@@ -1380,7 +1524,7 @@ def plugin_tools(mode: str = "full", vault_root: Optional[str] = None, *,
                     print(f"[plugins] visible_fn của '{fn}' lỗi: {type(e).__name__}: {e}", file=sys.stderr)
                     continue
             seen.add(fn)
-            desc = t["description"]
+            desc = localefmt.reply_text(t["description"], t.get("description_en"))
             if lp.source == "vault":
                 desc = f"[plugin {lp.slug}] {desc}"
             # `namespace` + `label` + `group_desc`: để hub xếp tool của MỖI plugin thành một

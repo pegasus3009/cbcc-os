@@ -5,7 +5,9 @@ module holds every OTHER account, in `.accounts.json` next to the settings. An i
 the owner, and nothing in it behaves differently.
 
 What Javis itself knows about an account is small on purpose: an id (also the sign-in name), a display name, a
-password hash, and whether it is active or locked. What the account may do is not here: a route asks `access.py`,
+password hash, whether it is active or locked, the name of its own profile picture in the avatar store
+(`avatar`, 2026-12-20, set through profile_picture.py), and whether its password is a temporary one it must replace at
+its first sign-in (`must_change_password`, 2026-12-20, Javis Business v4). What the account may do is not here: a route asks `access.py`,
 which asks the permission provider a plugin installed. With no provider every such account is refused everything.
 
 Rules this module holds:
@@ -17,12 +19,16 @@ Rules this module holds:
   on the machine in as the owner would hand them every account's data.
 - Locking or removing an account ends its sessions at once and its API tokens stop being accepted
   (`config.session_user`, `config.verify_api_token` ask `usable`), and its running chat turns are stopped
-  (`on_closed`). A lock keeps its data. A removal detaches or deletes everything keyed by its id
-  (`_forget_everywhere`), because the id can be taken again.
+  (`on_closed`). A lock keeps its data, its own Sub Brain included. A removal detaches or deletes everything keyed by
+  its id (`_forget_everywhere`), because the id can be taken again; its own Sub Brain stays, private to the owner.
 - The file is private to the server user and holds no secret that can be read back, only password hashes. It is
   still a credential file: `secret_guard` keeps engines away from it, and git and the Docker image leave it out.
 - A file that is there but cannot be read is not "no accounts". Nobody in it can sign in, sign-in stays required,
   and nothing is written over it: the records still in it are the owner's to recover.
+- A temporary password (`set_temporary_password`, or `set_password(..., must_change=True)`) is one somebody else
+  chose, so somebody else knows it. While the flag is set the account's requests are held to setting its own password
+  (main._auth_guard); `change_own_password` clears it. An invite link (invites.py) is the other way in: the account has
+  no password until the person sets one through the link, and nobody else ever sees it.
 """
 import json
 import os
@@ -53,8 +59,9 @@ _CLOSED_LISTENERS: list = []
 
 class AccountError(ValueError):
     """`code` says what was refused; the caller words it for the screen. One of: bad_id, taken, unknown,
-    owner_has_no_password, weak_password, bad_status, unreadable (the store file is there but cannot be read, so
-    nothing is written over it)."""
+    owner_has_no_password, weak_password, bad_status, bad_avatar, unreadable (the store file is there but cannot be read, so
+    nothing is written over it), wrong_password (change_own_password: the current password is not right),
+    same_password (the new password is the temporary one again)."""
 
     def __init__(self, code: str):
         super().__init__(code)
@@ -123,9 +130,21 @@ def _load() -> tuple:
             "password_hash": str(rec.get("password_hash") or ""),
             "salt": str(rec.get("salt") or ""),
             "created": float(rec.get("created") or 0),
+            "default_language": "en" if rec.get("default_language") == "en" else "",
             "password_changed": float(rec.get("password_changed") or 0),
+            # Only a name of the form the avatar store gives (profile_picture.py); anything else in the file reads as
+            # no picture, and the file is checked again before it is served.
+            "avatar": _avatar_name(rec.get("avatar")),
+            # A temporary password somebody else chose (2026-12-20). Only meaningful with a password; anything but
+            # exactly true reads as not set.
+            "must_change_password": rec.get("must_change_password") is True and bool(rec.get("password_hash")),
         }
     return out, True
+
+
+def _avatar_name(value) -> str:
+    import avatar_upload
+    return value if isinstance(value, str) and avatar_upload.well_formed(value) else ""
 
 
 _STORE = kept.Value(lambda: _load(), key=lambda: str(path()), name=".accounts.json")
@@ -168,7 +187,8 @@ def _write(records: dict) -> None:
 
 def _public(rec: dict) -> dict:
     return {"id": rec["id"], "name": rec["name"], "status": rec["status"], "created": rec["created"],
-            "has_password": bool(rec["password_hash"])}
+            "has_password": bool(rec["password_hash"]), "avatar": rec.get("avatar") or "",
+            "must_change_password": bool(rec.get("must_change_password"))}
 
 
 def listed() -> list:
@@ -181,14 +201,38 @@ def get(user_id):
     return _public(rec) if rec else None
 
 
+def default_language(user_id):
+    """Unmarked accounts keep their existing browser fallback on upgrade."""
+    return _all().get(identity.clean_user_id(user_id), {}).get("default_language", "")
+
+
 def count() -> int:
     return len(_all())
+
+
+def readable() -> bool:
+    """False when the store file is there but cannot be read (nothing about its accounts is known then)."""
+    return _readable()
 
 
 def exist() -> bool:
     """True when the install has an account besides the owner's. Sign-in is then always required
     (`config.require_login`). A store that is there but cannot be read counts as having one."""
     return bool(_all()) or not _readable()
+
+
+def must_change_password(user_id) -> bool:
+    """True while this account signs in with a temporary password somebody else chose: until it sets its own, its
+    requests are held to doing that (main._auth_guard). Never true for the owner."""
+    rec = _all().get(identity.clean_user_id(user_id))
+    return bool(rec and rec.get("must_change_password"))
+
+
+def since(user_id) -> float:
+    """When this account record was made (`created`), 0 when there is none. An invite link is bound to it, so a link
+    made for an id that was removed and given out again does not open the new account (invites.py)."""
+    rec = _all().get(identity.clean_user_id(user_id))
+    return float(rec["created"]) if rec else 0.0
 
 
 def usable(user_id) -> bool:
@@ -211,8 +255,9 @@ def _checked_password(password) -> str:
     return password
 
 
-def create(user_id, name="", password="") -> dict:
-    """Add an account. With no password it exists but cannot sign in until `set_password`."""
+def create(user_id, name="", password="", must_change=False) -> dict:
+    """Add an account. With no password it exists but cannot sign in until `set_password` (or an invite link,
+    invites.py). `must_change`: the password given is a temporary one, to be replaced at the first sign-in."""
     with _lock:
         clean = identity.clean_user_id(user_id)
         if (not clean or clean == identity.OWNER_ID or clean != str(user_id or "").strip().lower()
@@ -224,13 +269,18 @@ def create(user_id, name="", password="") -> dict:
         if clean in records or clean == _owner_name():
             raise AccountError("taken")
         rec = {"id": clean, "name": str(name or "").strip()[:_NAME_MAX] or clean, "status": ACTIVE,
-               "password_hash": "", "salt": "", "created": time.time(), "password_changed": 0.0}
+               "password_hash": "", "salt": "", "created": time.time(), "password_changed": 0.0,
+               "default_language": "en", "avatar": ""}
         if str(password or ""):
             rec["password_hash"], rec["salt"] = cfgmod.hash_password(_checked_password(password))
             rec["password_changed"] = rec["created"]
+            rec["must_change_password"] = bool(must_change)
         records[clean] = rec
         _write(records)
     # Leftovers of an account of the same name removed before 0.756 (or by hand): the new one starts with nothing.
+    # Outside the lock, after the record is written. This also closes any own Sub Brain key still naming this id
+    # (own_sub_brain.release_account, a step of _forget_everywhere), say one a restored backup brought back: it stays
+    # private to the owner and the new account never owns it.
     _forget_everywhere(clean)
     return _public(rec)
 
@@ -252,13 +302,79 @@ def rename(user_id, name) -> dict:
     return _change(user_id, lambda rec: rec.update(name=str(name or "").strip()[:_NAME_MAX] or rec["id"]))
 
 
-def set_password(user_id, password) -> dict:
-    """A new password ends the account's sessions: whoever knew the old one is out."""
+def set_avatar(user_id, name) -> dict:
+    """Set the account's own profile picture to `name`, a picture already in the people folder of the avatar store
+    (avatar_upload.person_save), or clear it with "" / None. A name that folder does not hold is refused
+    (AccountError "bad_avatar")."""
+    import avatar_upload
+    name = str(name or "")
+    if name and not avatar_upload.person_ok(name):
+        raise AccountError("bad_avatar")
+    return _change(user_id, lambda rec: rec.update(avatar=name))
+
+
+def set_password(user_id, password, must_change=False) -> dict:
+    """A new password ends the account's sessions: whoever knew the old one is out. `must_change`: it is a temporary
+    password somebody else chose, which the account must replace at its next sign-in; without it the flag is cleared."""
     password = _checked_password(password)
 
     def edit(rec):
         rec["password_hash"], rec["salt"] = cfgmod.hash_password(password)
         rec["password_changed"] = time.time()
+        rec["must_change_password"] = bool(must_change)
+
+    out = _change(user_id, edit)
+    cfgmod.drop_user_sessions(out["id"])
+    return out
+
+
+def set_temporary_password(user_id, password) -> dict:
+    """A one-time password somebody else chose (2026-12-20). The account signs in with it once and is then held to
+    setting its own (`change_own_password`); its sessions end now."""
+    return set_password(user_id, password, must_change=True)
+
+
+def _password_matches(rec, password) -> bool:
+    """The stored password check of `sign_in`: always two runs, exact and cleaned, whatever the outcome."""
+    known = bool(rec and rec["password_hash"] and cfgmod.clean_password(password))
+    salt, stored = (rec["salt"], rec["password_hash"]) if known else (_DECOY_SALT, "")
+    ok = False
+    for cand in (str(password or "x"), cfgmod.clean_password(password) or "x"):
+        h, _ = cfgmod.hash_password(cand, salt)
+        ok = (known and secrets.compare_digest(h, stored)) or ok
+    return known and ok
+
+
+def change_own_password(user_id, current, password) -> dict:
+    """The account sets its own password (2026-12-20): `current` must be its password now (the temporary one, for a
+    first sign-in), `password` passes the same length rule as every password, and a temporary password may not be
+    kept as one's own. Clears `must_change_password` and ends EVERY session of the account: the caller gives the device
+    that asked a fresh one. AccountError: unknown, wrong_password, weak_password, same_password."""
+    new = _checked_password(password)
+    with _lock:
+        rec = _all().get(identity.clean_user_id(user_id))
+        if not rec or not _password_matches(rec, current):
+            raise AccountError("wrong_password" if rec else "unknown")
+        if rec.get("must_change_password") and new == cfgmod.clean_password(current):
+            raise AccountError("same_password")
+
+        def edit(r):
+            r["password_hash"], r["salt"] = cfgmod.hash_password(new)
+            r["password_changed"] = time.time()
+            r["must_change_password"] = False
+
+        out = _change(rec["id"], edit)
+    cfgmod.drop_user_sessions(out["id"])
+    return out
+
+
+def clear_password(user_id) -> dict:
+    """Take the account's password away (a reset by invite link, invites.py): it cannot sign in until the person sets
+    a new one through the link. Its sessions end now."""
+    def edit(rec):
+        rec["password_hash"], rec["salt"] = "", ""
+        rec["password_changed"] = time.time()
+        rec["must_change_password"] = False
 
     out = _change(user_id, edit)
     cfgmod.drop_user_sessions(out["id"])
@@ -295,8 +411,10 @@ def _forget_everywhere(clean) -> None:
     """Everything else keyed by a removed account's id (2026-12-17). Ids are sign-in names and can be reused, so
     without this a new account with the same name would inherit the old one's teams, chats, jobs, links, bell, uploads
     and the record of its engine grants. Its team rows turn "removed"; its chats, jobs and links move to a
-    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted. Each step
-    stands alone: one store that fails never stops the others."""
+    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted; its own
+    Sub Brains are closed: they stay, private to the owner, until the owner hands them out
+    (own_sub_brain.release_account, 2026-12-20). Each step stands alone: one store
+    that fails never stops the others."""
     gone = REMOVED_PREFIX + secrets.token_hex(6)
     state = cfgmod.STATE_DIR
 
@@ -339,7 +457,19 @@ def _forget_everywhere(clean) -> None:
         import engine_grants
         engine_grants.forget(clean)
 
-    for step in (team_rows, chats, jobs, links, bell, uploads, grants):
+    def sub_brains():
+        # Its own Sub Brains stay on disk, private to the owner until the owner hands them out (2026-12-20,
+        # own_sub_brain.py).
+        import own_sub_brain
+        own_sub_brain.release_account(clean)
+
+    def invite_links():
+        # Links made for the id before (2026-12-20). They are bound to the old record's `created` too, so this only
+        # tidies the store.
+        import invites
+        invites.revoke(clean, why="account removed")
+
+    for step in (team_rows, chats, jobs, links, bell, uploads, grants, sub_brains, invite_links):
         try:
             step()
         except Exception as e:  # noqa: BLE001 - the account is gone either way
@@ -354,6 +484,7 @@ def remove(user_id) -> bool:
         clean = identity.clean_user_id(user_id)
         if clean not in records:
             return False
+        picture = records[clean].get("avatar") or ""
         del records[clean]
         _write(records)
     cfgmod.drop_user_sessions(clean)
@@ -369,6 +500,12 @@ def remove(user_id) -> bool:
         print(f"[accounts] channel links of {clean}: {type(e).__name__}: {e}", file=sys.stderr)
     _closed(clean)
     _forget_everywhere(clean)
+    if picture:
+        try:
+            import profile_picture
+            profile_picture.drop_if_unused(picture)   # its own profile picture, unless someone else uses the same one
+        except Exception as e:  # noqa: BLE001
+            print(f"[accounts] picture of {clean}: {type(e).__name__}: {e}", file=sys.stderr)
     return True
 
 
@@ -379,15 +516,11 @@ _DECOY_SALT = secrets.token_hex(16)
 
 def sign_in(name, password) -> str:
     """The id of the active account this name and password open, else "". Names are not secrets: case and
-    surrounding spaces are ignored, as for the owner."""
+    surrounding spaces are ignored, as for the owner. Whether that account must replace a temporary password first is
+    `must_change_password` (the sign-in route reports it)."""
     typed = str(name or "").strip().casefold()
     rec = _all().get(identity.clean_user_id(typed)) if typed else None
-    known = bool(rec and rec["password_hash"] and cfgmod.clean_password(password))
-    salt, stored = (rec["salt"], rec["password_hash"]) if known else (_DECOY_SALT, "")
-    ok = False
     # Always two runs, the password as typed and as cleaned, whether or not the name is an account: the time the
     # form takes must not say which names exist.
-    for cand in (str(password or "x"), cfgmod.clean_password(password) or "x"):
-        h, _ = cfgmod.hash_password(cand, salt)
-        ok = (known and secrets.compare_digest(h, stored)) or ok
-    return rec["id"] if known and ok and rec["status"] == ACTIVE else ""
+    ok = _password_matches(rec, password)
+    return rec["id"] if ok and rec["status"] == ACTIVE else ""

@@ -28,6 +28,7 @@ from urllib.parse import quote, unquote
 from fastapi.responses import JSONResponse, Response
 
 import access
+import account_inbox
 import brain_scope
 import chatbot_doc_tools
 import coding_files
@@ -260,7 +261,24 @@ OWNER_ONLY_TOOLS = frozenset({"javis_reply_policy", "javis_reply_policy_tune", "
                               "inbox_find", "inbox_reply",
                               # 2026-11-05 audit: adds an MCP server to the store EVERY brain shares and dials it
                               # at once. A customer must never plant a server in the owner's tool list.
-                              "javis_add_mcp"})
+                              "javis_add_mcp",
+                              # 2026-12-21: lists and reads workflow runs (their steps and outputs). A stranger
+                              # chatting with a bot must never read the owner's runs. Accounts were already refused.
+                              "javis_workflow"})
+
+# C6 (2026-12-20): of OWNER_ONLY_TOOLS, the ones an account that is not the owner may still get in its own turn: the
+# customer inbox tools, scoped per call to the channel accounts its permission provider granted (account_inbox.py).
+# A customer bot never gets them.
+ACCOUNT_OPEN_TOOLS = account_inbox.TOOLS
+
+
+def hidden_tools(account: str = "") -> frozenset:
+    """The owner-only tools to take out of a list: all of OWNER_ONLY_TOOLS for a customer bot (no account), all but
+    ACCOUNT_OPEN_TOOLS for the turn of an account that is not the owner (`identity.turn_account`). A turn stamped with
+    nobody gets nothing more than a bot."""
+    if account and account != identity.NO_ACCOUNT:
+        return OWNER_ONLY_TOOLS - ACCOUNT_OPEN_TOOLS
+    return OWNER_ONLY_TOOLS
 
 
 # ============================================================
@@ -1423,6 +1441,35 @@ def _ghi_vung_bao_ve(p, vault_root, workspace_root, mode, for_bot=False) -> str:
             "drafts/) hoặc đưa nội dung vào câu trả lời để chủ tự xem.")
 
 
+_EN_TOOL_DESCRIPTIONS = {
+    "javis_connections": (
+        "List connected data sources, MCP accounts, default accounts, permissions, availability and tools hidden "
+        "by permissions (tool_bi_an_do_quyen). Connections are shared across brains. For source=claude_account "
+        "use the native mcp__ tools directly. Check here before reporting a missing capability."),
+    "javis_read_file": (
+        "Read a vault-relative file or an absolute attachment path. Extract text from PDF, Word or Excel "
+        "(all sheets, formula values and errors). Read long files in numbered chunks with offset and limit."),
+    "javis_list_dir": "List vault files and folders. Leave path blank for the vault root.",
+    "javis_write_file": "Create or overwrite a note, report or draft in the vault. No external actions.",
+    "javis_edit_file": (
+        "Edit an existing file. Copy a unique old_string verbatim and supply new_string. Prefer this for small "
+        "edits. Set replace_all=true for every match. Returns a diff."),
+    "javis_search_files": (
+        "Search content by regex or files by glob or partial name. Path defaults to the workspace or brain root. "
+        "Use file_glob to filter and context for surrounding lines."),
+    "javis_web_search": "Search current web results with titles, URLs and excerpts. Use javis_web_fetch to read more.",
+    "javis_web_fetch": "Read a web page or PDF as Markdown. Continue with offset. Use javis_login for protected pages.",
+    "javis_run_command": (
+        "Run one command for tests, lint or read-only Git in this workspace. No shell syntax, use separate calls. "
+        "Returns exit code and trimmed output."),
+    "javis_terminal": (
+        "Run bash in the workspace with persistent directory and exports. Use background=true for servers and "
+        "monitor with javis_process. Timeout defaults to 180 seconds, over 600 runs in background. workdir is "
+        "per command. Javis takes a recovery snapshot before changes."),
+    "javis_process": "Manage javis_terminal jobs: list, poll, log (offset/limit, last 200 lines), wait (up to 600s), kill.",
+}
+
+
 def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang="", staging=False,
                    bo_qua=None, workspace_root=None, coding_ctx_cua_phien=None, for_bot=False):
     """(tools_spec, route) các tool nội bộ cho engine API. Claude/Codex có tool file native
@@ -1439,6 +1486,7 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
     coding_ctx_cua_phien: `CodingToolContext` của phiên. Có nó VÀ có workspace_root thì hub
     cấp thêm `javis_run_command`. Thiếu một trong hai thì tool đó không tồn tại - phiên chat
     thường không được thấy tool chạy lệnh."""
+    import lang_registry
     tools, route = [], {}
     # Phiên Coding nào đang dùng nhóm tool này (0.256.0). Rỗng ở chat thường. Dùng cho sổ "đã
     # đọc" (chặn ghi đè file chưa đọc) và mốc khôi phục trước thao tác thay đổi.
@@ -1489,6 +1537,9 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
             pass
 
     def add(name, description, props, required, call, effect="read"):
+        if name in _EN_TOOL_DESCRIPTIONS:
+            description = lang_registry.chon_ban_dich(lang or lang_registry.MAC_DINH, {
+                "vi": description, "en": _EN_TOOL_DESCRIPTIONS[name]})
         tools.append({"fn": name, "server": "javis", "name": name, "description": description,
                       "schema": {"type": "object", "properties": props, "required": required}})
         route[name] = {
@@ -1863,7 +1914,7 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
 
     add("javis_web_search", "Tìm trên web (tin mới, giá cả, tài liệu, bất cứ thứ gì cần thông tin hiện tại). "
         "Trả danh sách tiêu đề, địa chỉ, đoạn trích; đọc kỹ trang nào thì gọi javis_web_fetch.",
-        {"query": {"type": "string"}, "limit": {"type": "integer", "description": "số kết quả, mặc định 5"}},
+        {"query": {"type": "string"}, "limit": {"type": "integer", "description": "Result count, default 5"}},
         ["query"], _web_search)
     add("javis_web_fetch", "Đọc một trang web hoặc file PDF theo url, trả nội dung dạng chữ (markdown). Trang "
         "dài thì gọi lại với offset để đọc tiếp. Trang cần đăng nhập thì dùng javis_login.",
@@ -1918,7 +1969,7 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
             "KHÔNG qua shell: '&&', ';', '|', '$(...)' đều không có tác dụng, tách thành "
             "nhiều lời gọi. Trả về mã thoát rồi tới output đã cắt bớt.",
             {"command": {"type": "string"},
-             "cwd": {"type": "string", "description": "thư mục con, mặc định gốc thư mục làm việc"},
+             "cwd": {"type": "string", "description": "Subdirectory, default workspace root"},
              "timeout_s": {"type": "number"}},
             ["command"], _lenh, effect="full")
 
@@ -2852,10 +2903,28 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         # An account that is not the owner gets no plugin tool yet: reminders, loops, team jobs and the like do not
         # record who made them, so their later runs would act with the owner's reach. The confined chat of such an
         # account opens the ones that are safe for it (plugins_host also refuses the call itself).
-        if include_plugins and not who:
+        # C6 (2026-12-20): the customer inbox tools, for an account that holds the inbox of at least one channel account
+        # (account_inbox.py). C7 (2026-12-20): the background tools (account_background.TOOLS), for an account whose
+        # provider grants background work. The plugins check again at every call.
+        account_tools = None
+        if include_plugins and who and who != identity.NO_ACCOUNT:
+            import account_background
+            account_tools = frozenset()
+            if await asyncio.to_thread(lambda: bool(account_inbox.levels(who))):
+                account_tools |= ACCOUNT_OPEN_TOOLS
+            if await asyncio.to_thread(account_background.may_create_any, who):
+                account_tools |= account_background.TOOLS
+        if include_plugins and (not who or account_tools):
             p_tools, p_route = await asyncio.to_thread(plugins_host.plugin_tools, mode, vault_root)
             for t in p_tools:
                 fn = t["fn"]
+                if account_tools is not None and not (
+                        fn in account_tools and p_route[fn].get("source_id") in (
+                            f"{account_inbox.PLUGIN_SOURCE}:{account_inbox.PLUGIN_SLUG}"
+                            if fn in ACCOUNT_OPEN_TOOLS else None,
+                            f"{account_background.PLUGIN_SOURCE}:{account_background.TOOL_PLUGINS[fn]}"
+                            if fn in account_background.TOOLS else None)):
+                    continue
                 if fn in route:
                     print(f"[hub] plugin tool '{fn}' trùng tool đã có - bỏ qua", file=sys.stderr)
                     continue
@@ -2875,8 +2944,9 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     # Owner-only tools leave a bot's list BEFORE the lazy tier, or `javis_run_tool` would still dispatch them. The
     # same goes for an account that is not the owner.
     if for_bot or who:
-        tools_spec = [t for t in tools_spec if t.get("fn") not in OWNER_ONLY_TOOLS]
-        for fn in OWNER_ONLY_TOOLS:
+        hide = hidden_tools(who)
+        tools_spec = [t for t in tools_spec if t.get("fn") not in hide]
+        for fn in hide:
             route.pop(fn, None)
 
     # Snapshot ĐẦY ĐỦ trước lazy cho Capability Registry Phase 2. Registry chỉ dùng metadata;
@@ -3490,6 +3560,10 @@ async def _handle_one(msg, mode, include_plugins=True, include_ambient=False, va
     return _rpc_error(mid, -32601, f"method không hỗ trợ: {method}")
 
 
+# The hub levels from lightest to fullest, for capping a turn's level (handle_http).
+_MODE_RANK = {"suggest": 0, "auto": 1, "full": 2}
+
+
 async def handle_http(request):
     """POST /hub/mcp - auth bằng Bearer hub_token (KHÔNG dùng session dashboard)."""
     auth = request.headers.get("authorization") or ""
@@ -3550,7 +3624,13 @@ async def handle_http(request):
     # ALWAYS bind, even to None: this request must never inherit a turn from whatever context
     # the server happens to run it in.
     turn_key = own_key or request.headers.get(turn_context.HEADER.lower())
-    tok = turn_context.bind(turn_context.resolve_key(turn_key))
+    bound = turn_context.resolve_key(turn_key)
+    # C7 (2026-12-20): a turn that names its own hub level (an account's background run at its item's level) is never
+    # served above it, whatever header its engine's config carries.
+    cap = str((bound or {}).get("hub_mode") or "") if isinstance(bound, dict) else ""
+    if cap in _MODE_RANK and _MODE_RANK.get(mode, 99) > _MODE_RANK[cap]:
+        mode = cap
+    tok = turn_context.bind(bound)
     # The same key names this turn's record of repeated results (tool_result_reuse, CLI engines).
     reuse_tok = tool_result_reuse.HUB_TURN.set(tool_result_reuse.turn_id_for_key(turn_key))
     # CLI engines also load skills natively from `.claude/skills`; an improvement overlay served only
