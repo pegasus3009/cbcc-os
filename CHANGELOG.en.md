@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.766.0] - 2026-12-23
+### Added
+- **Listen to documents in chat.** With Voice Studio and VieNeu-TTS installed, ask Civi for a Vietnamese narration or a two-speaker discussion and download the MP3.
+
 ## [0.765.4] - 2026-12-20
 ### Fixed
 - **Zalo: the bot gets a file sent right after the call.** When called in a group to handle a file, the bot can take a file the same person sends just after the message.
