@@ -329,6 +329,33 @@ def provider_message(body_text) -> str:
     return msg.strip() + (f" ({kind})" if isinstance(kind, str) and kind.strip() else "")
 
 
+# What a provider says INSIDE a 200 stream when its servers are busy (ChatGPT's `response.failed`: "Our servers are
+# currently overloaded. Please try again later."). Narrow on purpose: a usage limit ("rate limit", "usage limit") is a
+# quota, handled by account rotation and the quota hop, and must not be retried in place.
+_STREAM_BUSY_PATTERNS = ("overloaded", "high demand", "at capacity", "over capacity", "temporarily unavailable",
+                         "server_error", "server error", "internal error", "service unavailable")
+
+
+def ev_stream_error(label: str, err) -> dict:
+    """Error event for a failure the provider reports inside an already-open stream (HTTP status was 200).
+
+    Before 2026-12-14 these were never marked temporary, so one "servers are currently overloaded" from ChatGPT ended
+    the whole turn at once, while the same message as an HTTP 503 was retried (field report: the inbox "A.I. reply"
+    button failing on a busy ChatGPT). Busy-server failures now carry `tam_thoi` like `ev_loi_http`, and
+    `thu_lai_khi_tam_thoi` runs the turn again while nothing has gone out yet."""
+    if isinstance(err, dict):
+        msg = str(err.get("message") or "").strip()
+        code = str(err.get("code") or err.get("type") or "").strip()
+    else:
+        msg, code = str(err or "").strip(), ""
+    ev = {"type": "error", "content": f"{label}: " + (msg or code or _c("lỗi", "error"))}
+    low = (msg + " " + code).lower()
+    if any(p in low for p in _STREAM_BUSY_PATTERNS):
+        ev["tam_thoi"] = True
+        ev["ma"] = 529 if any(p in low for p in ("overloaded", "high demand", "capacity")) else 503
+    return ev
+
+
 def _qua_tai(ev: dict) -> bool:
     """The provider is overloaded (503/529 or an "overloaded"/"high demand" body), not a broken request."""
     low = str(ev.get("content") or "").lower()
@@ -1154,9 +1181,9 @@ def _strip_thinking(conv) -> int:
 
 
 def _openai_is_reasoning(model):
-    """OpenAI: chỉ model o-series / gpt-5 nhận reasoning_effort (gpt-4o sẽ 400 nếu gửi)."""
+    """Only reasoning families receive reasoning_effort; GPT-4 rejects it."""
     m = (model or "").lower()
-    return m.startswith(("o1", "o3", "o4")) or "gpt-5" in m
+    return m.startswith(("o1", "o3", "o4")) or "gpt-5" in m or "gpt-6" in m
 
 
 def _groq_is_reasoning(model):
@@ -1605,9 +1632,9 @@ async def _anthropic_stream_once(api_key, model, messages, reasoning="off", fast
                                          "⚠️ The reply was cut off at max_tokens. Say 'continue' to let the model keep writing."),
                         "refusal": _c("⚠️ Model từ chối phản hồi (refusal).", "⚠️ The model refused to answer (refusal)."),
                     }
-                    yield {"type": "text", "content": "\n\n" + notes.get(stop_reason, _c(
+                    yield notice_event(NOTICE_CUT_OFF, "\n\n" + notes.get(stop_reason, _c(
                         f"⚠️ Stream kết thúc bất thường (stop_reason={stop_reason}).",
-                        f"⚠️ The stream ended abnormally (stop_reason={stop_reason})."))}
+                        f"⚠️ The stream ended abnormally (stop_reason={stop_reason}).")), detail=f"stop_reason={stop_reason}")
     except Exception as e:
         yield ev_loi_exc(_c(f"{label} lỗi", f"{label} error"), e)
 
@@ -1835,9 +1862,9 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
                             "content_filter": _c("⚠️ Phản hồi bị lọc do bộ lọc nội dung.",
                                                  "⚠️ The reply was blocked by the content filter."),
                         }
-                        yield {"type": "text", "content": "\n\n" + notes.get(finish, _c(
+                        yield notice_event(NOTICE_CUT_OFF, "\n\n" + notes.get(finish, _c(
                             f"⚠️ Stream kết thúc bất thường (finish_reason={finish}).",
-                            f"⚠️ The stream ended abnormally (finish_reason={finish})."))}
+                            f"⚠️ The stream ended abnormally (finish_reason={finish}).")), detail=f"finish_reason={finish}")
                     if usage:
                         yield {"type": "usage", "input": usage.get("prompt_tokens", 0), "output": usage.get("completion_tokens", 0)}
                     return  # success → thoát vòng retry
@@ -1970,8 +1997,7 @@ async def _openai_responses_stream_once(access_token, account_id, model, message
                         _observe_team_request(_request_usage(obj.get("response") or {}, usage_event_id))
                     elif et in ("response.failed", "error", "response.error"):
                         err = (obj.get("response") or {}).get("error") or obj.get("error") or {}
-                        msg = err.get("message") if isinstance(err, dict) else str(err)
-                        yield {"type": "error", "content": "ChatGPT: " + (msg or _c("lỗi", "error"))}
+                        yield ev_stream_error("ChatGPT", err)
                         return
                 if usage:
                     yield {"type": "usage", "input": usage.get("input_tokens", 0), "output": usage.get("output_tokens", 0)}
@@ -2271,11 +2297,16 @@ def _schedule_tool_allowed(messages, name, args):
     if name != "javis_schedule":
         return True
     op = str((args or {}).get("op") or "").strip().lower()
+    if op in ("notify", "update") and args.get("notify_agent"):
+        import agent_notices
+        return bool(agent_notices.request_text(_schedule_intent_text(messages, max_chars=1200), op == "update"))
     if op == "list":
+        import agent_notices
         return (
             _schedule_read_request(messages)
             or _schedule_create_request(messages)
             or _schedule_cancel_request(messages)
+            or bool(agent_notices.request_text(_schedule_intent_text(messages), update=True))
         )
     if op == "create":
         return _schedule_create_request(messages)
@@ -2718,7 +2749,7 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             if guard.ket():
                 if usage_in or usage_out:
                     yield {"type": "usage", "input": usage_in, "output": usage_out}
-                yield {"type": "text", "content": _loi_ket_vong()}
+                yield stuck_loop_notice(guard, _vong + 1, label)
                 return
             continue
         content = msg.get("content") or ""
@@ -2753,7 +2784,7 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
         else:
             yield {"type": "error", "content": _c(f"{label} trả về rỗng.", f"{label} returned nothing.")}
         return
-    yield {"type": "text", "content": _het_vong_msg()}
+    yield notice_event(NOTICE_ROUNDS_USED, _het_vong_msg())
 
 
 # ── Trần số vòng gọi tool của engine API (Claude Code/Codex tự quản vòng lặp của chúng) ──
@@ -2837,6 +2868,29 @@ async def chay_trong_phien_coding(tao_gen):
             pass
 
 
+# Engine notices that ride in the answer as text (issue #2481). The owner's chat shows them as they are; a customer
+# bot must never send one, so each carries a machine-readable `notice` field and the bot paths turn it into a failed
+# turn (`main._bot_doc_stream`). Read the field, never the wording.
+NOTICE_LOOP_STUCK = "loop_stuck"          # the loop guard stopped the turn (`_LapGuard`)
+NOTICE_ROUNDS_USED = "tool_rounds_used"   # the turn ran out of tool rounds (`_het_vong_msg`)
+NOTICE_CUT_OFF = "cut_off"                # the stream stopped early: max tokens, refusal, content filter
+
+
+def notice_event(kind: str, content: str, detail: str = "") -> dict:
+    """A notice as a text event: shown in the owner's chat, a failed turn for a customer bot."""
+    ev = {"type": "text", "content": content, "notice": kind}
+    if detail:
+        ev["detail"] = detail
+    return ev
+
+
+def stuck_loop_notice(guard, rounds: int, label: str) -> dict:
+    """The loop guard stopped a turn: logged with the repeated tool and the round, so the cause can be traced."""
+    detail = f"{guard.describe()}, round {rounds}"
+    print(f"[{label} loop guard] stopped the turn: {detail}", file=sys.stderr)
+    return notice_event(NOTICE_LOOP_STUCK, _loi_ket_vong(), detail=detail)
+
+
 def _het_vong_msg() -> str:
     """Chạm trần phải nói ĐƯỢC VIỆC CẦN LÀM. Bản cũ chỉ báo con số rồi im, người dùng không
     biết mình vừa mất gì hay chỉnh ở đâu."""
@@ -2891,6 +2945,7 @@ class _LapGuard:
         self.lap = 0
         self.tham_do = 0
         self._lich_su = []
+        self._names = []   # tool names of each round, for `describe`
 
     @staticmethod
     def _bam(ket_qua) -> str:
@@ -2916,6 +2971,8 @@ class _LapGuard:
         self._kq = kq if ket_qua is not None else None
         self._lich_su.append(sig + "|" + kq)
         del self._lich_su[:-12]
+        self._names.append(sorted({str(n) for n, _a in calls}))
+        del self._names[:-12]
 
     def _xoay_vong(self) -> bool:
         h = self._lich_su
@@ -2942,6 +2999,17 @@ class _LapGuard:
 
     def ket(self) -> bool:
         return self.lap >= self.DUNG or self.tham_do >= self.DUNG_THAM_DO or self._xoay_vong()
+
+    def describe(self) -> str:
+        """Which tool kept coming back and how, for the log (issue #2481)."""
+        if self.tham_do >= self.DUNG_THAM_DO:
+            how, rounds = f"polled {self.tham_do} times in a row", self._names[-1:]
+        elif self.lap >= self.DUNG:
+            how, rounds = f"same call {self.lap} times in a row", self._names[-1:]
+        else:
+            how, rounds = "the same cycle of calls", self._names[-3:]
+        names = sorted({n for r in rounds for n in r})
+        return f"{', '.join(names) or '?'} ({how})"
 
 
 def _loi_ket_vong() -> str:
@@ -3144,8 +3212,7 @@ async def _responses_with_mcp_account(access_token, account_id, model, messages,
                             usage_out += _u.get("output_tokens", 0) or 0
                         elif et in ("response.failed", "error", "response.error"):
                             err = (obj.get("response") or {}).get("error") or obj.get("error") or {}
-                            msg = err.get("message") if isinstance(err, dict) else str(err)
-                            yield {"type": "error", "content": "ChatGPT: " + (msg or _c("lỗi", "error"))}
+                            yield ev_stream_error("ChatGPT", err)
                             return
             except Exception as e:
                 yield ev_loi_exc(_c("ChatGPT lỗi", "ChatGPT error"), e)
@@ -3205,7 +3272,7 @@ async def _responses_with_mcp_account(access_token, account_id, model, messages,
                 if guard.ket():
                     if usage_in or usage_out:
                         yield {"type": "usage", "input": usage_in, "output": usage_out}
-                    yield {"type": "text", "content": _loi_ket_vong()}
+                    yield stuck_loop_notice(guard, _vong + 1, "ChatGPT")
                     return
                 continue
             text = ""
@@ -3223,7 +3290,7 @@ async def _responses_with_mcp_account(access_token, account_id, model, messages,
                 yield {"type": "error", "content": _c("ChatGPT trả về rỗng (backend Codex có thể chưa hỗ trợ tool).",
                                                       "ChatGPT returned nothing (the Codex backend may not support tools yet).")}
             return
-        yield {"type": "text", "content": _het_vong_msg()}
+        yield notice_event(NOTICE_ROUNDS_USED, _het_vong_msg())
 
 
 async def anthropic_compat_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools, mcp_route):
@@ -3373,7 +3440,7 @@ async def anthropic_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools
                 if guard.ket():
                     if usage_in or usage_out:
                         yield {"type": "usage", "input": usage_in, "output": usage_out}
-                    yield {"type": "text", "content": _loi_ket_vong()}
+                    yield stuck_loop_notice(guard, _vong + 1, label)
                     return
                 continue
             text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
@@ -3385,4 +3452,4 @@ async def anthropic_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools
                 yield {"type": "error", "content": _c(f"{label} trả về rỗng. Thử model khác trong Models.",
                                                       f"{label} returned nothing. Try another model in Models.")}
             return
-        yield {"type": "text", "content": _het_vong_msg()}
+        yield notice_event(NOTICE_ROUNDS_USED, _het_vong_msg())

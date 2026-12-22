@@ -277,10 +277,11 @@ Two hard safety rails on this path, which no parameter can change:
 
 Reminders run on the clock. A webhook runs on an **event**: a customer just filled the form on a landing page, just paid, or another app just has new data, and Javis starts at once instead of waiting for the next scheduled run.
 
-**Create a webhook:** from 0.204.0 webhooks have their own page: open the **Work** group in the sidebar, choose **Webhooks**, click **+ Add webhook**. Name it, pick a brain, then choose what runs:
+**Create a webhook:** from 0.204.0 webhooks have their own page: open the **Connections** group in the sidebar, choose **Webhook & API**, click **+ Add webhook**. Name it, pick a brain, then choose what runs:
 
 - **A workflow**: pick an existing workflow in the brain. The event data becomes the workflow's input.
 - **A written job**: write what to do, for example "Call the customer back within 5 minutes and log them in the CRM".
+- **Run a tool directly**: pick one tool Javis can call (Javis's own, a connection's, an enabled plugin's) and write its arguments as JSON. `{{payload}}` is the whole event, `{{payload.a.b}}` one field of it; Javis fills each value in its place, so text in the event cannot break the JSON. No AI is involved, so it runs in a second or two, spends no tokens and does not count against the AI runs per hour. Good for events with a fixed shape, such as an Uptime Kuma DOWN/UP alert sent to a Zalo group. Press **Try with sample data** to see the arguments filled from the last event (or from data you paste), then **Run it for real** to test the send.
 
 Pick the permission level as for a reminder (Read only, Can write files, Full access), then **Save**.
 
@@ -307,7 +308,7 @@ When a background run breaks (a Kanban job, a loop that paused itself, a Do it a
 
 The background model decides in text-only mode (no tools), but Javis keeps the hard rules: a sign-in or key error is never re-run, each incident is re-run at most once, and a retry that fails again sends exactly one message. With no model ready, Javis classifies by the error text.
 
-The **Incidents** tab of the Recurring jobs page lists open incidents (press **Done** to close one) and the last 24 hours of failures grouped by cause. To stop reporting to Javis Core, set `incidents.enabled` to `false` in the settings.
+The **Tasks** page lists open incidents and lets you close each one. The last 24 hours of failures grouped by cause, and the list of interface errors that browsers sent back, are in **Settings**, the **Updates** tab, under **Show system health** (from 0.723.0). To stop reporting to Javis Core, set `incidents.enabled` to `false` in the settings.
 
 **When Javis will not open:** run `python tools/sentinel.py` on the server. It only reads data, calls no model, and prints the failures grouped by cause; add `--json` for a machine-readable copy and `--out <folder>` to save a report (the folder must be outside Javis's data folder).
 

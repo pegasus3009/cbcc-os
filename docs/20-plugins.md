@@ -28,13 +28,13 @@ Ba thứ này hay bị lẫn. Phân biệt bằng câu hỏi "cái đang thiếu
 |---|---|---|
 | Javis chưa biết **cách làm** một loại việc theo chuẩn của bạn | **Skill** | Một file `SKILL.md` chứa hướng dẫn. Không chạy mã, chỉ dạy AI làm đúng quy trình. Xem [Skills](06-skills.md). |
 | Cần một **hành động thật** bằng Python (tính toán, biến đổi dữ liệu, gọi một API đơn giản, đọc/ghi file theo luật riêng) mà chưa có nguồn nào phủ | **Plugin** | Mã Python chạy thật, thêm tool/hook cho mọi engine. |
-| Cần **nguồn dữ liệu ngoài** đã có server sẵn (POS, quảng cáo, lịch, email, ghi chú...) | **Kết nối (MCP)** | Đấu server có sẵn ở trang Kết nối, không phải viết mã. Xem [Kết nối & số liệu kinh doanh](09-mcp-va-so-lieu.md). |
+| Cần **nguồn dữ liệu ngoài** đã có server sẵn (POS, quảng cáo, lịch, email, ghi chú...) | **Kết nối (MCP)** | Đấu server có sẵn ở trang Ứng dụng, không phải viết mã. Xem [Kết nối & số liệu kinh doanh](09-mcp-va-so-lieu.md). |
 
 Nói ngắn: skill là **tri thức cách làm**, plugin là **mã chạy thật**, MCP là **nguồn dữ liệu có sẵn**. Nếu việc bạn cần đã có MCP thì đừng viết plugin.
 
 ## Mở ở đâu trong Javis
 
-Mở dashboard (mặc định tại cổng 7777), nhìn thanh điều hướng bên trái, bấm nhóm **Năng lực** để mở ra, rồi bấm mục **Plugins**. Đầu trang hiện tiêu đề **Plugins** kèm dòng phụ "Tool/hook native cho mọi engine".
+Mở dashboard (mặc định tại cổng 7777), nhìn thanh điều hướng bên trái, bấm nhóm **Năng lực** để mở ra, rồi bấm mục **Plugins**. Trang mở thẳng vào danh sách plugin.
 
 Ngay dưới tiêu đề là ba khối giới thiệu:
 
@@ -119,17 +119,17 @@ Từng cái làm được gì:
 
 - **Giao việc Kanban**: giao một việc nền vào hàng đợi ngay từ chat (`op=add`) và xem việc đang chạy tới đâu (`op=list`). Có từ 0.17.1. Trước đó đường duy nhất để giao việc là `POST /kanban/task`, mà gọi được nó thì phải chạy được lệnh máy - nên chỉ Claude Code với Codex làm được, dù tài liệu vẫn hứa mọi bộ não đều làm được. Tool này gọi thẳng vào hàng đợi in-process, không mở thêm cửa HTTP nào. Mặc định giao việc ở mức `full` (tự thao tác ra ngoài như lúc chat); nói rõ nếu muốn việc chỉ ghi nháp (`auto`) hay chỉ đọc (`suggest`). Trước 0.55.62 tool này từ chối mức full và mặc định `suggest`. Chuyển cột, duyệt việc chờ phê duyệt vẫn làm ở trang Việc; huỷ việc thì làm được ngay trong chat (`op=cancel`). Từ 0.107.0 nhận thêm `route`: `auto` (một worker chung làm) hoặc `wf:<slug>` để chạy đúng một quy trình có thật; slug sai bị từ chối, còn route auto mà tên việc nhắc tới một quy trình có thật thì tool cảnh báo.
 - **Quản lý nhóm chat**: nhờ Javis ngay trong chat tạo nhóm chat, đổi tên, thêm bớt trợ lý, chọn trưởng nhóm, lưu trữ hay xoá nhóm, và tạo trợ lý mới với model riêng rồi ghép vào nhóm trong một lần ("tạo nhóm thử gồm ba trợ lý, mỗi người một model"). Có từ 0.173.0. Tool gọi thẳng cùng bộ thao tác mà trang Nhóm dùng, nên luật y như bấm tay. Xoá chỉ nhận nhóm đã lưu trữ và chỉ khi bạn nói rõ là xoá; file trợ lý không bị xoá theo. Bot chăm khách không thấy tool này. Từ 0.357.0 tool còn **giao một việc cho Team có sẵn** (op `dispatch`) và đọc lại trạng thái, nghiệm thu của việc (op `job`); kết quả tự báo về khung chat đã giao.
-- **Đấu thêm MCP**: nhờ Javis ngay trong chat đấu một nguồn MCP mới, và nó **hiện ra trang Kết nối** ở khu "Đã kết nối" như tài khoản bạn tự thêm bằng tay, dùng chung cho mọi bộ não. Trước plugin này Javis không có đường nào ghi vào kho kết nối, nên nó chỉ còn cách chạy `claude mcp add` - server đó rơi vào cấu hình riêng của Claude Code, sáu bộ não còn lại không thấy, và trên trang Kết nối nó không nằm ở khu "Đã kết nối" mà lọt xuống khu gập "Kết nối sẵn của Claude Code và Codex" (mặc định đóng), nên nhìn vào tưởng như chẳng có gì được thêm. Ba rào an toàn: mức quyền mặc định là **chỉ đọc** (muốn cho ghi thì bạn tự nâng ở trang Kết nối); nguồn chạy bằng **lệnh trên máy** (stdio) được thêm ở trạng thái **tắt** để bạn tự đọc lệnh rồi mới bật; dịch vụ đã có sẵn trong Kho kết nối (Gmail, Lịch, POS...) thì Javis chỉ tay sang đúng card chứ không đẻ một bản tự khai song song. Thử kết nối hỏng thì mục đó **vẫn nằm lại** trang Kết nối kèm lý do, chứ không biến mất im lặng.
-- **Zalo mở rộng (gói `javis.zalo` trên Javis Store)**: từ 0.73.0 các tool Zalo bù chỗ MCP chuẩn còn thiếu không còn đi sẵn trong app nữa, để ai không dùng Zalo thì không phải mang theo. Gói gồm gửi ảnh và file (`zalo_send_image`), tag đúng người, ghi chú, nhắc hẹn, poll trong nhóm (`zalo_group_members`, `zalo_send_mention`, `zalo_create_note`, `zalo_create_reminder`, `zalo_create_poll`) và đọc ảnh trong nhóm (`zalo_read_images`). Quét QR Zalo xong là Javis mời cài; máy đã dùng Zalo từ trước thì trang Kết nối hiện nút cài. Chi tiết ở [Zalo](12-zalo.md).
+- **Đấu thêm MCP**: nhờ Javis ngay trong chat đấu một nguồn MCP mới, và nó **hiện ra trang Ứng dụng** ở khu "Đã kết nối" như tài khoản bạn tự thêm bằng tay, dùng chung cho mọi bộ não. Trước plugin này Javis không có đường nào ghi vào kho kết nối, nên nó chỉ còn cách chạy `claude mcp add` - server đó rơi vào cấu hình riêng của Claude Code, sáu bộ não còn lại không thấy, và trên trang Ứng dụng nó không nằm ở khu "Đã kết nối" mà lọt xuống khu gập "Kết nối sẵn của Claude Code và Codex" (mặc định đóng), nên nhìn vào tưởng như chẳng có gì được thêm. Ba rào an toàn: mức quyền mặc định là **chỉ đọc** (muốn cho ghi thì bạn tự nâng ở trang Ứng dụng); nguồn chạy bằng **lệnh trên máy** (stdio) được thêm ở trạng thái **tắt** để bạn tự đọc lệnh rồi mới bật; dịch vụ đã có sẵn trong Kho kết nối (Gmail, Lịch, POS...) thì Javis chỉ tay sang đúng card chứ không đẻ một bản tự khai song song. Thử kết nối hỏng thì mục đó **vẫn nằm lại** trang Ứng dụng kèm lý do, chứ không biến mất im lặng.
+- **Zalo mở rộng (gói `javis.zalo` trên Javis Store)**: từ 0.73.0 các tool Zalo bù chỗ MCP chuẩn còn thiếu không còn đi sẵn trong app nữa, để ai không dùng Zalo thì không phải mang theo. Gói gồm gửi ảnh và file (`zalo_send_image`), tag đúng người, ghi chú, nhắc hẹn, poll trong nhóm (`zalo_group_members`, `zalo_send_mention`, `zalo_create_note`, `zalo_create_reminder`, `zalo_create_poll`) và đọc ảnh trong nhóm (`zalo_read_images`). Quét QR Zalo xong là Javis mời cài; máy đã dùng Zalo từ trước thì trang Ứng dụng hiện nút cài. Chi tiết ở [Zalo](12-zalo.md).
 - **Thời gian & ngày (VN)**: cho Javis biết hôm nay là ngày nào, mấy giờ, thứ mấy theo giờ Việt Nam (UTC+7), và tính ngày tương đối ("3 ngày nữa", "tuần trước"). Thuần thư viện chuẩn, không cần mạng. Đây cũng là plugin mẫu đơn giản nhất để đọc khi bạn muốn tự viết plugin.
 - **Đặt việc định kỳ & nhắc hẹn**: cho phép tạo, liệt kê, huỷ việc định kỳ và nhắc hẹn **ngay trong câu chat**, khỏi gõ YAML tay. Việc lặp và bền được ghi ra `Javis/loops/<slug>.md` (mở sửa được trong Obsidian); nhắc một lần hoặc lịch cron thì vào kho nhắc hẹn. Chi tiết ở [Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md).
 - **Tạo ảnh (ChatGPT)**: tạo ảnh từ mô tả bằng chính **gói ChatGPT** bạn đang đăng nhập (OAuth), không cần khoá API OpenAI. Ảnh lưu vào `attachments/` của brain rồi nhúng thẳng vào câu trả lời. Cần đã kết nối ChatGPT ở trang **Models**; chưa kết nối thì tool trả về câu "Chưa kết nối ChatGPT (OAuth). Vào trang Model đăng nhập ChatGPT rồi thử lại...".
 - **Đọc video YouTube**: dán link video vào chat rồi nhờ tóm tắt. Plugin lấy **phụ đề thật** của video (đường mà trình phát YouTube dùng) nên Javis đọc được lời thoại chứ không đoán theo tiêu đề. Không cần khoá API, không cần đăng nhập YouTube, chạy trên **mọi engine** kể cả engine API vốn không mở được URL. Khi YouTube chặn máy chủ, nó tự đổi lần lượt qua sáu kiểu trình phát rồi mới nhờ tới yt-dlp, nên vượt được phần lớn ca bị nghi là robot. Video không có phụ đề, video riêng tư hoặc bị YouTube chặn thì tool nói thẳng lý do để Javis khỏi bịa. Video dài bị cắt bớt thì nhờ "đọc tiếp" là nó đọc khúc sau. Chi tiết ở [Trò chuyện](02-tro-chuyen-va-giong-noi.md).
 - **Luật cho từng cuộc chat Zalo**: đặt cách ứng xử cho từng nhóm hoặc từng khách trên Zalo bằng lời (im lặng, báo mọi tin, báo theo từ khoá, nhắc khi quên trả lời quá N phút). Luật ghi ra `Javis/zalo/<slug>.md` nên xem và sửa lại được.
 - **Gửi tin Zalo an toàn**: gửi tin Zalo thay cho tool thô. Nó khoá cứng vào tài khoản đang nghe và chỉ gửi được cho cuộc chat trong danh sách đang theo dõi; tên khớp nhiều người thì từ chối và bắt hỏi lại. Hai plugin Zalo dùng chung với [Kênh Zalo](12-zalo.md).
-- **Meta Ads (Graph API)**: đọc số liệu quảng cáo Facebook/Instagram (danh sách tài khoản ads, chiến dịch, hiệu suất). **Chỉ đọc, không tiêu tiền.** Cần đã đấu kết nối "Meta Ads (Facebook & Instagram)" ở trang Kết nối.
-- **Facebook Trang (Graph API)**: quản lý Trang/Fanpage. Đọc danh sách Trang, bài và bình luận là chỉ-đọc; đăng bài, đăng ảnh, đăng album, đăng video, sửa chữ, xoá bài, trả lời bình luận là hành động **thật, công khai** và cần mức toàn quyền. Dùng Fanpage đã nối ở thẻ Facebook Messenger trang Kết nối (hoặc kết nối "Facebook Trang" trong Kho nếu đã cài từ trước).
-- **Theo dõi Facebook (Apify)** không còn nằm sẵn trong Javis (từ 12/11/2026): tool `fb_monitor` đi cùng gói **Theo dõi Facebook (Apify)** trong Kho cài đặt. Đã cài gói đó từ trước thì bấm cập nhật gói là có lại; chưa cài thì cài gói rồi dán Personal API token của apify.com ở trang Kết nối.
+- **Meta Ads (Graph API)**: đọc số liệu quảng cáo Facebook/Instagram (danh sách tài khoản ads, chiến dịch, hiệu suất). **Chỉ đọc, không tiêu tiền.** Cần đã đấu kết nối "Meta Ads (Facebook & Instagram)" ở trang Ứng dụng.
+- **Facebook Trang (Graph API)**: quản lý Trang/Fanpage. Đọc danh sách Trang, bài và bình luận là chỉ-đọc; đăng bài, đăng ảnh, đăng album, đăng video, sửa chữ, xoá bài, trả lời bình luận là hành động **thật, công khai** và cần mức toàn quyền. Dùng Fanpage đã nối ở thẻ Facebook Messenger trang Ứng dụng (hoặc kết nối "Facebook Trang" trong Kho nếu đã cài từ trước).
+- **Theo dõi Facebook (Apify)** không còn nằm sẵn trong Javis (từ 12/11/2026): tool `fb_monitor` đi cùng gói **Theo dõi Facebook (Apify)** trong Kho cài đặt. Đã cài gói đó từ trước thì bấm cập nhật gói là có lại; chưa cài thì cài gói rồi dán Personal API token của apify.com ở trang Ứng dụng.
 - **Nhật ký dùng tool**: đếm số lần **mỗi** tool được engine gọi (qua hook `post_tool_call`) rồi cho xem thống kê tool hay dùng nhất. Đây là ví dụ minh hoạ cơ chế hook, nên mặc định để tắt; bật ở trang Plugins, chat vài lượt có gọi tool, rồi hỏi Javis "tool nào hay dùng nhất".
 
 Lưu ý về cột "Quyền tối thiểu": đó là mức khai báo cho **cả plugin** và là cái hiển thị trên thẻ. Từng tool bên trong vẫn có mức riêng. Ví dụ `meta-pages-graph` ghi "toàn quyền" trên thẻ, nhưng ba tool đọc bài/bình luận của nó chỉ cần mức chỉ-đọc, còn các tool đăng và xoá mới cần toàn quyền.
@@ -195,6 +195,10 @@ hooks: []                 # ví dụ: [post_tool_call]
 
 Hai trường `tools` và `hooks` ở đây chỉ để **hiển thị chip trên thẻ**. Cái thực sự tạo ra tool là mã trong `plugin.py`, nên hãy giữ hai danh sách này khớp với mã cho khỏi rối.
 
+Nếu plugin dùng một thứ chỉ bản Javis mới hơn mới có, thêm dòng `requires_api: <số>`. Javis chỉ nạp plugin khi nó có đủ số đó; không đủ thì thẻ plugin báo cần cập nhật Javis. Số hiện tại nằm ở `ctx.api_version` (đang là 1). Không ghi dòng này thì plugin chạy với mọi bản.
+
+Khi một bản lõi mới bỏ hẳn một số cũ (đổi hợp đồng làm vỡ plugin), plugin ghi số cũ đó sẽ không được nạp nữa. Trước khi cập nhật, Javis kiểm mọi gói và plugin đang cài với bản sắp lên. Có cái sẽ ngừng chạy thì Javis báo tên từng cái và hỏi: vẫn cập nhật, hay chờ gói có bản mới.
+
 ### Bước 3: Viết plugin.py
 
 ```python
@@ -220,6 +224,7 @@ Vài điều cần nhớ khi viết:
 - `description` là thứ engine đọc để quyết định **khi nào** gọi tool, nên viết rõ tình huống và tham số. Mô tả mờ thì tool nằm im không ai gọi.
 - Handler có thể là hàm thường hoặc `async`. Trả về chuỗi là gọn nhất; trả về dict thì Javis tự chuyển thành JSON.
 - `ctx` có sẵn `ctx.slug`, `ctx.vault_root` (brain đang làm việc) và `ctx.data_dir` (thư mục riêng để plugin lưu state, **không** nằm trong brain nên không làm bẩn ghi chú của bạn).
+- Gọi một tool khác của Javis (công cụ của Javis, của kết nối, của plugin khác) bằng `await ctx.call_tool("inbox_reply", {"conversation_id": 1, "text": "..."})`, trong handler `async`; handler sự kiện webhook viết hàm thường thì dùng `ctx.call_tool_sync(...)`. Lời gọi đi qua đúng cổng quyền như khi AI gọi, ở mức của lượt đang chạy nhưng không cao hơn `min_mode` của tool hay handler đang chạy: tool khai `readonly` thì không gửi tin được qua tool khác. Tên tool lạ bị từ chối; kết quả là chuỗi, lỗi bắt đầu bằng `ERROR:`.
 - Muốn tool tự từ chối khi chưa đủ điều kiện (chưa đăng nhập, thiếu khoá), truyền thêm `check_fn=` là một hàm trả về `None` khi sẵn sàng hoặc một câu tiếng Việt giải thích khi chưa.
 - Một plugin lỗi **không làm sập** Javis: mọi bước nạp, mọi lần gọi tool và hook đều được bọc lại, lỗi chỉ hiện trên thẻ plugin đó.
 
@@ -299,7 +304,7 @@ Rào Javis tự giữ, plugin không nới được:
 
 - **Không plugin nào nghe thì prompt giống hệt từng byte** như trước khi có hook này.
 - Lõi **không bao giờ tự ghi mã người gửi vào prompt**. Chỉ dòng plugin trả về mới vào, nên plugin nên trả kết luận ("đã xác nhận") chứ đừng trả lại mã.
-- Mỗi dòng bị ép về **một dòng**: xuống dòng, ký tự điều khiển, ký tự đảo chiều và ký tự vô hình thành dấu cách; cắt ở **300 ký tự**. Nhiều plugin thì mỗi plugin một dòng, tổng **900 ký tự**. Chữ `<operator_context>` trong dòng bị gỡ để không ai đóng được khối.
+- Mỗi dòng bị ép về **một dòng**: xuống dòng, ký tự điều khiển, ký tự đảo chiều và ký tự vô hình thành dấu cách; cắt ở **1.200 ký tự**. Nhiều plugin thì mỗi plugin một dòng, tổng **1.600 ký tự**. Phần bị cắt được ghi vào log máy chủ (mỗi plugin tối đa một dòng mỗi giờ), không mất im lặng. Chữ `<operator_context>` trong dòng bị gỡ để không ai đóng được khối.
 - Callback ném lỗi hoặc chạy quá **2 giây** thì bị bỏ qua và ghi log, lượt trả lời vẫn đi tiếp. Callback đồng bộ chạy ở luồng riêng nên không chặn các cuộc chat khác.
 - Mỗi callback nhận **bản sao riêng** của các khoá: plugin trước sửa gì cũng không đổi thứ plugin sau thấy.
 
@@ -326,6 +331,31 @@ def register(ctx):
 - Khai `page: ""` trong `plugin.yaml` thì thẻ plugin có nút **Mở trang**.
 - Chỉ plugin đi kèm app, plugin của gói đã cài và plugin toàn cục mới có đường. **Plugin trong brain thì không**, vì model ghi được vào brain.
 
+### Một mục trên menu bên trái (từ 2026-12-17)
+
+Plugin có trang riêng được thêm **một** mục vào một trong năm nhóm sẵn có của menu (Làm việc, Bộ não, Năng lực, Kết
+nối, Hệ thống). Bấm vào là trang của plugin mở ngay trong khung Javis: thanh trên cùng, chuông và menu vẫn còn.
+
+```yaml
+page: ""
+menu:
+  label: members        # một khoá trong strings, hoặc chữ thường (tối đa 40 ký tự)
+  icon: users           # tên icon Lucide có trong dashboard/icons.manifest.json
+  group: he_thong       # viec, bo_nao, nang_luc, ket_noi hoặc he_thong; bỏ trống là he_thong
+strings:
+  vi: {members: "Thành viên"}
+  en: {members: "Members"}
+```
+
+- Trang phải là đường GET chính plugin đã mở bằng `ctx.register_http` (`menu.page`, bỏ trống thì lấy `page`). Sai nhóm,
+  sai icon, nhãn quá dài hay trang không có thì chỉ mất mục menu, plugin vẫn chạy.
+- Chữ trong `strings` vào bộ dịch của dashboard dưới tên `plugin.<slug>.<khoá>`, nên tên mục đổi theo ngôn ngữ đang
+  chọn và không đè được chữ nào của app.
+- Trang mở trong khung (iframe cùng tên miền): đừng gửi `X-Frame-Options: DENY` cho trang này. Tự đọc giao diện sáng
+  tối và font như trang của `javis.gate` 2.2.2, và đừng vẽ lại tên trang: mục menu đã sáng lên.
+- Tài khoản không phải chủ chỉ thấy mục khi nó mở được đúng trang đó (trang công khai, hoặc nhà cấp quyền trả lời có
+  cho đường `/ext/<slug>/...`).
+
 ## Javis Gate: AI bên ngoài nhắn vào khung chat (từ 0.440.0)
 
 Gói **Javis Gate** (`javis.gate`) mở cửa MCP có OAuth cho ChatGPT, Claude và AI khác. Ngoài bộ công
@@ -344,9 +374,10 @@ cụ Javis đã có, cửa này có thêm năm công cụ chỉ AI bên ngoài t
 - **Chọn brain (#1726):** claude.ai không gửi được header nên không tự chọn được brain. Mọi công cụ đọc hay ghi
   brain ở cửa Gate (file, ghi chép, việc, nhắc hẹn...) nhận thêm `brain` tuỳ chọn: tên brain (không phân biệt hoa
   thường, dấu) hoặc đường dẫn, chỉ khớp với các brain có thật trên máy; tên lạ thì bị từ chối kèm danh sách tên đúng.
-  Không đưa `brain` thì dùng **Brain mặc định cho Javis Gate** chủ chọn ở thẻ Javis Gate trang Kết nối; để "Brain
-  dùng gần nhất" thì như cũ (brain của cuộc chat vừa đụng tới). Mọi kết quả ghi nói đã ghi vào brain nào, và lời dặn
-  của cửa Gate bảo AI hỏi chủ chọn brain trước khi ghi khi có nhiều brain. Luật nằm ở `server/gate_brain.py`.
+  Không đưa `brain` thì dùng **brain mặc định**, brain có ngôi sao trong bộ chọn brain (từ 14/12/2026, bỏ ô chọn
+  riêng cho Gate). Thẻ Javis Gate ở trang Ứng dụng chỉ ghi "Ghi vào ★ tên brain"; muốn đổi thì đánh sao brain khác.
+  Thư mục brain có sao mất thì Gate quay về brain của cuộc chat vừa đụng tới. Mọi kết quả ghi nói đã ghi vào brain
+  nào, và lời dặn của cửa Gate bảo AI chỉ đưa `brain` khi chủ nêu brain khác. Luật nằm ở `server/gate_brain.py`.
 - **Tin nhắn chạy đúng như chủ gõ:** đi qua chính vòng chat của dashboard, nên chữ chạy trên mọi tab
   đang mở, có nút Dừng, lưu vào Lịch sử, ghi `memory/conversations` và vào vòng tự học. Bong bóng
   tin mang nhãn **từ ChatGPT** hay **từ Claude**.
@@ -380,12 +411,12 @@ Sync không?". Anh trả lời đồng ý là nó tự gọi tool `javis_sync_se
 gõ lệnh, không phải chép token. Muốn bật lúc khác thì nhắn nó "bật Javis Sync".
 
 - Tool đó tạo một token loại **chỉ lưu hội thoại**: chỉ vào được đúng `/chat/external`, không chạy được lượt chat nào,
-  không đọc được gì. Token hiện ở trang **Tích hợp**, tab **Token API**, tên "Javis Sync (Claude Code)", thu hồi ở đó.
+  không đọc được gì. Token hiện ở trang **Webhook & API**, tab **Token API**, tên "Javis Sync (Claude Code)", thu hồi ở đó.
 - Cần mức Ghi nháp hoặc Toàn quyền của cửa Gate. Địa chỉ Javis lấy từ tên miền trong **Cài đặt** (hoặc `DOMAIN_NAME`);
   chưa đặt thì AI tự lấy từ địa chỉ Gate nó đang nối.
 - Cần Python 3.8 trở lên trên máy đó. Phiên đang mở nhận hook sau khi khởi động lại Claude Code hay Codex.
 
-Cài tay (máy không nối Gate): tạo token ở trang **Tích hợp**, tab **Token API**, rồi chạy:
+Cài tay (máy không nối Gate): tạo token ở trang **Webhook & API**, tab **Token API**, rồi chạy:
 
 ```bash
 curl -fsSLO https://git.javisos.com/javis-os/raw/tools/javis-sync/javis_sync.py
@@ -439,7 +470,7 @@ notify khác thì chương trình đó vẫn chạy tiếp. Chỉ cài một bê
 - **Thẻ ghi "⚠ lỗi" kèm tên một lỗi Python (ví dụ `ModuleNotFoundError`):** mã plugin dùng thư viện chưa cài trong môi trường Python của Javis. Cài thư viện đó vào đúng môi trường ảo Javis đang chạy, rồi khởi động lại.
 - **Plugin đang chạy nhưng engine không thấy tool:** nhiều khả năng tên tool **trùng** với một tool đã có của MCP hoặc tool lõi. Javis không cho plugin chiếm chỗ tool lõi, nó bỏ qua tool trùng và ghi một dòng vào log server. Đổi tên tool trong `plugin.py` cho khác đi (đặt tiền tố riêng là cách chắc nhất). Các tên lõi không được dùng lại: `javis_connections`, `javis_read_file`, `javis_list_dir`, `javis_write_file`, `javis_use_skill`.
 - **Tool trả về `ERROR: tool '<tên>' cần mức quyền cao hơn`:** lượt chạy đang bị hạn chế mức quyền. Nếu là việc định kỳ, nâng chế độ của việc đó (xem [Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md)); nếu là plugin của bạn thì xem lại `min_mode` khai trong `register_tool`.
-- **Tool trả về "Chưa kết nối ...":** plugin cần một kết nối mà bạn chưa đấu. Làm theo đúng câu hướng dẫn trong lỗi, thường là vào trang **Kết nối** (hoặc **Models** với plugin tạo ảnh).
+- **Tool trả về "Chưa kết nối ...":** plugin cần một kết nối mà bạn chưa đấu. Làm theo đúng câu hướng dẫn trong lỗi, thường là vào trang **Ứng dụng** (hoặc **Models** với plugin tạo ảnh).
 - **Bấm Bật báo "không tìm thấy plugin":** danh sách trên màn hình đã cũ so với đĩa (bạn vừa xoá hoặc đổi tên thư mục). Tải lại trang.
 - **Bấm Bật báo "ghi manifest lỗi":** Javis không ghi được vào `plugin.yaml`, thường do quyền thư mục hoặc file đang mở khoá bởi chương trình khác. Xem thêm [Khắc phục sự cố & FAQ](17-khac-phuc-su-co.md).
 

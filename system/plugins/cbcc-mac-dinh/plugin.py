@@ -7,7 +7,7 @@ Kèm theo: tắt lời mời tự động "tặng sao cho Javis trên GitHub" (`
 Lời mời đó nói về dự án gốc Javis OS; với cán bộ dùng CBCC OS nó gây nhầm. Nút ủng hộ thủ công vẫn còn.
 
 Áp đúng MỘT lần cho mỗi máy (đánh dấu ở STATE_DIR/cbcc-mac-dinh.json), qua cơ chế "gỡ năng lực mặc
-định" có sẵn của Civi (`core_off`), nên người dùng cài lại được từng cái ở trang Kết nối và lựa chọn
+định" có sẵn của Civi (`core_off`), nên người dùng cài lại được từng cái ở trang Ứng dụng và lựa chọn
 đó không bị ghi đè ở lần khởi động sau. Đặt ở plugin chứ không sửa `core_off.py`: lõi giữ nguyên
 hành vi "chưa có tệp thì không gỡ gì", và bộ test của Civi không bị ảnh hưởng.
 """

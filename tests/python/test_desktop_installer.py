@@ -217,7 +217,7 @@ build_dmg = BUILD_DMG.read_text(encoding="utf-8")
 check(".dmg mounts with the Civi icon (.VolumeIcon.icns + custom-icon flag)",
       ".VolumeIcon.icns" in build_dmg and "-a C" in build_dmg and "UDRW" in build_dmg)
 
-# ---- one-line installs, no SmartScreen / Gatekeeper block (0.439.1) ----
+# ---- one-line install scripts (0.439.1), kept for old links, no longer in the docs ----
 REL = "https://github.com/pegasus3009/cbcc-os/releases/download/desktop/"
 GET_PS1 = PK / "windows" / "get-javis.ps1"
 GET_SH = PK / "macos" / "get-javis.sh"
@@ -234,6 +234,8 @@ check("get-javis.sh only replaces the app bundle, never ~/JavisOS (the brain)",
       'rm -rf "${DEST}/JAVIS OS.app"' in gsh and not any("rm -rf" in ln and "JavisOS" in ln and ".app" not in ln
                                                          for ln in gsh.splitlines()))
 check("get-javis.sh is executable", os.access(GET_SH, os.X_OK))
+# CBCC OS: tài liệu của CBCC vẫn đưa lệnh một dòng và tệp cài của CBCC (CBCCOS-Setup.exe, JavisOS-macOS.dmg, chưa ký
+# SignPath), nên giữ kiểm tra cũ thay cho kiểm tra "chỉ tải file" của Javis 0.723.1.
 raw = "https://git.javisos.com/javis-os/raw/"
 for doc in ("QUICKSTART.md", "QUICKSTART.en.md"):
     d = (ROOT / doc).read_text(encoding="utf-8")

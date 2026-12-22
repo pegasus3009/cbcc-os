@@ -6,6 +6,55 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.765.4] - 2026-12-20
+### Sửa lỗi
+- **Zalo: bot nhận được tệp gửi ngay sau lời gọi.** Khi được gọi xử lý tệp trong nhóm, bot có thể nhận tệp được gửi ngay sau lời nhắn từ cùng người.
+
+## [0.765.3] - 2026-12-19
+### Cải thiện
+- **Cập nhật lõi từ Javis OS 0.704.1 lên 0.765.3**, đã qua duyệt. Các bản Javis đi kèm:
+  - Javis 0.765.3 (2026-12-19): Hội thoại mới hiện ngay model bạn chọn
+  - Javis 0.765.2 (2026-12-19): Hội thoại Zalo cá nhân hiện thông báo ngắn khi có tin bị xóa hoặc thu hồi.
+  - Javis 0.765.1 (2026-12-18): Gửi khách từ Bàn với Agent không còn làm bot tạm nghỉ.
+  - Javis 0.765.0 (2026-12-18): Javis ưu tiên tải trước các màn vừa dùng và dừng tải trước trong lúc rảnh khi trình duyệt bật chế độ tiết kiệm dữ liệu.; Trang Ứng dụng chỉ dựng danh mục khi mở tab. Kênh Admin mở kênh đã chọn mà không phải chờ các kênh khác.; Thư mục lớn chỉ hiển thị các dòng quanh vị trí cuộn. Cài đặt chuẩn bị danh sách múi giờ ở chế độ nền.
+  - Javis 0.764.0 (2026-12-18): Quay lại bản trước của một gói.; Cập nhật hỏng thì tự trả lại bản đang chạy; Sẵn sàng cho gói có chữ ký.
+  - Javis 0.763.0 (2026-12-18): Javis tự thu gọn dữ liệu Codex khi máy rảnh
+  - Javis 0.762.1 (2026-12-18): Ẩn thẻ nghiệm thu đã tắt thông báo.
+  - Javis 0.762.0 (2026-12-18): Thêm kết nối bằng API key ngay trong chat.; Với API tuỳ chỉnh, Javis có thể thử một đường dẫn đọc dữ liệu. Nếu yêu cầu thất bại, Javis báo lỗi và không giữ kết nối mới.
+  - Javis 0.761.0 (2026-12-18): Báo cho trợ lý khác khi anh yêu cầu.; Biểu tượng GitHub ngừng nhấp nháy khi việc đã dừng.; Lịch nền không còn hiện trong cuộc trò chuyện khác.
+  - Javis 0.760.0 (2026-12-18): Các việc chỉ cần một câu trả lời từ Codex; Trang Tài nguyên máy báo khi dữ liệu AI vượt ngưỡng. Có thể bật thu gọn cơ sở dữ liệu Codex khi khởi động, kèm bản sao để khôi phục.
+  - Javis 0.759.0 (2026-12-18): Bảng hạn mức gói hiện tài khoản đang chạy và đổi được ngay.; Model chạy bằng API key cũng có vòng hạn mức và bảng "Key và chi tiêu".
+  - Javis 0.758.0 (2026-12-17): Người có tài khoản riêng có lại cột lịch sử chat.; Chuông thông báo hiện cho họ,; Trang của họ tự báo khi Javis có bản mới,
+  - Javis 0.757.0 (2026-12-17): Người có tài khoản riêng chỉ thấy những gì họ dùng được.; Mở trang của chủ bằng đường link thì hiện một dòng ngắn; Trang của họ không còn gửi yêu cầu bị từ chối nào.
+  - Javis 0.756.1 (2026-12-17): Grok Build được cấp cho người khác không đọc được khoá của Javis.; Người dùng khác không đọc được nhật ký riêng của chủ trong brain chung.; Khoá hay rút quyền có hiệu lực ngay giữa lượt đang chạy
+  - Javis 0.756.0 (2026-12-17): Tin bot không trả lời vẫn vào Hòm thư bot.; Khách nhắn riêng ngoài giờ trực thì chuông rung.; Mỗi brain chỉ thấy tài khoản kênh, bot và chat của mình
+  - Javis 0.755.0 (2026-12-17): Câu trả lời có thể kèm biểu đồ, ảnh, sơ đồ và bảng lọc ngay trong chat. Kéo thanh trượt để thử các cách tính.; Đánh dấu từng mục trong danh sách hoặc bấm dấu cộng để thêm vào Việc của tôi. Các mục đã liên kết dùng chung trạng thái hoàn thành.
+  - Javis 0.754.0 (2026-12-17): Plugin thêm được một mục vào menu bên trái.; Tên mục đổi theo ngôn ngữ đang chọn.; Người có tài khoản riêng chỉ thấy bộ não được cấp.
+  - Javis 0.753.0 (2026-12-17): Người có tài khoản riêng tự sắp xếp menu bên trái.; Thứ tự lưu theo tài khoản
+  - Javis 0.752.0 (2026-12-17): Người có tài khoản riêng tự gắn Telegram, Zalo ở trang Tài khoản.; Chat đã gắn hiện thành danh sách.; Kênh chủ máy chưa bật thì thẻ xám lại
+  - Javis 0.751.0 (2026-12-17): Người dùng khác vào được nhóm chat team.; Mỗi người có số tin chưa đọc và thông báo riêng.; Rút quyền là có hiệu lực ngay.
+  - Javis 0.750.1 (2026-12-17): Bot khách không còn gửi câu báo nội bộ của Javis.; Bot khách không mở đầu bằng lời kể việc tra cứu; Bot Toàn quyền chạy gói ChatGPT nhận luật mới ngay lượt sau.
+  - Javis 0.750.0 (2026-12-17): Chủ có thể cho từng tài khoản dùng công cụ riêng của Grok Build hoặc Antigravity, qua nhà cấp quyền (câu hỏi `kind: "engine"`). Không được cấp thì hai bộ não này vẫn trả lời như trước.; Grok được cấp chỉ đọc file bằng công cụ của nó, ghi file đi qua công cụ của Javis theo quyền của người đó. Công cụ web riêng của Grok bị tắt, tìm web đi qua công cụ của Javis. Bước nào lạ là lượt dừng.; Antigravity được cấp chạy công cụ riêng trong một thư mục nháp trống. Ra ngoài thư mục đó hay chạy lệnh máy vẫn luôn bị từ chối.
+  - Javis 0.749.2 (2026-12-17): Tài khoản được cấp một bộ não con không còn thấy gì của bộ não chính, trừ khi được cấp cả bộ não chính.; Lượt chat của tài khoản chỉ dùng đúng bộ não của cuộc chat.; File chỉ mục `Javis/index.md` của bộ não con nay chỉ liệt kê đồ của chính nó, kèm một dòng chỉ sang chỉ mục của bộ não chính.
+  - Javis 0.749.1 (2026-12-17): Chat bằng Claude Code báo rõ khi lượt đó thiếu công cụ Javis.
+  - Javis 0.749.0 (2026-12-16): Bộ não con.; Ô chọn bộ não xếp bộ não con dưới bộ não chính.; Tên bộ não dài giờ xuống dòng thay vì bị cắt.
+  - Javis 0.748.4 (2026-12-16): Bộ não con thấy và dùng được agent, skill, quy trình của Bộ não chính. Cái cùng tên trong Bộ não con được ưu tiên. Sửa một cái kế thừa thì Javis tạo bản riêng trong Bộ não con rồi sửa trên bản đó, Bộ não chính không bị đụng tới.
+  - Javis 0.748.3 (2026-12-16): Chuẩn bị cho bộ não con: một Brain có thể ghi tên bộ não chính của nó. Khi trả lời trong bộ não con, Javis biết bộ não chính ở đâu, nạp trí nhớ chung của bộ não chính (chỉ đọc) và đọc được ghi chú của bộ não chính, còn mọi thứ ghi ra vẫn nằm trong bộ não con. Bộ não con không đặt làm mặc định được, và bộ não chính còn bộ não con thì chưa xoá được. Giao diện tạo bộ não con sẽ có ở bản sau.
+  - Javis 0.748.2 (2026-12-16): Mười một file test viết kiểu pytest trước nay không chạy bài nào trong CI mà vẫn báo xanh. Giờ mỗi file tự gọi pytest khi chạy, và một bài kiểm mới báo đỏ nếu file test nào thiếu đoạn này.; Dựng lại chỉ mục trí nhớ khi một ghi nhớ đổi nhanh hơn khoảng ba lần với bộ não có vài nghìn ghi nhớ.
+  - Javis 0.748.1 (2026-12-16): Lượt Antigravity của chatbot và của tài khoản khác chủ không còn đọc ghi được thư mục tạm chung của máy.; Bộ test cách ly bot Antigravity giờ chạy thật trên CI.
+  - Javis 0.748.0 (2026-12-16): Tài khoản khác chủ nhắn Javis qua Telegram, Zalo bằng đúng quyền của mình.; Chỉ chủ máy đặt được chatbot ở mức toàn quyền; Bot Telegram, Zalo của chủ chỉ chạy lượt của chủ cho chat trong danh sách cho phép
+  - Javis 0.747.2 (2026-12-16): Đổi brain mặc định không còn làm mất thư mục project.
+  - Javis 0.747.1 (2026-12-16): Dùng API key cũng xem được ảnh dán vào khung chat.; Thẻ Claude Code trên Windows báo khi chưa có token dài hạn.
+  - Javis 0.747.0 (2026-12-16): Gỡ nhiều Fanpage một lượt.; Nút Nối Instagram trên từng Trang; Form kết nối Meta gọn lại.
+  - Javis 0.746.0 (2026-12-15): Trước khi cập nhật, Javis kiểm mọi gói và plugin đang cài với bản sắp lên. Gói khai không hợp bản mới, hay plugin viết cho số plugin API mà bản mới đã bỏ, thì Javis báo tên từng cái và hỏi: vẫn cập nhật hay chờ gói có bản mới. Không có gì vướng thì cập nhật như cũ.; Plugin API giờ có dải số được hỗ trợ (`OLDEST` đến `VERSION`), để bản lõi sau bỏ được một số cũ mà plugin cũ biết trước.
+  - Javis 0.745.0 (2026-12-15): Mỗi lần gọi AI ghi vào sổ mức dùng giờ kèm người dùng (chủ máy hay tài khoản nào), Brain, cuộc trò chuyện và kênh. Việc nền (nhắc hẹn, loop, workflow từ webhook), lượt trên kênh ngoài, chatbot, nhóm và pulse ghi Brain nó chạy. Đây là nền để sau này chia mức dùng theo người và theo Brain.; Chat của chủ máy trên Grok Build và Antigravity trước đây không ghi mức dùng nào, nên trang mức dùng thiếu hẳn hai bộ não này. Giờ mỗi lượt đều được ghi.; Grok Build báo số token của một lượt hai lần (một dòng `usage`, rồi lặp lại ở `end`), nên lượt Grok trên kênh ngoài và chat của tài khoản bị đếm gấp đôi. Giờ mỗi lượt chỉ tính một lần.
+  - Javis 0.744.0 (2026-12-15): Mỗi tài khoản (không phải chủ máy) lưu được lựa chọn riêng: thứ tự menu, giọng nói, Brain mặc định, bộ não chính. Đọc và đổi qua `GET /me/prefs`, `POST /me/prefs`. Lựa chọn của chủ máy vẫn ở trang Cài đặt và Models như cũ.; Chat mới của tài khoản mở trên Brain mặc định của người đó, và chạy bằng bộ não người đó chọn. Tin thoại trong lượt của tài khoản đọc bằng giọng người đó chọn.; Brain và bộ não lưu riêng chỉ là mong muốn, được kiểm lại mỗi lượt: chỉ Brain tài khoản được mở, chỉ bộ não đã kết nối trên máy và được chủ máy cấp (lượt chạy tốn khoá hay gói của chủ). Bị rút quyền, mất khoá hay bộ não bị đăng xuất thì tự về lựa chọn của máy. Xoá tài khoản thì xoá luôn lựa chọn riêng.
+  - Javis 0.743.1 (2026-12-15): Bot Zalo của chủ máy không còn gửi kết quả việc nền tới một chat ngoài danh sách được phép khi danh sách trống, giống bot Telegram.; Một người lạ cứ nhắn bot Telegram (kể cả sau khi chủ bấm Bỏ qua) chỉ làm chuông kêu một lần mỗi ngày, thay vì mỗi lần một mã mới.; Tài liệu bot Zalo không còn nói bot Telegram để trống danh sách là ai cũng dùng được.
+  - Javis 0.743.0 (2026-12-15): Bot Telegram của chủ máy giờ chỉ trả lời những chat có trong ô Chat ID được phép. Để trống nghĩa là chưa ai dùng được. Trước đây để trống thì ai tìm ra bot cũng dùng được Javis với đủ quyền như chủ máy (chạy lệnh, đọc ghi file, gọi MCP).; Javis cũng không còn gửi tin nền tới một chat Telegram nằm ngoài danh sách khi danh sách trống.; Không cần tra Chat ID nữa: người lạ nhắn bot nhận một mã ghép nối, hiện trên tab Telegram ở trang Kênh kèm tên và mã, chủ bấm Cho phép hoặc Bỏ qua. Chuông báo khi có người mới chờ. Máy đang để trống danh sách nhận một thông báo chỉ cách chuyển sang.
+  - Javis 0.742.0 (2026-12-15): File gửi vào khung chat giờ tách riêng theo từng người.; File tải lên của tài khoản khác có giới hạn.; Tài khoản được cấp quyền có thể gửi file vào khung chat của mình.
+  - Javis 0.741.0 (2026-12-15): Tài khoản không phải chủ giờ chỉ được đọc brain được cấp. Ghi là quyền riêng do phần quản lý người dùng cấp (ví dụ cho Admin, hoặc cho brain riêng của từng người), hỏi lại ở mỗi lần ghi nên thu hồi có hiệu lực ngay.; Khi brain chỉ được đọc, Javis nói rõ với người đó và đưa nội dung vào câu trả lời thay vì thử ghi file.
+  - và 107 bản khác, xem CHANGELOG của Javis OS.
+
 ## [0.711.0] - 2026-12-16
 ### Thêm mới
 - **Bot Zalo đọc được tệp nén.** Tệp ZIP, RAR, 7z, TAR, TAR.GZ gửi qua Zalo cá nhân được giải nén tạm, các tệp PDF, Word, Excel và tệp chữ bên trong được đọc vào một khối nội dung có giới hạn, kèm danh sách tệp nào đã đọc, bị cắt hay chưa đọc. Tệp nén có mật khẩu, có đường dẫn không an toàn, quá 500 tệp hoặc giải ra quá 200 MB thì bot báo rõ thay vì đoán.

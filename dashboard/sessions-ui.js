@@ -22,6 +22,9 @@
   function esc(s) { return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
   function brain() { try { return (window.JavisSessions && window.JavisSessions.brain()) || "brain"; } catch (e) { return "brain"; } }
   function currentId() { try { return (window.JavisSessions && window.JavisSessions.current()) || null; } catch (e) { return null; } }
+  // Member history (2026-12-17): a member's column uses /me/sessions and leaves out every owner-route part. Checks ask
+  // window.JavisAccount in place, so a function lifted out alone (tests) still runs.
+  function sessUrl(id) { return ((window.JavisAccount && window.JavisAccount.member()) ? "/me/sessions/" : "/sessions/") + encodeURIComponent(id); }
 
   // 0.491.0: unread chats. The server marks a chat unread when Javis answered after the owner last looked at it; the
   // chat open on a visible screen counts as read, so its row never shows the dot and the server is told.
@@ -58,7 +61,7 @@
   // One timer per chat: a quick switch from chat A to chat B must still report A as read.
   var readTimers = {};
   function markRead(sid) {
-    if (!sid || readTimers[sid]) return;
+    if (!sid || readTimers[sid] || (window.JavisAccount && window.JavisAccount.member())) return;
     // Several events fire for one turn; they collapse into one request.
     readTimers[sid] = setTimeout(function () {
       delete readTimers[sid];
@@ -71,7 +74,7 @@
   }
   // Drop the dot of one chat from the rows on screen and from the cached list, without reloading.
   function clearDot(sid) {
-    if (cached && cached.items) cached.items.forEach(function (x) { if (x.id === sid) x.unread = false; });
+    kept.forEach(function (c) { c.items.forEach(function (x) { if (x.id === sid) x.unread = false; }); });
     if (!listEl) return;
     var rows = listEl.querySelectorAll(".cside-item[data-sid]");
     for (var i = 0; i < rows.length; i++) {
@@ -159,7 +162,7 @@
   }
   // Which columns group their chats into projects: the Chat page, an assistant's history and the Coding page. A
   // workflow's history does not: a workflow run takes no project context on the server.
-  function projectsOnFor(channel) { return !channel || /^(agent|coding):/.test(String(channel)); }
+  function projectsOnFor(channel) { return !(window.JavisAccount && window.JavisAccount.member()) && (!channel || /^(agent|coding):/.test(String(channel))); }
   function projectsOn() { return projectsOnFor(kenhLoc); }
   // The project the list is filtered on ("" = all of them).
   function listProject() { return projectsOn() ? curProject() : ""; }
@@ -239,6 +242,7 @@
   }
 
   async function loadProjects() {
+    if ((window.JavisAccount && window.JavisAccount.member())) return;
     var requestedBrain = brain(), requestedChannel = kenhLoc, request = ++projectRequest;
     var previousLabel = projLabelHtml();
     try {
@@ -298,7 +302,7 @@
   function chonProject(id) {
     setCurProject(id);
     shown = PAGE;
-    cached = null;          // bộ lọc đổi thì cache của bộ lọc cũ không dùng lại được
+    cached = null;          // the list of the filter just left; the one kept for the new filter paints at once (loadList)
     renderProjBar();
     renderProjChip();
     loadList();
@@ -359,7 +363,7 @@
         autoProject = want;
         if (window.JavisToast) window.JavisToast(window.t(want ? "sess.auto_project_on" : "sess.auto_project_off"));
       }).catch(function () {
-        if (window.JavisToast) window.JavisToast(window.t("sess.auto_project_fail"));
+        if (window.JavisToast) window.JavisToast(window.t("sess.auto_project_fail"), true);
       });
   }
 
@@ -383,7 +387,7 @@
       save: function (ids) {
         return R.post("/sessions/pin-order", { order: JSON.stringify(ids) }).then(function (res) {
           if (!res.ok) return (res.d && res.d.error) || window.t("reorder.save_err");
-          cached = null;
+          dropLists();
           return Promise.resolve(loadList()).then(function () { return ""; });
         });
       } });
@@ -518,7 +522,7 @@
     if (phienProj.sid === sid) return phienProj.pid;
     var pid = "", title = "", archived = false;
     try {
-      var r = await fetch("/sessions/" + encodeURIComponent(sid) + "/meta");
+      var r = await fetch((window.JavisAccount && window.JavisAccount.member()) ? sessUrl(sid) + "?limit=1" : "/sessions/" + encodeURIComponent(sid) + "/meta");
       if (r.ok) {
         var d = await r.json();
         pid = (d && d.project_id) || "";
@@ -598,6 +602,8 @@
         '<button class="cts-btn cts-share" type="button" title="' + esc(pdT("cts.share")) + '"' +
           ' aria-label="' + esc(pdT("cts.share")) + '">' + ic("share-2") + "</button>"
       : "";
+    // A member has no file drawer or sharing (owner routes): its title bar holds the chat's name only.
+    if (window.JavisAccount && window.JavisAccount.member()) html = "";
     var chipHtml = "";
     if (p) {
       var meta = "";
@@ -2469,22 +2475,56 @@
   // Kết quả /sessions gần nhất. Prefetch lúc app load để bấm Lịch sử là danh sách hiện
   // NGAY từ cache (fetch mới vẫn chạy nền đè lên sau) - trước đây mở panel mới bắt đầu
   // debounce 150ms + fetch nên user thấy "Đang tải…" delay rõ.
-  var cached = null;   // {brain, items}
+  var cached = null;   // {brain, project, kenh, arch, items, archCount}
+  // 2026-12-14: one kept list per history (brain + channel + project + archived view), not only the last one. Going
+  // back to an assistant opened a moment ago paints its chats at once instead of "Loading…"; the fresh answer still
+  // replaces them. Any change to a chat (pin, move, rename, archive, delete) forgets them all (dropLists).
+  var kept = new Map(), KEEP_MAX = 24;
+  function listKey(b, kenh, p, arch) { return [b, kenh, p, arch ? 1 : 0].join("\u0001"); }
+  function viewKey() { return listKey(brain(), kenhLoc, listProject(), archView); }
+  function keptList() { return kept.get(viewKey()) || null; }
+  var drawnKey = "";      // the history whose rows are in the list right now ("" = none, or search results)
+  function keepList(c) {
+    var k = listKey(c.brain, c.kenh, c.project, c.arch);
+    kept.delete(k);          // newest last: the oldest history is the one dropped
+    kept.set(k, c);
+    while (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value);
+  }
+  function dropLists() { cached = null; kept.clear(); }
+  // The answer belongs to the history on screen. An answer that comes back after the owner moved to another assistant
+  // (or project, or brain) must not be drawn into that one's column.
+  function onScreen(c) {
+    return !!c && c.brain === brain() && c.kenh === kenhLoc && c.project === listProject() && c.arch === archView;
+  }
   // 2026-11-09: the column shows the archived chats instead of the list (the "Archived" row at its bottom), and how many
   // there are (every /sessions answer carries `archived_count`).
   var archView = false, archCount = 0;
 
   async function fetchList() {
-    var b = brain(), p = listProject(), arch = archView;
-    var r = await fetch("/sessions?brain=" + encodeURIComponent(b) + "&limit=" + (shown + 1) +
-                        (p ? "&project=" + encodeURIComponent(p) : "") + chanQuery() +
-                        (arch ? "&archived=1" : "") + "&unread_first=1");
-    var data = await r.json();
-    archCount = Number(data.archived_count) || 0;
+    var b = brain(), p = listProject(), arch = archView, kenh = kenhLoc, data;
+    if (window.JavisAccount && window.JavisAccount.member()) {
+      // Pages of up to 100 along the server's cursor until the column has what it shows plus one.
+      var got = [], next = null;
+      do {
+        var page = await (await fetch("/me/sessions?brain=" + encodeURIComponent(b) + "&limit=" + Math.min(shown + 1 - got.length, 100) +
+          (next ? "&before_ts=" + encodeURIComponent(next.before_ts) + "&before_id=" + encodeURIComponent(next.before_id) : ""))).json();
+        got = got.concat(page.sessions || []);
+        next = page.has_more ? page.next : null;
+      } while (next && got.length < shown + 1);
+      data = { sessions: got, archived_count: 0 };
+    } else {
+      var r = await fetch("/sessions?brain=" + encodeURIComponent(b) + "&limit=" + (shown + 1) +
+                          (p ? "&project=" + encodeURIComponent(p) : "") + chanQuery() +
+                          (arch ? "&archived=1" : "") + "&unread_first=1");
+      data = await r.json();
+    }
     // `kenh` nằm trong khoá cache: thiếu nó thì lần mở trang Cộng sự kế tiếp vẽ tạm bằng danh
     // sách hội thoại thường của trang Trò chuyện, rồi mới thay - một nhịp nháy nội dung sai.
-    cached = { brain: b, project: p, kenh: kenhLoc, arch: arch, items: data.sessions || [] };
-    return cached;
+    var c = { brain: b, project: p, kenh: kenh, arch: arch, items: data.sessions || [],
+              archCount: Number(data.archived_count) || 0 };
+    keepList(c);
+    if (onScreen(c)) { cached = c; archCount = c.archCount; }
+    return c;
   }
 
   /** Gắn cột lịch sử vào một khung.
@@ -2504,11 +2544,12 @@
     side = container;
     shown = PAGE;
     archView = false;
+    drawnKey = "";
     lastBrain = brain();
     kenhLoc = o.kenh || "";
     hamTaoMoi = typeof o.onNew === "function" ? o.onNew : null;
     hamTrangTri = typeof o.trangTri === "function" ? o.trangTri : null;
-    var gonNhe = !!o.chiHoiThoai;
+    var gonNhe = !!o.chiHoiThoai || (window.JavisAccount && window.JavisAccount.member());
     // The counts in `projects` belong to the column that loaded them. Mounting another column (another assistant,
     // or back to the Chat page) must not show its red dots until /projects answers for this one.
     if (projectsChannel !== kenhLoc) {
@@ -2525,7 +2566,7 @@
           (projectsOn() ? '<div class="cside-proj"></div>' : '') +
           // Câu mời khác của trang Trò chuyện: ở đây ô tìm CHỈ soi hội thoại của cộng sự đang
           // mở, hứa "mọi hội thoại" là hứa sai.
-          '<input class="cside-search"' + chatSearchAttrs() + ' data-i18n-ph="sess.search_ph_kenh" placeholder="' + esc(window.t("sess.search_ph_kenh")) + '">' +
+          ((window.JavisAccount && window.JavisAccount.member()) ? '' : '<input class="cside-search"' + chatSearchAttrs() + ' data-i18n-ph="sess.search_ph_kenh" placeholder="' + esc(window.t("sess.search_ph_kenh")) + '">') +
           '<div class="cside-list"></div>' +
         '</div>';
       listEl = side.querySelector(".cside-list");
@@ -2704,23 +2745,33 @@
     closeDrawerIfNarrow();
   }
 
+  var listRequest = 0;
   async function loadList() {
     if (!listEl) return;
     // Khung đang trống: vẽ ngay từ cache prefetch (nếu đúng brain) cho hết cảm giác delay;
     // không có cache mới hiện "Đang tải…". Các lần sau giữ danh sách cũ cho khỏi nháy.
-    if (!listEl.querySelector(".cside-item")) {
-      if (cached && cached.brain === brain() && cached.kenh === kenhLoc && cached.arch === archView &&
-          cached.project === listProject() && cached.items.length) {
-        renderList(cached.items.slice(0, shown), cached.items.length > shown);
-      } else {
-        listEl.innerHTML = '<div class="cside-empty pg-loading">' + esc(window.t("sess.loading")) + '</div>';
-      }
+    // 2026-12-14: the rows on screen may also be another history's (the project filter just changed): then the list
+    // kept for THIS one paints right away too, instead of the old rows staying until the answer lands.
+    var empty = !listEl.querySelector(".cside-item");
+    var k = keptList();
+    if (k && k.items.length && (empty || drawnKey !== viewKey())) {
+      cached = k;
+      archCount = k.archCount;
+      renderList(k.items.slice(0, shown), k.items.length > shown);
+      drawnKey = viewKey();
+    } else if (empty) {
+      listEl.innerHTML = '<div class="cside-empty pg-loading">' + esc(window.t("sess.loading")) + '</div>';
     }
+    var request = ++listRequest;
     try {
       // Lấy dư 1 mục để biết còn hội thoại phía sau hay không.
       var c = await fetchList();
+      // A later load is on its way, or the column now shows another history: this answer is not the one to draw.
+      if (request !== listRequest || !onScreen(c)) return;
       renderList(c.items.slice(0, shown), c.items.length > shown);
+      drawnKey = viewKey();
     } catch (e) {
+      if (request !== listRequest) return;
       // Lỗi mạng thoáng qua: còn danh sách (từ cache) thì giữ nguyên, đừng đập đi
       if (!listEl.querySelector(".cside-item")) listEl.innerHTML = '<div class="cside-empty">' + esc(window.t("sess.load_err")) + '</div>';
     }
@@ -2845,7 +2896,7 @@
       listEl.appendChild(item);
     });
     // GitHub status icon per conversation (0.365.0, github-connect.js). Only chats with GitHub work get one.
-    try { if (window.JavisGithubRepos && window.JavisGithubRepos.decorate) window.JavisGithubRepos.decorate(listEl); } catch (e) {}
+    try { if (!(window.JavisAccount && window.JavisAccount.member()) && window.JavisGithubRepos && window.JavisGithubRepos.decorate) window.JavisGithubRepos.decorate(listEl); } catch (e) {}
     // Endless list (2026-11-09, replaces "Xem thêm"): a loading line at the end; when it scrolls into view the next
     // PAGE loads by itself.
     if (hasMore) {
@@ -2866,6 +2917,7 @@
 
   async function doSearch(q) {
     if (!listEl) return;
+    drawnKey = "";
     listEl.innerHTML = '<div class="cside-empty">' + esc(window.t("sess.searching")) + '</div>';
     try {
       var r = await fetch("/sessions/search?q=" + encodeURIComponent(q) + "&brain=" + encodeURIComponent(brain()) +
@@ -2891,7 +2943,11 @@
           var hit = e.target && e.target.closest ? e.target.closest(".ci-more") : null;
           if (hit) { e.stopPropagation(); toggleMenuDong(item, s, false); return; }
           if (item._nhanGiu) { item._nhanGiu = false; return; }
-          openSession(s.id);
+          // #2231: open the chat at the message that matched (chat-search-jump.js, loaded on demand).
+          var N = window.JavisNapCham;
+          if (!N || !h.ts) return openSession(s.id);
+          N.goi("chatjump", function () { return window.JavisChatJump ? window.JavisChatJump.openAt(s.id, h, q) : openSession(s.id); });
+          closeDrawerIfNarrow();
         };
         ganMenuDong(item, s);
         item.setAttribute("data-sid", h.session_id);
@@ -2903,11 +2959,11 @@
   // Delete for good (the menu asked first, in its own "delete" view: no confirm() any more).
   async function xoaHan(s) {
     var r = {};
-    try { r = await (await fetch("/sessions/" + encodeURIComponent(s.id) + "/delete", { method: "POST" })).json(); }
+    try { r = await (await fetch(sessUrl(s.id) + "/delete", { method: "POST" })).json(); }
     catch (e) { r = { error: String(e) }; }
     if (r && r.error) return r;
     if (s.id === currentId() && window.JavisSessions) window.JavisSessions.new();
-    cached = null;
+    dropLists();
     taiLaiSau(s);
     return { ok: true };
   }
@@ -2917,7 +2973,7 @@
     if (t == null) return;
     try {
       var fd = new FormData(); fd.append("title", t);
-      await fetch("/sessions/" + encodeURIComponent(s.id) + "/rename", { method: "POST", body: fd });
+      await fetch(sessUrl(s.id) + "/rename", { method: "POST", body: fd });
     } catch (e) {}
     quenPhienProj();      // the title in the chat header reads this cache
     renderProjChip();
@@ -2927,7 +2983,7 @@
   // `q`: ghim từ kết quả tìm thì tìm lại đúng câu đó, để danh sách đang xem không bị thay bằng danh sách thường.
   async function togglePin(s, q) {
     await post("/sessions/" + encodeURIComponent(s.id) + "/pin", { pinned: s.pinned ? "0" : "1" });
-    cached = null;   // thứ tự vừa đổi → cache cũ vẽ ra danh sách sai thứ tự
+    dropLists();   // thứ tự vừa đổi → cache cũ vẽ ra danh sách sai thứ tự
     if (q) doSearch(q); else loadList();
   }
   function taiLaiSau(s) {
@@ -2939,7 +2995,7 @@
   async function luuTru(s, on) {
     var r = await post("/sessions/" + encodeURIComponent(s.id) + "/archive", { archived: on ? "1" : "0" });
     if (r && r.error) return r;
-    cached = null;
+    dropLists();
     if (s.id === currentId()) { quenPhienProj(); renderProjChip(); }
     taiLaiSau(s);
     return { ok: true };
@@ -3042,7 +3098,7 @@
       return '<div class="cs-rm-del"><p>' + esc(window.t("sess.del_ask", { ten: s.title || s.preview || window.t("sess.untitled") })) + '</p>' +
         '<div class="cs-rm-btns">' +
         '<button type="button" class="ht-rm-it cs-rm-b" data-act="del_no">' + esc(window.t("common.cancel")) + '</button>' +
-        (s.archived ? "" : '<button type="button" class="ht-rm-it cs-rm-b" data-act="archive">' + esc(window.t("sess.archive")) + '</button>') +
+        (s.archived || (window.JavisAccount && window.JavisAccount.member()) ? "" : '<button type="button" class="ht-rm-it cs-rm-b" data-act="archive">' + esc(window.t("sess.archive")) + '</button>') +
         '<button type="button" class="ht-rm-it cs-rm-b cs-rm-red" data-act="del_yes">' + esc(window.t("sess.del_forever")) + '</button>' +
         '</div></div>';
     }
@@ -3051,6 +3107,7 @@
         smItem("export", "download", "sess.export_md") + smSep() +
         smItem("delete", "trash-2", "sess.del_forever", { danger: true });
     }
+    if ((window.JavisAccount && window.JavisAccount.member())) return smItem("rename", "pencil", "sess.rename") + smSep() + smItem("delete", "trash-2", "common.delete", { danger: true });
     var h2 = smItem("pin", s.pinned ? "pin-off" : "pin", s.pinned ? "proj.pin_off" : "sess.pin_top");
     if (projectsOn()) h2 += smItem("proj", "folder", "sess.move_to", { more: true });
     h2 += smItem("rename", "pencil", "sess.rename") + smSep() +
@@ -3177,7 +3234,7 @@
       // A read still waiting in its timer would undo this the moment it lands.
       if (readTimers[s.id]) { clearTimeout(readTimers[s.id]); delete readTimers[s.id]; }
       return ketQua(await post("/sessions/" + encodeURIComponent(s.id) + "/unread", {}).then(function (r) {
-        cached = null; taiLaiSau(s); refreshProjects();
+        dropLists(); taiLaiSau(s); refreshProjects();
         try { if (window.JavisRailUnread) window.JavisRailUnread.refresh(); } catch (e) {}
         return r;
       }));
@@ -3209,11 +3266,11 @@
       xong = true;
       try {
         var fd = new FormData(); fd.append("title", t);
-        await fetch("/sessions/" + encodeURIComponent(s.id) + "/rename", { method: "POST", body: fd });
+        await fetch(sessUrl(s.id) + "/rename", { method: "POST", body: fd });
       } catch (e) {}
       quenPhienProj();      // the title in the chat header reads this cache
       renderProjChip();
-      cached = null;
+      dropLists();
       taiLaiSau(s);
     };
     row.querySelector('[data-ren="ok"]').onclick = luu;
@@ -3305,7 +3362,7 @@
     await loadProjects();      // số hội thoại của project vừa đổi
     quenPhienProj();
     renderProjChip();
-    cached = null;
+    dropLists();
     loadList();
   }
 

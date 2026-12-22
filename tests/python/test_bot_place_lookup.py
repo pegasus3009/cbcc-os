@@ -76,7 +76,7 @@ async def live_turn():
         patch.object(chatbot_runtime, "apply_chat_partner", return_value=CFG),
         patch.object(chatbot_runtime, "_rp_named_meta", side_effect=lambda _, __, meta: meta),
         patch.object(chatbot_runtime, "_nho_neu_khong_goi"),
-        patch.object(chatbot_runtime, "_nen_tra_loi", return_value=True),
+        patch.object(chatbot_runtime, "_ly_do_im", return_value=""),
         patch.object(chatbot_runtime, "_tai_khoan_cua", return_value=("account", "zalo_personal")),
         patch.object(chatbot_runtime, "record_customer_message"),
         patch.object(chatbot_runtime, "record_bot_message"),

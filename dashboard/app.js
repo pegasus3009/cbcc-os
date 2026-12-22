@@ -90,6 +90,7 @@ function stopCurrent() {
   const sid = savedSessionId;
   try { if (window.JavisLenh) window.JavisLenh.tamDungVi(sid); } catch (e) {}   // Dừng cũng tạm dừng /goal (0.290.0: không xoá)
   if (sid && adaptiveCurrent.has(sid)) adaptiveCancelled.add(adaptiveCurrent.get(sid));
+  if (sid && turns[sid] && turns[sid].cancelPending) turns[sid].cancelPending();
   // Dừng ĐÚNG phiên đang xem (phiên nền khác vẫn chạy). Server huỷ lượt + gửi turn_done về.
   if (sid && ws && ws.readyState === WebSocket.OPEN) {
     try { ws.send(JSON.stringify({ action: "stop", session_id: sid })); } catch (e) {}
@@ -663,7 +664,7 @@ async function napCaiDatGiong() {
 // 2026-11-08: a call or dictation in a partner's chat is heard by the ear of that partner's own model.
 voice.sttSession = () => savedSessionId || "";
 napCaiDatGiong();
-window.JavisVoiceMode = { refresh: napCaiDatGiong, get: () => voiceMode };
+window.JavisVoiceMode = { refresh: napCaiDatGiong, get: () => voiceMode, voice };
 
 // Bậc Live: mic bấm là mở phiên nghe nói thẳng thay cho Web Speech. Bản ghi chữ hai chiều
 // vào khung chat như tin thường; orb theo cùng đạo diễn (nói / nghe / gọi tool).
@@ -1221,7 +1222,7 @@ async function _dongBoNeuLech(isRetry) {
   // A chat being opened meanwhile (the Partners page reopening its chat after a reload) wins: never redraw over it.
   const seq = sessionOpenSeq;
   try {
-    const s = await (await fetch(`/sessions/${encodeURIComponent(sid)}?limit=1`)).json();
+    const s = await (await fetch(`${(typeof window !== "undefined" && window.JavisAccount && window.JavisAccount.member() ? "/me" : "")}/sessions/${encodeURIComponent(sid)}?limit=1`)).json();
     if (sid !== savedSessionId || seq !== sessionOpenSeq || !s || s.error || (turns[sid] && turns[sid].running)) return;
     const m = (s.messages || []).slice(-1)[0];
     if (!m) return;
@@ -1260,7 +1261,9 @@ function handleMessage(data) {
     adaptiveCapable = (data.capabilities || []).includes("adaptive_voice_v1");
     stopTag = data.stop_tag || null;
     if (window.JavisRunning) window.JavisRunning.clear();
-    Object.keys(turns).forEach(sid => { if (turns[sid]) turns[sid].running = false; });
+    Object.keys(turns).forEach(sid => {
+      if (turns[sid] && !turns[sid].cancelPending) turns[sid].running = false;
+    });
     _luotDaDung = {};   // socket mới: turn_done của lượt đã dừng trên socket cũ không còn tới
 
     (data.running || []).forEach(job => {
@@ -1419,6 +1422,8 @@ function handleMessage(data) {
         else turn.defer(_doc);
       }
       try { if (el) el.scrollIntoView({ block: "nearest" }); } catch (e) {}
+    } else {
+      try { nudgeCheck(data.session_id, data.content || ""); } catch (e) {}
     }
     // Đang xem phiên KHÁC thì tin vẫn nằm trong kho phiên (server ghi trước khi bắn), chỉ là
     // không hiện ở khung đang mở. Làm tươi Lịch sử để phiên đó nổi lên - không thì kết quả
@@ -1971,6 +1976,40 @@ let _choNapLenh = null;
 // The partners page's code (workspace.js, a lazy file) is on its way for a "/agent" or "/workflow" command.
 let _partnerCodeLoad = null;
 
+// A failed initial save may leave no server row to reopen from History.
+// Offer recovery in this tab without putting a private draft into a different chat.
+function keepUnsentDraft(sid, brain, msg, atts, firstMessage) {
+  const notice = document.createElement("div");
+  notice.className = "msg msg-ghichu msg-open-notice";
+  notice.setAttribute("role", "status");
+  notice.textContent = window.t("mpick.unsent");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "older-btn";
+  button.textContent = window.t("mpick.restore");
+  notice.appendChild(button);
+  const show = () => {
+    if (currentBrainPath() === brain && !notice.isConnected) { chatAppend(notice); scrollBottom(); }
+  };
+  button.onclick = async () => {
+    if (currentBrainPath() !== brain) return;
+    if (chatInput.value || pendingAttachments.length) {
+      ghiChuThoang(window.t("mpick.clear_first"));
+      return;
+    }
+    if (savedSessionId !== sid) await openStoredSession(sid, null, {empty: firstMessage});
+    if (savedSessionId !== sid || currentBrainPath() !== brain || chatInput.value || pendingAttachments.length) return;
+    window.removeEventListener("javis:sessions-changed", show);
+    notice.remove();
+    chatInput.value = msg;
+    pendingAttachments = atts;
+    renderChips();
+    chatInput.focus();
+  };
+  window.addEventListener("javis:sessions-changed", show);
+  show();
+}
+
 // `opts.wfRun`: tin này đến từ nút CHẠY của trang Cộng sự. Server dùng cờ đó để không
 // đoán lại ý người dùng (xem workflow_chat.quyet_dinh_luot): bấm đúng nút Chạy thì chạy,
 // dù câu trong ô nhập có nghe như đang nói về chính quy trình.
@@ -2060,6 +2099,11 @@ function sendMessage(text, opts) {
   }
   const atts = pendingAttachments.filter(a => a.path);
   if (!msg && atts.length === 0) return;
+  // A follow-up cannot steer a turn the server hasn't received.
+  if (!_tuGiong && !handsFree && savedSessionId && turns[savedSessionId]?.cancelPending) {
+    ghiChuThoang(window.t("mpick.saving"));
+    return;
+  }
   // Trích dẫn (0.171.0): đoạn trích đứng ở đầu tin dạng "> ...", là một phần chữ của tin. Chỉ gắn vào
   // tin thường, không gắn vào lệnh "/" và lượt tự động, rồi xoá chip để tin sau không mang theo nữa.
   if (_quote && window.JavisQuote && _slash.type === "passthrough" && !(opts && opts.adaptive)) {
@@ -2067,20 +2111,16 @@ function sendMessage(text, opts) {
     _quote = null;
     renderChips();
   }
+  const firstMessage = !savedSessionId;
+  let modelSaved = true, modelClaim;
   if (!savedSessionId) {
     savedSessionId = newSid();                           // hội thoại mới → mint id để định tuyến
-    // Đang mở một project ở cột Lịch sử thì hội thoại mới rơi thẳng vào project đó, khỏi phải
-    // gắn tay. Gắn NGAY tại đây vì đây là chỗ duy nhất biết "id này vừa được sinh ra".
+    // Claim the project before sending so its instructions and repositories apply to turn one.
     let _projClaim = null;
     try { if (window.JavisProjects) _projClaim = window.JavisProjects.claim(savedSessionId) || null; } catch (e) {}
-    // 2026-11-15: the first turn waits for that claim (below, with the pin and the repos), so the project's
-    // instructions and its GitHub repos reach this very first message instead of the next one.
-    // Model đã chọn khi khung chat còn trống -> ghim luôn cho phiên vừa sinh (model-picker.js).
-    try { if (window.JavisModelBar) window.JavisModelBar.claimPending(savedSessionId); } catch (e) {}
-    // A working folder pinned on the empty chat follows the session that was just minted (0.158.0).
+    try { if (window.JavisModelBar) modelClaim = window.JavisModelBar.claimPending(savedSessionId); } catch (e) { modelSaved = false; }
     try { if (window.JavisPinnedFolder) _pinWait = window.JavisPinnedFolder.claimPending(savedSessionId); } catch (e) {}
-    // GitHub repos picked on the empty chat (0.362.0): attached AFTER the pin, never at the same time (both rewrite
-    // the session's folder list), and before the turn runs so it starts inside the repos.
+    // Claim repositories after the folder pin. Both rewrite the folder list.
     try {
       if (window.JavisGithubRepos) {
         const _sidNew = savedSessionId;
@@ -2091,6 +2131,8 @@ function sendMessage(text, opts) {
       const _before = _pinWait || Promise.resolve();
       _pinWait = Promise.all([_before.catch(() => {}), _projClaim.catch(() => {})]);
     }
+  } else if (window.JavisModelBar && window.JavisModelBar.pendingSave) {
+    modelClaim = window.JavisModelBar.pendingSave(savedSessionId);
   }
   const sid = savedSessionId;
   // Phiên đang trả lời thì không gửi chồng lượt. NHƯNG tin từ MIC (hay gõ trong lúc rảnh tay)
@@ -2165,16 +2207,18 @@ function sendMessage(text, opts) {
       else window.JavisLenh.chenNgang(sid, msg);
     }
   } catch (e) {}
-  // Lưu cả `url` (đường /upload/raw của file stage): thiếu nó thì F5 xong ảnh trong tin cũ
-  // không còn gì để trỏ tới, và bong bóng chỉ còn trơ cái tên file.
-  recordTurn("user", msg, atts.map(a => ({ name: a.name, kind: a.kind, url: a.url || "" })));
+  // Keep upload URLs for previews after reload.
+  const draftTurn = recordTurn("user", msg, atts.map(a => ({ name: a.name, kind: a.kind, url: a.url || "" })));
+  if (_pinWait || modelClaim) {
+    draftTurn.unsent = atts.map(({name, kind, path, url, sources, attachments}) =>
+      ({name, kind, path, url, sources, attachments}));
+    persistSession();
+  }
   if (_goalRound) { convo[convo.length - 1].goalRound = _goalRound; persistSession(); }
 
   // Soạn message gửi Javis (kèm đường dẫn file trong Sources)
   const _isSkill = _slash.type === "skill";
-  // Tin của /plan, /goal: khối chỉ dẫn đứng ngay TRƯỚC câu người dùng, và ở SAU mọi khối ngữ cảnh
-  // khác (file đính kèm, file ghim, ngữ cảnh giao diện). chuNguoiGo gỡ được từng khối theo thứ
-  // tự nên bong bóng vẫn chỉ hiện đúng câu họ gõ.
+  // Keep /plan and /goal instructions ahead of all other context.
   const _isPrefix = _slash.type === "prefix";
   const _than = _isPrefix ? _slash.prefix + _slash.message : msg;
   let outMsg = _isSkill ? _slash.message : _than;
@@ -2188,13 +2232,7 @@ function sendMessage(text, opts) {
       outMsg = tinDocFile(atts, _than);
     }
   }
-  // File đang ghim đi TRƯỚC mọi thứ: nó là ngữ cảnh nền của cả lượt, không phải dữ liệu
-  // đính kèm một lần. Gửi lại mỗi lượt vì engine API dựng lại payload từ SQLite mỗi lần,
-  // không giữ trạng thái "đang mở file nào" giữa các lượt.
-  // Ngữ cảnh giao diện (Voice V1, spec mục 5): trang đang mở, đoạn đang bôi đen, câu Javis bị
-  // ngắt lời. Đứng SAU khối file ghim và TRƯỚC câu hỏi; rỗng thì không chèn gì.
-  // `voice`: đang nói chuyện bằng giọng (tin từ mic, HAY gõ chữ khi mic rảnh tay đang bật):
-  // câu trả lời sẽ đọc ra loa nên model phải trả lời ngắn như người đang nói (V3).
+  // Attach pinned files and UI context every turn. Voice context also applies to hands-free typing.
   outMsg = boiNguCanh(outMsg, _tuGiong || handsFree);
 
   chatInput.value = ""; chatInput.style.height = "auto";
@@ -2204,14 +2242,8 @@ function sendMessage(text, opts) {
   runActions(turn.turnStart());
   showActivity(window.t("app.act_thinking"));   // hiện NGAY trong khung chat, không đợi server báo
   syncActiveUI();
-  // Server đóng dấu model đang chạy cho phiên ngay từ tin đầu -> bar hiện "ghim" tại chỗ.
   try { if (window.JavisModelBar) window.JavisModelBar.noteStamped(sid); } catch (e) {}
-  // Voice V2: tin đến từ MIC mang cờ `voice` để server đưa qua làn nhanh (bộ não giọng nói)
-  // khi cài đặt bật. V3: đang rảnh tay mà GÕ chữ thì cũng đi làn nhanh, vì đó vẫn là cuộc nói
-  // chuyện bằng giọng (vừa nói vừa gõ bổ sung, một luồng). Mic tắt thì đi bộ não chính như cũ.
-  // `origin_chat` chỉ đi kèm ĐÚNG MỘT tin: tin sinh ra từ cú gõ "/" ở khung Trò chuyện. Sau
-  // đó người dùng đã đứng ở trang Cộng sự và biết kết quả nằm đâu, nên chép mọi lượt tiếp
-  // theo về khung cũ là làm ngập nó bằng một cuộc trò chuyện của người khác.
+  // Both microphone and hands-free typed input use voice routing. Only the first partner turn carries origin_chat.
   const _goc = _gocCongSu[sid] || "";
   delete _gocCongSu[sid];
   const adaptiveMeta = adaptiveCapable && opts && opts.adaptive;
@@ -2219,27 +2251,66 @@ function sendMessage(text, opts) {
                           voice: _tuGiong || handsFree, origin_chat: _goc,
                           voice_input: _tuGiong, voice_turn_id: String(turns[sid].id),
                           wf_run: !!(opts && opts.wfRun), ...(adaptiveMeta || {}) };
-  if(adaptiveMeta) { adaptiveCurrent.set(sid,adaptiveMeta.utterance_id);adaptiveOutbox.set(adaptiveMeta.utterance_id,{payload,element:userElement,since:performance.now()}); }
-  // Held until the server confirms it (chat_ack), resent on the next socket otherwise (see _trackUnacked).
-  // Adaptive voice already has its own receipt (adaptiveOutbox).
-  let _held = null;
-  if (!adaptiveMeta) {
-    payload.client_msg_id = newSid();
-    _trackUnacked(sid, msg, atts.map(a => ({ name: a.name, kind: a.kind, url: a.url || "" })), payload);
-    _held = _unacked[_unacked.length - 1];
+  const sendingTurn = turns[sid];
+  let cancelled = false;
+  if (modelClaim) {
+    _pinWait = Promise.all([Promise.resolve(_pinWait).catch(() => {}),
+      modelClaim.then(ok => { modelSaved = ok; }, () => { modelSaved = false; })]);
   }
+  const restoreDraft = () => {
+    if (cancelled || turns[sid] !== sendingTurn) return false;
+    delete sendingTurn.cancelPending;
+    sendingTurn.running = false;
+    setSessionRunning(sid, false);
+    if (savedSessionId !== sid) {
+      keepUnsentDraft(sid, payload.brain, msg, atts, firstMessage);
+      return false;
+    }
+    hideActivity();
+    // The optimistic bubble has no server copy. Restore it only as a draft.
+    if (userElement) userElement.remove();
+    const index = convo.indexOf(draftTurn);
+    if (index !== -1) { convo.splice(index, 1); persistSession(); }
+    pendingAttachments = atts.concat(pendingAttachments); renderChips();
+    if (!modelSaved) notifySessions();
+    return true;
+  };
+  if (_pinWait) sendingTurn.cancelPending = () => {
+    if (restoreDraft()) chatInput.value = chatInput.value ? msg + "\n" + chatInput.value : msg;
+    cancelled = true;
+    delete sendingTurn.cancelPending;
+  };
   const _send = () => {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      // The socket dropped while the first turn waited for the folder pin: nothing was sent,
-      // so end the turn here and give the text back instead of losing it silently.
-      if (_held) _dropUnacked(_held.id);
-      if (turns[sid]) turns[sid].running = false;
-      setSessionRunning(sid, false); hideActivity(); syncActiveUI();
-      chatInput.value = msg;
+      if (!restoreDraft()) return;
+      if (chatInput.value) chatInput.value = msg + "\n" + chatInput.value;
+      else chatInput.value = msg;
+      runActions(turn.turnDone()); syncActiveUI();
       ghiChuThoang(window.t("app.ws_mat_ket_noi"));
       return;
     }
-    if (_held) { _sendUnacked(_held); return; }
+    delete sendingTurn.cancelPending;
+    if (cancelled || turns[sid] !== sendingTurn) return;
+    if (!modelSaved) {
+      if (!restoreDraft()) return;
+      chatInput.value = chatInput.value ? msg + "\n" + chatInput.value : msg;
+      runActions(turn.turnDone()); syncActiveUI();
+      ghiChuThoang(window.t("mpick.save_failed"));
+      return;
+    }
+    if (draftTurn.unsent) {
+      delete draftTurn.unsent;
+      if (savedSessionId === sid) persistSession();
+    }
+    // Only queue for reconnect once the model is saved. A socket opening
+    // during the POST must not start this turn with the default model.
+    if (!adaptiveMeta) {
+      payload.client_msg_id = newSid();
+      _trackUnacked(sid, msg, atts.map(a => ({ name: a.name, kind: a.kind, url: a.url || "" })), payload);
+      _sendUnacked(_unacked[_unacked.length - 1]);
+      return;
+    }
+    if(adaptiveMeta) { adaptiveCurrent.set(sid,adaptiveMeta.utterance_id);adaptiveOutbox.set(adaptiveMeta.utterance_id,{payload,element:userElement,since:performance.now()}); }
     try { ws.send(JSON.stringify(payload)); } catch (e) {}
   };
   const _w = _pinWait; _pinWait = null;
@@ -2414,6 +2485,7 @@ function recordTurn(role, text, atts, ask, buoc) {
                  ? buoc : undefined });
   if (convo.length > 200) convo = convo.slice(-200);
   persistSession();
+  return convo[convo.length - 1];
 }
 function restoreSession() {
   let s = null;
@@ -2421,6 +2493,15 @@ function restoreSession() {
   if (!s) return;
   convo = Array.isArray(s.convo) ? s.convo : [];
   savedSessionId = s.sessionId || null;
+  // Reload during a model save: offer the unsent message for editing, never replay it.
+  const draft = convo.find(t => t && t.role === "user" && Array.isArray(t.unsent));
+  if (draft) {
+    convo.splice(convo.indexOf(draft), 1);
+    chatInput.value = draft.text || "";
+    pendingAttachments = draft.unsent;
+    renderChips();
+    ghiChuThoang(window.t("mpick.save_failed"));
+  }
   // brains-ui nạp các brain từ server SAU bước khôi phục này. Nếu option brain của cuộc
   // đang xem chưa có trong dropdown, graphSource tạm là "brain"; sự kiện change khi option
   // về là hoàn tất khởi động, không phải người dùng đổi brain. Nhớ brain thật của cuộc đã
@@ -2444,7 +2525,7 @@ function restoreSession() {
     // brain đang chọn. Không có thì hành vi y như cũ, không hỏng thêm gì.
     if (t.buoc && window.JavisSteps && window.JavisSteps.tomTat(t.buoc).hien)
       chatAppend(window.JavisSteps.ve(null, t.buoc, false));
-    const el = appendJavisMessage(t.text, t.ts || 0, t.brain || s.brain);
+    const el = appendJavisMessage(t.visual || t.text, t.ts || 0, t.brain || s.brain);
     _traLoi.push({ el, entry: t });
     // T2: tin đã có mã (lịch sử hay gói turn_saved) mang lại hàng reaction; tin lưu trước bản này không có mã thì không có nút.
     try {
@@ -2518,22 +2599,19 @@ function _safeDraw(draw, m, brain) {
   }
 }
 
-// Dựng lại MỘT tin đã lưu thành bong bóng, trả về mục tương ứng cho convo (null nếu bỏ qua).
-// Dùng chung cho lượt mở hội thoại và lượt chèn ngược, để hai đường không trôi lệch nhau.
+// Draws ONE stored message, returns its convo entry (null when skipped). Shared by opening a chat and loading older
+// pages. convo is saved for the next F5, so it gets the CLEAN text, never the one with hidden blocks.
 function veTinDaLuu(m, brainCua, sidCua) {
-  const ts = m.ts ? Math.round(m.ts * 1000) : 0;   // server lưu epoch giây (sessions.py)
-  // convo là thứ được ghi xuống localStorage rồi dựng lại ở lần F5 sau. Nhét bản CÒN khối
-  // vào đây là lỗi sống dai qua mọi lần tải lại, dù bong bóng lượt này đã sạch.
+  const ts = m.ts ? Math.round(m.ts * 1000) : 0;   // the server stores epoch seconds (sessions.py)
   if (m.role === "user") {
-    // Server chỉ lưu CHỮ đã gửi (kèm khối ngữ cảnh), không lưu riêng danh sách đính kèm.
-    // Đọc lại từ chính khối đó, không thì mở lại hội thoại là ảnh và file biến mất khỏi
-    // bong bóng, người dùng không xem lại được mình đã gửi gì (chủ repo báo 2026-09-10).
+    // Attachments are read back from the stored text's context block (the server keeps no separate list).
     const _sach = chuNguoiGo(m.content || "");
     const _vongCu = window.JavisLenh && window.JavisLenh.docVong ? window.JavisLenh.docVong(m.content || "") : null;
     if (_vongCu) { appendGoalRound(_vongCu, false); return { role: "user", text: _sach, atts: [], ts, goalRound: _vongCu }; }
     const _atts = docDinhKem(m.content || "");
     // 0.440.0: the Javis Gate sender ("from ChatGPT") is read from the stored text, which still has its block.
     const el = appendUserMessage(_sach, _atts, ts, nguonGate(m.content || ""));
+    stampTs(el, m);
     if(m.voice_metadata && m.voice_metadata.response_policy==='ack_only' && !m.voice_metadata.answer_requested) renderVoiceReceipt(el,{...m.voice_metadata,session_id:savedSessionId});
     // 2026-11-30: the emoji the chat's assistant put on this message (read-only chips under the bubble).
     const _ar = (m.agent_reactions || []).length ? m.agent_reactions : null;
@@ -2545,13 +2623,12 @@ function veTinDaLuu(m, brainCua, sidCua) {
     return { role: "user", text: _sach, atts: _atts, ts, voice_metadata:m.voice_metadata, mid: m.id,
              agentReactions: _ar || undefined };
   }
-  // brainCua: server LƯU SẴN brain của phiên (cột brain trong bảng sessions). Trước đây
-  // vứt đi nên ảnh trong hội thoại cũ luôn ghép với brain đang chọn - mở hội thoại của
-  // brain khác là ảnh hỏng hết. Giữ luôn vào convo để lần khôi phục sau còn dùng.
+  // brainCua: the chat's own brain, so pictures in a chat of another brain still resolve; kept in convo too.
   if (m.role === "assistant") {
-    const el = appendJavisMessage(m.content || "", ts, brainCua);
+    const el = appendJavisMessage(m.visual_content || m.content || "", ts, brainCua);
+    stampTs(el, m);
     // T2 (0.154.0): mã tin, content_sha và reaction đi theo bong bóng lẫn convo, để thả cảm xúc được và F5 vẫn còn.
-    const entry = { role: "javis", text: m.content || "", atts: [], ts, brain: brainCua,
+    const entry = { role: "javis", text: m.content || "", visual: m.visual_content, atts: [], ts, brain: brainCua,
                     mid: m.id, sha: m.content_sha || "", reaction: m.reaction || null };
     entry.pinned = !!m.pinned;   // 0.374.0: pinned into the chat's contents (marks rail)
     try {
@@ -2564,14 +2641,13 @@ function veTinDaLuu(m, brainCua, sidCua) {
   return null;
 }
 
-// Ghim khung ở ĐÁY trong một quãng ngắn sau lượt mở hội thoại.
-//
-// Đặt scrollTop đúng một lần là không đủ: khung còn cao thêm vài nhịp nữa sau đó. Thanh mốc
-// hội thoại tự chèn nó vào rồi bật lề phải làm bong bóng xuống dòng, ảnh trong tin
-// cũ tải xong mới đẩy chiều cao ra. Đo thật trên cuộc 120 tin: mở xong đứng cách đáy 174px,
-// tức câu trả lời gần nhất - đúng thứ người ta vào để đọc - bị cắt mất một đoạn.
-//
-// Nhả NGAY khi người dùng tự cuộn, để cái ghim này không giành tay lái với họ.
+// The stored time (epoch seconds) on a drawn message: a history search hit opens the chat at it (chat-search-jump.js).
+function stampTs(el, m) { if (el && m.ts) el.dataset.ts = String(m.ts); }
+
+// Pins the view to the BOTTOM for a moment after a chat opens: the list keeps growing for a few frames (the marks rail,
+// old pictures loading), and one scrollTop left a 120-message chat 174px short of its last answer. Lets go the moment
+// the owner scrolls, or when a search hit took this open to its message (_pinStop).
+let _pinStop = -1;
 function ghimDay(ticket, ms) {
   const het = Date.now() + (ms || 700);
   let thoi = false;
@@ -2583,6 +2659,7 @@ function ghimDay(ticket, ms) {
     chatArea.removeEventListener("touchmove", nhaTay);
   };
   const nhip = () => {
+    if (ticket === _pinStop) { go(); return; }
     if (thoi || ticket !== sessionOpenSeq) { go(); return; }
     scrollBottom(true);
     if (Date.now() < het) requestAnimationFrame(nhip); else go();
@@ -2629,7 +2706,7 @@ async function taiTinCu() {
   const nut = _moiTinCu && _moiTinCu.querySelector(".older-btn");
   if (nut) { nut.disabled = true; nut.textContent = window.t("app.older_loading"); }
   try {
-    const u = `/sessions/${encodeURIComponent(st.sid)}/messages?limit=${TIN_MOI_LUOT}&tools=0` +
+    const u = `${(typeof window !== "undefined" && window.JavisAccount && window.JavisAccount.member() ? "/me" : "")}/sessions/${encodeURIComponent(st.sid)}/messages?limit=${TIN_MOI_LUOT}&tools=0` +
       `&before_ts=${encodeURIComponent(st.ts)}&before_id=${encodeURIComponent(st.id)}`;
     const d = await (await fetch(u)).json();
     // Đổi phiên giữa chừng thì khúc vừa về là của cuộc khác - vứt đi, đừng chèn nhầm.
@@ -2694,7 +2771,11 @@ try {
 } catch (e) {}
 
 // tools=0: the chat view never shows stored tool calls, and they can be most of the payload (see sessions_get).
-function _urlPhien(id) { return `/sessions/${encodeURIComponent(id)}?limit=${TIN_MOI_LUOT}&tools=0`; }
+// A member reads its chats through /me/sessions (2026-12-17); asked in place for tests that lift this out.
+function _urlPhien(id) {
+  const me = (typeof window !== "undefined" && window.JavisAccount && window.JavisAccount.member() ? "/me" : "");
+  return `${me}/sessions/${encodeURIComponent(id)}?limit=${TIN_MOI_LUOT}&tools=0`;
+}
 function _ghiCachePhien(id, sess) {
   if (!id || !sess || sess.error) return;
   const at = Date.now();
@@ -2832,6 +2913,28 @@ async function openStoredSession(id, stillCurrent, opts) {
 //   "slow"   nothing drawn yet for the chat just picked, the server is taking long;
 //   "stale"  a copy kept in this browser is on screen, the newest messages are not loaded;
 //   "failed" the chat could not be loaded at all.
+// 2026-12-15: a failed-check card landed in ANOTHER chat: one unstored line here with a button to it.
+function nudgeCheck(sid, content) {
+  const v = window.JavisViec ? window.JavisViec.tach(content).viec : null;
+  if (!sid || !v || v.status !== "kiem" || !v.id) return;
+  document.querySelectorAll(".msg-kiem-nudge").forEach((x) => { if (x.dataset.id === v.id) x.remove(); });
+  const el = document.createElement("div");
+  el.className = "msg msg-ghichu msg-kiem-nudge";
+  el.dataset.id = v.id;
+  el.setAttribute("role", "status");
+  const text = document.createElement("span");
+  text.textContent = window.t("viec.kiem_nudge", { title: v.title || "" });
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "older-btn";
+  btn.textContent = window.t("viec.kiem_nudge_open");
+  btn.onclick = () => { el.remove(); openStoredSession(sid); };
+  el.appendChild(text);
+  el.appendChild(btn);
+  chatAppend(el);
+  scrollBottom();
+}
+
 function _hideOpenNotice() {
   if (_openNoticeEl && _openNoticeEl.parentNode) _openNoticeEl.parentNode.removeChild(_openNoticeEl);
   _openNoticeEl = null;
@@ -2931,7 +3034,7 @@ function resetChatView() {
   chatArea.innerHTML = "";
   savedSessionId = null;
   persistSession();
-  notifySessions();
+  notifySessions("new");
   syncActiveUI();
   try { if (window.JavisBackground) window.JavisBackground.reset(); } catch (e) {}
 }
@@ -2957,8 +3060,10 @@ function newChat() {
   resetChatView();
   try { chatInput.focus(); } catch (e) {}
 }
+// older, hold: for chat-search-jump.js. hold() stops the open's pin to the bottom and the follow of the end.
 window.JavisSessions = { open: openStoredSession, new: newChat, blank: blankChat, brain: () => currentBrainPath(),
-                         current: () => savedSessionId, prefetch: prefetchSession, prefetchMany: prefetchMany };
+                         current: () => savedSessionId, prefetch: prefetchSession, prefetchMany: prefetchMany,
+                         older: loadOlderPage, hold: () => { _pinStop = sessionOpenSeq; chatScroll.setStuck(false); } };
 // Báo các UI khác (sidebar Lịch sử trong chat workspace) biết phiên/danh sách vừa đổi
 // Performance (2026-11-05): `reason` "open" = only WHICH chat is on screen changed (a switch), no message was added.
 // Listeners that count or list messages (history list, unread and job counts) skip their network round on it.
@@ -3718,17 +3823,19 @@ function jumpToQuoted(qEl) {
     skip: ".uquote",
     scroller: chatArea,
     beforeScroll: () => chatScroll.setStuck(false),
-    loadOlder: async () => {
-      const st = _tinCu;
-      if (!st || !st.con || st.sid !== savedSessionId) return false;
-      // A page already on its way (the list reached the top by itself): give it a moment, then look again.
-      if (st.dangTai) { await new Promise(r => setTimeout(r, 500)); return true; }
-      const n = chatArea.querySelectorAll(".msg").length;
-      await taiTinCu();
-      return chatArea.querySelectorAll(".msg").length > n;
-    },
+    loadOlder: loadOlderPage,
     flashClass: "quote-flash",
   });
+}
+// One more page of older messages: true when some were added. A page already on its way (the list reached the top by
+// itself): give it a moment, then look again.
+async function loadOlderPage() {
+  const st = _tinCu;
+  if (!st || !st.con || st.sid !== savedSessionId) return false;
+  if (st.dangTai) { await new Promise(r => setTimeout(r, 500)); return true; }
+  const n = chatArea.querySelectorAll(".msg").length;
+  await taiTinCu();
+  return chatArea.querySelectorAll(".msg").length > n;
 }
 // The quote is a span with role="button": Enter and Space work on it like on a real button.
 chatArea.addEventListener("keydown", (e) => {
@@ -4362,7 +4469,7 @@ function initStarfield() {
   let sky = SKY_DARK;
   let cssW = 0, cssH = 0, dpr = 1, lastDraw = 0;
   const STAR_IDLE_MS = 250;
-  const STAR_PARKED_MS = 400;   // how often the loop looks again while nobody can see the canvas
+  const STAR_PARKED_MS = 400;   // look-again rhythm while parked, only where nothing can wake the loop (see wake)
   let watchingSize = false;  // a ResizeObserver tells us when the panel changes size
   let sizeDirty = true;      // the panel's size may have changed: measure once at the next draw
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -4410,8 +4517,24 @@ function initStarfield() {
 
   // Nobody can see the canvas: a hidden tab, or a management page in front of the home screen.
   const isParked = () => document.hidden || document.body.classList.contains("in-console");
-  // While parked the timer only looks again; it asks for a frame once there is something to draw.
-  const wake = () => { if (isParked()) setTimeout(wake, STAR_PARKED_MS); else requestAnimationFrame(draw); };
+  // While parked nothing is scheduled at all (2026-12-13). The loop used to look again every STAR_PARKED_MS for as long
+  // as a management page stayed in front: a timer every 400 ms, for hours, to find the same answer. The only two things
+  // that can bring the canvas back into view now wake it: the tab becoming visible, and `in-console` leaving <body>.
+  // Without a MutationObserver the old look-again timer stays, so the canvas can never stay frozen.
+  let parkedAsleep = false, watchingPark = false;
+  const unpark = () => { if (parkedAsleep && !isParked()) { parkedAsleep = false; requestAnimationFrame(draw); } };
+  document.addEventListener("visibilitychange", unpark);
+  if (typeof MutationObserver === "function") {
+    try {
+      new MutationObserver(unpark).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      watchingPark = true;
+    } catch (e) { /* look again on a timer */ }
+  }
+  const wake = () => {
+    if (!isParked()) { requestAnimationFrame(draw); return; }
+    if (watchingPark) parkedAsleep = true;
+    else setTimeout(wake, STAR_PARKED_MS);
+  };
   function draw(now) {
     // 0.415.0: một trang quản lý (Cộng sự, Cài đặt...) đang che màn chính thì nền sao không ai nhìn thấy; vẽ tiếp chỉ đốt
     // CPU, và đo kích thước ở dưới còn ép trình duyệt tính lại bố cục mỗi lần. Khung cuối vẫn nằm trên canvas khi quay về.
@@ -4430,9 +4553,10 @@ function initStarfield() {
     // a frame on every frame only to return at once (hidden tab, a management page in front, a draw not due yet): 60
     // callbacks a second for at most four draws, and every one of those frames made the browser tick all the CSS
     // animations on the page too. A timer may fire a little late; the twinkle advances by elapsed time, so it shows no
-    // difference. Coming back to the home screen draws within STAR_PARKED_MS; the last frame stays on the canvas.
+    // difference. Coming back to the home screen draws on the next frame; the last frame stays on the canvas.
     if (active) requestAnimationFrame(draw);
-    else setTimeout(wake, parked ? STAR_PARKED_MS : Math.max(16, wait > 0 ? wait : interval));
+    else if (parked) wake();
+    else setTimeout(wake, Math.max(16, wait > 0 ? wait : interval));
     if (parked || wait > 0) return;
     const dt = (now && lastDraw) ? Math.min(now - lastDraw, 1000) : (active ? 33 : 66);
     lastDraw = now || 0;
@@ -4929,14 +5053,18 @@ window.JavisAttach = {
   note: (s) => { attachNote = String(s || ""); renderChips(); },
 };
 
-// Dán ảnh (Ctrl+V) thành file đính kèm. Dán CHỮ thì giữ chữ: tới 12.000 ký tự / 150 dòng vẫn dán
-// thẳng vào ô chat như thường. Vượt ngưỡng thì chat-paste.js hiện cả đoạn và HỎI: dán vào chat,
-// đính kèm .txt hay huỷ (0.430.1). Trước đây quá 1.500 ký tự là tự thành file, chủ không còn thấy
-// mình đã dán gì.
+// A pasted picture becomes an attachment. Words paste as usual; past 12,000 characters or 150 lines chat-paste.js
+// asks: paste, attach as .txt, or cancel (0.430.1).
 function pasteAsTxt(text) {
   uploadFile(window.JavisPaste.textFile(text));
 }
+// #2158: files go to the main chat only while it shows (Javis screen, or a page with body.on-chat).
+function mainChatOnScreen() {
+  const page = nguCanhTrang();
+  return !page || page === "home" || document.body.classList.contains("on-chat");
+}
 document.addEventListener("paste", (e) => {
+  if (e.defaultPrevented || !mainChatOnScreen()) return;
   const items = e.clipboardData?.items;
   if (!items) return;
   for (const it of items) {
@@ -4955,30 +5083,29 @@ document.addEventListener("paste", (e) => {
   paste.offer(txt, (value) => paste.insertAt(chatInput, range, value), pasteAsTxt);
 });
 
-// Kéo-thả file
-// Vài khung có ô thả RIÊNG của nó (ngăn kéo project...) và tự đánh dấu [data-localdrop].
-// Thả vào đó thì file phải đi vào đúng khung đó, không được rơi tiếp xuống khung chat -
-// chủ repo báo 03/09: kéo file vào ô "kéo thả vào đây" của project thì nó nhảy sang chat.
+// Drag and drop. A box with its own drop zone (project drawer, Teams, a customer reply) is marked [data-localdrop]:
+// its file stays there.
 const inLocalDrop = (e) => !!(e.target && e.target.closest && e.target.closest("[data-localdrop]"));
 let dragDepth = 0;
 window.addEventListener("dragenter", (e) => {
   if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) {
-    dragDepth++; if (!inLocalDrop(e)) dropOverlay.classList.add("show");
+    dragDepth++; if (!inLocalDrop(e) && mainChatOnScreen()) dropOverlay.classList.add("show");
   }
 });
-// dragover nổ liên tục nên nó là chỗ chuẩn nhất để bật/tắt lớp phủ: rê qua ô thả riêng thì
-// lớp phủ biến đi, rê ra ngoài lại hiện.
+// dragover fires all the time, so it toggles the overlay.
 window.addEventListener("dragover", (e) => {
   e.preventDefault();
-  if (inLocalDrop(e)) dropOverlay.classList.remove("show");
+  if (inLocalDrop(e) || !mainChatOnScreen()) dropOverlay.classList.remove("show");
   else if (dragDepth > 0) dropOverlay.classList.add("show");
 });
 window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; dropOverlay.classList.remove("show"); } });
+// Capture: a drop a local zone stops never bubbles here, and the overlay would stick.
+window.addEventListener("drop", () => { dragDepth = 0; dropOverlay.classList.remove("show"); }, true);
 window.addEventListener("drop", (e) => {
-  dragDepth = 0; dropOverlay.classList.remove("show");
-  if (inLocalDrop(e)) return;   // chỗ kia đã preventDefault + chặn bọt, không đụng vào
-  e.preventDefault();
-  // chupFile gọi NGAY trong sự kiện thả, trước mọi await (xem chú thích ở hàm).
+  if (inLocalDrop(e)) return;   // that zone took it
+  e.preventDefault();           // or the browser opens the file in place of Javis
+  if (!mainChatOnScreen()) return;
+  // chupFile runs inside the event, before any await (see the function).
   if (e.dataTransfer?.files) [...e.dataTransfer.files].map(chupFile).forEach(p => p.then(f => uploadFile(f)));
 });
 // Chép dữ liệu file NGAY lúc thả hay dán (0.65.30). iPhone chỉ cho đọc file kéo thả (ảnh vừa chụp
@@ -5490,18 +5617,23 @@ async function _fetchAuthStatus(retries = 3, delayMs = 500) {
   return null;
 }
 
-// Cổng đăng nhập THỐNG NHẤT (thay initSetup+initAuth ở boot):
-// - đã đăng nhập (hoặc local không bắt buộc) → onboarding tùy chọn.
-// - public/đã đặt mật khẩu mà CHƯA có tài khoản → ÉP wizard tạo tài khoản (mật khẩu bắt buộc).
-// - đã có tài khoản mà chưa đăng nhập → màn đăng nhập.
-let _wizardMandatory = false;
+async function openSetup(status) {
+  await window.JavisNapCham.cho("setup");
+  if (window.JavisSetup) return window.JavisSetup.open(status);
+  authOverlay.classList.add("open");
+  document.getElementById("authErr").textContent = window.t("app.err_net");
+}
+
 async function initAuthGate() {
   const s = await _fetchAuthStatus();
   // null = hỏi server thất bại hẳn (mất mạng thật) - ĐỪNG ép màn đăng nhập lên trong lúc
   // cookie phiên rất có thể vẫn còn hợp lệ, chỉ là chưa hỏi được. Cứ để nguyên UI, mọi lệnh
   // gọi API thật sự (chat, file...) tự lộ ra nếu phiên đã hết hạn thật.
   if (!s) return;
-  if (s.authed) { _authedThisPage = true; initSetup(); return; }
+  if (s.authed) { _authedThisPage = true;
+    if (s.setup_step || (s.needs_setup && !s.setup_done)) await openSetup(s);
+    return;
+  }
   if (s.needs_setup && s.setup_locked) {
     // The owner's password went missing (owner incident 2026-11-22): the server refuses a new account from here, so
     // show the sign-in page with the way back instead of a form anyone could have filled in. One short line stays out;
@@ -5516,28 +5648,9 @@ async function initAuthGate() {
     return;
   }
   if (s.needs_setup) {
-    _wizardMandatory = !!s.require_login;
-    const wz = document.getElementById("setupWizard");
-    if (!wz) { authOverlay.classList.add("open"); return; }
-    if (_wizardMandatory) {
-      // A public server REQUIRES the admin account. Say so where the fields are, in normal ink,
-      // instead of "(recommended) ... leave blank" at the top and a red line below the button
-      // that reads like an error and is only seen after scrolling. Swapping the i18n key, not
-      // just the text, keeps the right wording when the language changes.
-      const swap = (el, attr, key) => {
-        if (!el) return;
-        el.setAttribute(attr, key);
-        if (attr === "data-i18n-ph") el.placeholder = window.t(key); else el.textContent = window.t(key);
-      };
-      swap(wz.querySelector('[data-i18n="wz.s2_rec"]'), "data-i18n", "wz.s2_req");
-      swap(wz.querySelector('[data-i18n="wz.pass_note"]'), "data-i18n", "app.wz_mandatory");
-      const pass = document.getElementById("wzPass");
-      if (pass) { pass.required = true; swap(pass, "data-i18n-ph", "wz.pass_ph_req"); }
-      const pass2 = document.getElementById("wzPass2");
-      if (pass2) pass2.required = true;
-    }
-    wz.classList.add("open");
+    await openSetup(s);
   } else {
+    window.JavisSetup?.close();
     authOverlay.classList.add("open");
   }
 }
@@ -5869,65 +5982,49 @@ async function loadOrModels(saved, force) {
 
 // ---- Bộ cài đặt lần đầu ----
 function _fd(obj) { const f = new FormData(); Object.entries(obj).forEach(([k, v]) => f.append(k, v)); return f; }
-async function initSetup() {
-  try {
-    const s = await (await fetch("/settings")).json();
-    // Đã setup, đã có tài khoản, hoặc bị chặn auth (đang ở màn đăng nhập) → không hiện wizard
-    if (s.setup_done || (s.auth && s.auth.has_password) || s.auth_required) return false;
-    document.getElementById("wzWsName").value = s.workspace_name || "";
-    document.getElementById("setupWizard").classList.add("open");
-    return true;
-  } catch (e) { return false; }
+async function saveSetupLocale(lang) {
+  const tz = document.getElementById("wzTz").value;
+  const data = JSON.stringify({ tz, ui_lang: lang });
+  const reply = await (await fetch("/settings", { method: "POST", body: _fd({ section: "locale", data }) })).json();
+  if (!reply.ok) throw new Error(reply.error || window.t("app.err_net"));
+  await window.JavisI18n.setLang(lang);
 }
+
 if (document.getElementById("wzFinish")) {
+  const pass2 = document.getElementById("wzPass2");
+  if (pass2) pass2.required = true;
   document.getElementById("wzFinish").addEventListener("click", async () => {
-    const err = document.getElementById("wzErr"); err.textContent = "";
-    const ws = document.getElementById("wzWsName").value.trim();
-    const user = document.getElementById("wzUser").value.trim();
-    const pass = document.getElementById("wzPass").value;
-    const prov = (document.querySelector('input[name="wzprov"]:checked') || {}).value || "anthropic-cli";
-    const btn = document.getElementById("wzFinish"); btn.disabled = true; btn.textContent = window.t("settings.saving");
-    // Ô mã thiết lập nằm ở mục 2, còn nút bấm và dòng báo lỗi nằm tít dưới đáy. Bỏ trống rồi
-    // bấm thì người dùng chỉ thấy một dòng đỏ ở đáy, không thấy ô nào đang trống - có người
-    // còn không biết là CÓ một ô như vậy. Nên khi lỗi phải KÉO MÀN HÌNH tới đúng ô đó.
-    const _soiOTrong = (o, cau) => {
-      err.textContent = cau;
-      btn.disabled = false; btn.textContent = window.t("app.wz_start");
-      if (o) { try { o.scrollIntoView({ block: "center", behavior: "smooth" }); o.focus(); } catch (e) {} }
+    const btn = document.getElementById("wzFinish");
+    const err = document.getElementById("wzErr");
+    const password = document.getElementById("wzPass");
+    const pass = password.value;
+    const user = document.getElementById("wzUser").value.trim() || "admin";
+    const token = document.getElementById("wzToken");
+    const code = token.value.replace(/\s/g, "");
+    err.textContent = "";
+    const _soiOTrong = (input, message) => {
+      err.textContent = message;
+      input.focus();
     };
-    if (_wizardMandatory && !pass) {
-      return _soiOTrong(document.getElementById("wzPass"),
-                        window.t("app.wz_pw_required"));
-    }
-    // 2026-11-11 (owner): the password is typed twice. Checked before anything is sent, so a typo never becomes the
-    // password of a fresh install. A password left empty on purpose (personal machine) needs both boxes empty.
+    if (token.required && !/^\d{9}$/.test(code)) return _soiOTrong(token, window.t("setup.bad_code"));
+    if (Array.from(pass.trim()).length < 8) return _soiOTrong(password, window.t("setup.hint"));
     const pass2El = document.getElementById("wzPass2");
+    document.getElementById("wzRepeat").hidden = false;
     if (pass2El && pass !== pass2El.value) {
       return _soiOTrong(pass ? pass2El : document.getElementById("wzPass"), window.t("app.pw_mismatch"));
     }
+    btn.disabled = true;
     try {
-      if (pass) {
-        const d = await (await fetch("/auth/setup", { method: "POST", body: _fd({ username: user || "admin", password: pass }) })).json();
-        // Mã thiết lập đã bỏ (0.64.47): lần đầu chỉ cần tên + mật khẩu. Lỗi còn lại là mật
-        // khẩu (quá ngắn...) nên kéo về đúng ô mật khẩu.
-        if (!d.ok) { return _soiOTrong(document.getElementById("wzPass"), d.error || window.t("app.wz_pw_err")); }
-      }
-      // Timezone: what "today" means for every report and reminder from the first chat on. Saved after the account so the
-      // call is authorised. Not a stop: the account already exists by now, and a refusal (a name the server's tz database
-      // lacks, which the browser list makes very unlikely) leaves the default, still changeable in Settings.
-      const tzSel = document.getElementById("wzTz");
-      if (tzSel && tzSel.value) {
-        await fetch("/settings", { method: "POST", body: _fd({ section: "locale", data: JSON.stringify({ tz: tzSel.value }) }) });
-      }
-      await fetch("/settings", { method: "POST", body: _fd({ section: "general", data: JSON.stringify({ workspace_name: ws, setup_done: true }) }) });
-      const _PM = { "anthropic-cli": "sonnet", "openai-oauth": "gpt-5.5", "openrouter": "openai/gpt-4o-mini" };
-      const _mp = { main: { provider: prov, model: _PM[prov] || "sonnet" } };
-      const _ork = (document.getElementById("wzOrKeyInput") || {}).value;
-      if (prov === "openrouter" && _ork && _ork.trim()) _mp.openrouter_key = _ork.trim();
-      await fetch("/settings", { method: "POST", body: _fd({ section: "model", data: JSON.stringify(_mp) }) });
-      // CBCC OS: sau bước cài đặt, đi thẳng tới trang khai báo hồ sơ công vụ (plugin cbcc-ho-so).
-      location.href = "/ext/cbcc-ho-so/";
-    } catch (e) { err.textContent = window.t("app.err_net"); btn.disabled = false; btn.textContent = window.t("app.wz_start"); }
+      // Step 1 of the wizard (language, timezone, names) is stored with the account (setup.js profile()).
+      const profile = window.JavisSetup && window.JavisSetup.profile ? JSON.stringify(window.JavisSetup.profile()) : "";
+      const body = _fd({ username: user, password: pass, setup_token: code, onboarding: "1", profile });
+      const d = await (await fetch("/auth/setup", { method: "POST", body })).json();
+      if (!d.ok) return _soiOTrong(d.activation_required ? token : password, d.error || window.t("app.wz_pw_err"));
+      password.value = pass2El.value = token.value = "";
+      // Start the dashboard with its new cookie, including the socket and all authenticated stores.
+      location.reload();
+    } catch (e) { err.textContent = window.t("app.err_net"); }
+    finally { btn.disabled = false; }
   });
 }
 
@@ -5959,31 +6056,6 @@ if (document.getElementById("wzFinish")) {
     new MutationObserver(() => { if (!filled) fillIfShown(); }).observe(wz, { attributes: true, attributeFilter: ["class"] });
   }
   window.addEventListener("javis:i18n", () => { if (filled) fill(); });
-})();
-
-// Wizard - chọn nhà cung cấp (card radio) + hiện ô key OpenRouter + gợi ý cách kết nối
-(function () {
-  const cards = document.querySelectorAll("#wzProv .wz-card");
-  if (!cards.length) return;
-  const orKey = document.getElementById("wzOrKey");
-  const hint = document.getElementById("wzProvHint");
-  const HINTS = {
-    "anthropic-cli": () => window.t("app.wz_hint_cli_1") + "<code>claude auth login --claudeai</code>" + window.t("app.wz_hint_cli_2"),
-    "openai-oauth": () => window.t("app.wz_hint_gpt_1") + "<b>Models</b>" + window.t("app.wz_hint_gpt_2") + "<code>codex login</code>" + window.t("app.wz_hint_gpt_3"),
-    "openrouter": () => window.t("app.wz_hint_or_1") + "<a href='https://openrouter.ai/keys' target='_blank' style='color:var(--link-ink)'>openrouter.ai/keys</a>" + window.t("app.wz_hint_or_2"),
-  };
-  function pick(prov) {
-    cards.forEach(c => c.classList.toggle("sel", c.dataset.prov === prov));
-    const r = document.querySelector('input[name="wzprov"][value="' + prov + '"]'); if (r) r.checked = true;
-    if (orKey) orKey.style.display = prov === "openrouter" ? "" : "none";
-    if (hint) hint.innerHTML = HINTS[prov] ? HINTS[prov]() : "";
-  }
-  cards.forEach(c => c.addEventListener("click", () => pick(c.dataset.prov)));
-  pick("anthropic-cli");
-  window.addEventListener("javis:i18n", () => {
-    const da = document.querySelector('input[name="wzprov"]:checked');
-    pick((da && da.value) || "anthropic-cli");
-  });
 })();
 
 // ============================================

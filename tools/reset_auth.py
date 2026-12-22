@@ -124,6 +124,8 @@ def main(argv=None) -> int:
         "Done, the old password is gone. Every signed-in device is signed out.")
     say("Mở lại Civi rồi đặt mật khẩu mới trong vòng 24 giờ.",
         "Open Civi again and set a new password within 24 hours.")
+    say("Thiết bị nào mở Civi trước trong 24 giờ đó cũng đặt được mật khẩu, nên hãy làm ngay.",
+        "Any device that opens Civi first within those 24 hours can set it, so do it now.")
     return 0
 
 

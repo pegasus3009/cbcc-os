@@ -8,6 +8,55 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.765.4] - 2026-12-20
+### Fixed
+- **Zalo: the bot gets a file sent right after the call.** When called in a group to handle a file, the bot can take a file the same person sends just after the message.
+
+## [0.765.3] - 2026-12-19
+### Improved
+- **Core updates from Javis OS 0.704.1 to 0.765.3**, reviewed and approved. Javis releases included:
+  - Javis 0.765.3 (2026-12-19).
+  - Javis 0.765.2 (2026-12-19).
+  - Javis 0.765.1 (2026-12-18).
+  - Javis 0.765.0 (2026-12-18).
+  - Javis 0.764.0 (2026-12-18).
+  - Javis 0.763.0 (2026-12-18).
+  - Javis 0.762.1 (2026-12-18).
+  - Javis 0.762.0 (2026-12-18).
+  - Javis 0.761.0 (2026-12-18).
+  - Javis 0.760.0 (2026-12-18).
+  - Javis 0.759.0 (2026-12-18).
+  - Javis 0.758.0 (2026-12-17).
+  - Javis 0.757.0 (2026-12-17).
+  - Javis 0.756.1 (2026-12-17).
+  - Javis 0.756.0 (2026-12-17).
+  - Javis 0.755.0 (2026-12-17).
+  - Javis 0.754.0 (2026-12-17).
+  - Javis 0.753.0 (2026-12-17).
+  - Javis 0.752.0 (2026-12-17).
+  - Javis 0.751.0 (2026-12-17).
+  - Javis 0.750.1 (2026-12-17).
+  - Javis 0.750.0 (2026-12-17).
+  - Javis 0.749.2 (2026-12-17).
+  - Javis 0.749.1 (2026-12-17).
+  - Javis 0.749.0 (2026-12-16).
+  - Javis 0.748.4 (2026-12-16).
+  - Javis 0.748.3 (2026-12-16).
+  - Javis 0.748.2 (2026-12-16).
+  - Javis 0.748.1 (2026-12-16).
+  - Javis 0.748.0 (2026-12-16).
+  - Javis 0.747.2 (2026-12-16).
+  - Javis 0.747.1 (2026-12-16).
+  - Javis 0.747.0 (2026-12-16).
+  - Javis 0.746.0 (2026-12-15).
+  - Javis 0.745.0 (2026-12-15).
+  - Javis 0.744.0 (2026-12-15).
+  - Javis 0.743.1 (2026-12-15).
+  - Javis 0.743.0 (2026-12-15).
+  - Javis 0.742.0 (2026-12-15).
+  - Javis 0.741.0 (2026-12-15).
+  - and 107 more releases, see the Javis OS changelog.
+
 ## [0.711.0] - 2026-12-16
 ### Added
 - **The Zalo bot reads packaged files.** ZIP, RAR, 7z, TAR and TAR.GZ files sent over personal Zalo are unpacked to a temporary folder, and the PDF, Word, Excel and text files inside are read into one bounded block, with a list of which files were read, cut or skipped. A password-protected package, an unsafe path, more than 500 files or more than 200 MB unpacked gets a clear message instead of a guess.

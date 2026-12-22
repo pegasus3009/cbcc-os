@@ -7,13 +7,14 @@
 // login), so the card chains the two: step 1 `claude auth login`, step 2 `claude setup-token` right after it, with a
 // Later button. A login with no token behind it shows an amber row and one button for the token.
 //
-// Test style: load the REAL card functions out of console.js into a vm with a stub DOM, then press the buttons.
+// Test style: load the REAL card functions out of console-models.js into a vm with a stub DOM, then press the buttons.
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const SRC = fs.readFileSync(path.join(ROOT, "dashboard", "console.js"), "utf8");
+// 2026-12-14: the Models page moved from console.js to console-models.js and the Apps page to console-apps.js (lazy groups "models" and "apps").
+const SRC = fs.readFileSync(path.join(ROOT, "dashboard", "console-models.js"), "utf8");
 const VI = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "i18n", "vi.json"), "utf8"));
 const EN = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "i18n", "en.json"), "utf8"));
 
@@ -29,12 +30,12 @@ function grab(head) {
   return SRC.slice(i, SRC.indexOf("\n  }\n", i) + 4);
 }
 const fnCard = grab("async function refreshClaudeCard(");
-const fnUpd = grab("function veCapNhatClaude(");
+const fnUpd = grab("function drawClaudeUpdate(");
 const fnBox = grab("function claudeTokenBox(");
 const fnBind = grab("function bindClaudeToken(");
 const iFlows = SRC.indexOf("  const CLAUDE_FLOWS");
 const fnFlows = iFlows < 0 ? "" : SRC.slice(iFlows, SRC.indexOf("\n  }\n", SRC.indexOf("async function startClaudeToken", iFlows)) + 4);
-check("the card's functions are in console.js", !!(fnCard && fnUpd && fnBox && fnBind && fnFlows));
+check("the card's functions are in console-models.js", !!(fnCard && fnUpd && fnBox && fnBind && fnFlows));
 
 // ---- stub DOM: one node per id and per data- attribute, made again on every render ----
 // Redrawing a node drops what was inside it, like the browser: everything a render made after the node's own id (the
@@ -218,6 +219,19 @@ async function press(btn) { await btn.onclick(); for (let i = 0; i < 5; i++) awa
     await ctx.refreshClaudeCard(el);
     check("where the token is the one way in, the old Switch to a long-lived token stays",
       byId.cliAction.innerHTML.includes("models.tok_switch") && !byId.cliAction.innerHTML.includes("models.tok_backup_off"));
+  }
+
+  {
+    // 2026-12-16: Windows (no pseudo-terminal, the token is pasted) signed in with no token: the amber row says the
+    // one-year backup is missing, next to Paste token. It used to show Paste token alone.
+    const { ctx } = load({ "/claude/status": { connected: true, auth_mode: "subscription", auth_token_auto: false,
+      auth_login_first: false, cap_nhat: {} } });
+    const { el, byId } = makeDom();
+    await ctx.refreshClaudeCard(el);
+    const h = byId.cliAction.innerHTML;
+    check("Windows, signed in, no token: the amber no-backup row shows", /prov-tok-row warn[\s\S]*models\.tok_backup_off/.test(h));
+    check("with Paste token and the manual (i), one (i) only", h.includes("data-tok-paste") && h.includes("models.tok_info_manual_on")
+      && (h.match(/class="info-i/g) || []).length <= 1);
   }
 
   // ---- 6. Strings ----

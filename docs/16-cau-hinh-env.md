@@ -70,6 +70,7 @@ Chi tiết quan trọng về `JAVIS_HOST`: Javis dùng cơ chế "an toàn mặc
 | `JAVIS_REQUIRE_LOGIN` | Ép bật/tắt bắt buộc đăng nhập. `1`/`true`/`yes`/`on` = bật. `0`/`false`/`no`/`off` = tắt | Tự động (bật khi bind public) | Chạy localhost rồi expose ra ngoài qua tunnel (Cloudflare, ngrok...): đặt `JAVIS_REQUIRE_LOGIN=1` để chặn người lạ. |
 | `JAVIS_ADMIN_USER` | Tên đăng nhập admin tạo sẵn lúc deploy | `admin` | Đặt cùng `JAVIS_ADMIN_PASSWORD` để tạo sẵn tài khoản, server public không có lúc nào trống admin. |
 | `JAVIS_ADMIN_PASSWORD` | Mật khẩu admin tạo sẵn lúc deploy | (trống) | Deploy public: đặt mật khẩu mạnh ở đây. Có biến này và chưa có admin, Javis tạo tài khoản admin ngay lúc khởi động và đóng luôn màn hình tạo tài khoản (an toàn nhất cho public). |
+| `JAVIS_REQUIRE_SETUP_CODE` | Bắt buộc mã kích hoạt khi tạo tài khoản đầu tiên từ thiết bị khác | (trống, không cần mã) | Đặt `1` nếu sợ người lạ mở link trước bạn. Mã in trong Logs ở dòng `JAVIS ACTIVATION CODE`. |
 | `JAVIS_RESET_2FA` | Gỡ xác thực 2 lớp MỘT lần lúc khởi động, khi bị khoá vì mất điện thoại hoặc 2FA do người lạ cài. Đăng xuất mọi phiên và ghi vào nhật ký bảo mật | (trống) | Đặt `1`, Redeploy, đăng nhập, bật 2FA mới rồi xoá biến. Mỗi giá trị chỉ áp dụng một lần nên để quên biến cũng không xoá 2FA mới; cần lại thì đặt giá trị khác (ví dụ ngày hôm đó). Xem [Khi nghi bị chiếm quyền](14-bao-mat-tai-khoan.md#khi-nghi-bị-chiếm-quyền). |
 | `JAVIS_SETUP_2FA` | Mở sẵn màn quét QR bật xác thực 2 lớp ở trang Tài khoản. `1` = mở sẵn | Tắt | Muốn bật 2FA ngay lần đầu đăng nhập. Cờ này chỉ là **lời nhắc**: nó KHÔNG tự bật 2FA. Phải quét QR và nhập đúng một mã thì mới bật thật, vì bật trước lúc bạn chứng minh app sinh đúng mã là tự khoá mình ra ngoài. Bật hay tắt 2FA lúc nào cũng được ngay trong Dashboard → Tài khoản, không cần biến này. |
 | `JAVIS_SECURE_COOKIE` | Bật cookie chỉ gửi qua HTTPS. `1`/`true`/`yes`/`on` = bật | Tắt | Chỉ bật khi CHẮC CHẮN chạy HTTPS đầu-cuối (domain riêng có SSL). Bật nhầm khi proxy đang chạy HTTP sẽ kẹt vòng đăng nhập (nhập đúng mật khẩu vẫn bị đá về trang login). |
@@ -88,7 +89,7 @@ Chi tiết quan trọng về `JAVIS_HOST`: Javis dùng cơ chế "an toàn mặc
 | `JAVIS_BROWSER_MAX_DOWNLOAD_MB` | Cỡ tối đa một file tải về từ trang Trình duyệt (MB) | `200` | Cần tải file lớn hơn vào brain. |
 | `JAVIS_BROWSER_SEARCH` | Địa chỉ tìm kiếm của ô địa chỉ, `%s` là chỗ điền chữ | Google | Muốn tìm bằng công cụ khác, ví dụ `https://duckduckgo.com/?q=%s`. |
 
-Về tài khoản admin lần đầu: khi chạy public mà chưa có admin, lần đầu mở app chỉ hỏi tên đăng nhập và mật khẩu, nên **ai mở link trước sẽ tạo được admin**. Vì vậy nên đặt sẵn `JAVIS_ADMIN_USER` + `JAVIS_ADMIN_PASSWORD` (`install.sh` đã hỏi sẵn) để server boot lên là có admin, hoặc tạo tài khoản ngay sau khi deploy. Đăng nhập xong thì bật xác thực 2 lớp (2FA). Xem thêm ở [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md).
+Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link Javis trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, Javis đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Đặt `JAVIS_REQUIRE_LOGIN=0` vẫn yêu cầu đăng nhập từ xa.
 
 Về tên miền riêng và HTTPS: VPS dùng Caddy nhập tên miền ngay trong **Cài đặt → Chung → Tên miền & SSL** rồi bấm **Bật SSL**. Riêng Hostinger, wizard tạo sẵn biến `DOMAIN_NAME` để sao chép sang Docker Manager rồi Redeploy. Khi truy cập đúng tên miền qua HTTPS, server tự bật cookie Secure nên không cần đặt `JAVIS_SECURE_COOKIE` thủ công. Chi tiết ở [Thương hiệu & tên miền](15-thuong-hieu-ten-mien.md).
 
@@ -211,7 +212,7 @@ Luật dọn này **chưa có ô nào trong Cài đặt**. Muốn đổi, mở `
 | `max_mb` | Trần dung lượng vùng media của mỗi brain, tính bằng MB. Đặt `0` hoặc số âm = tắt luật dung lượng | `300` |
 | `staging_days` | Hạn riêng cho thư mục stage tạm trong thư mục state | `3` |
 
-Sửa xong phải khởi động lại Javis. Ảnh đã bị dọn mà vẫn còn được nhắc trong hội thoại cũ sẽ hiện thành một ô xám báo ảnh đã hết hạn, không phải icon vỡ. Muốn giữ ảnh lâu dài thì đấu một kho ngoài (ví dụ Drive) qua trang **Kết nối**, đừng để Javis ôm.
+Sửa xong phải khởi động lại Javis. Ảnh đã bị dọn mà vẫn còn được nhắc trong hội thoại cũ sẽ hiện thành một ô xám báo ảnh đã hết hạn, không phải icon vỡ. Muốn giữ ảnh lâu dài thì đấu một kho ngoài (ví dụ Drive) qua trang **Ứng dụng**, đừng để Javis ôm.
 
 ## Điểm cần nhớ về ANTHROPIC_API_KEY
 

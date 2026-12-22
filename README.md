@@ -291,7 +291,7 @@ Wait 1-3 minutes for the certificate, then open `https://<DOMAIN_NAME>`. No Trae
 
 **Three one-time steps:**
 1. **Make the GHCR image Public:** GitHub → repo → **Packages** → `javis-os` → *Package settings* → Visibility = **Public**.
-2. **Create the admin account:** fill in `JAVIS_ADMIN_USER` + `JAVIS_ADMIN_PASSWORD` (recommended), or open the app right after deploying and set one yourself. While no admin exists, whoever opens the link first can create it. Then **turn on 2FA** ([Security and accounts](docs/en/14-security-and-accounts.md)).
+2. **Create the admin account.** Set `JAVIS_ADMIN_USER` and `JAVIS_ADMIN_PASSWORD`, or open the Javis link right after installing and create it there (no code needed; until then whoever opens the link first becomes the owner). Enable 2FA in **Account → Security**.
 3. **Sign in to a brain** on the **Models** page.
 
 Details and troubleshooting: [DEPLOY.en.md](DEPLOY.en.md).
@@ -373,7 +373,7 @@ Open Javis and the setup wizard walks you through it, in your browser's language
 1. **Admin account**: required when running publicly, to keep strangers out.
 2. **Pick a brain**: sign in once with a subscription, or paste an API key. The Claude Code card has a **"Runs on"** switch between your signed-in plan and an Anthropic API key.
 3. **Pick a model**: switching providers later loses no features (except shell commands, which only the CLI engines have).
-4. **Wire up connections** (optional): open **Connections**, pick a service and paste a key or scan a QR code. Javis then reports on real numbers from it.
+4. **Wire up connections** (optional): open **Apps**, pick a service and paste a key or scan a QR code. Javis then reports on real numbers from it.
 
 ---
 

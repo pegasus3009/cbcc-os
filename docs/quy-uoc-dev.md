@@ -99,6 +99,28 @@ thì làm bản tốt hơn PR được gửi, không merge nguyên si, và trả
 - PR ngoài đã đúng, gọn, CI xanh thì merge như thường. PR bị thay bằng bản tốt hơn thì đóng kèm lời
   cảm ơn và đường dẫn tới bản thay thế.
 
+## Lỗi quyền của một bộ não: siết quyền ngay trên bộ não đó, không đổi model (từ 2026-12-14)
+
+Chủ repo chốt 14/12/2026, sau bản sửa đầu của issue #2314 (bot khách chạy Antigravity CLI chạm được hub của chủ, bản
+sửa đó chặn Antigravity cho bot rồi cho lượt nhảy sang model kế tiếp): khi một bộ não có lỗ về quyền hay cách ly,
+cách sửa là giới hạn quyền của CHÍNH bộ não đó trên đúng đường đó, để nó vẫn chạy được với quyền đúng mức.
+
+- **Không làm:** từ chối bộ não người dùng đã chọn ("CLI này chưa dùng được cho ..."), hay tự chuyển lượt sang model
+  khác để né lỗi. Người dùng chọn model là chọn có chủ ý; đổi model sau lưng họ, hay bắt họ đổi, là lấy đi lựa chọn đó.
+- **Làm:** tìm lớp chặn có thật của chính bộ não đó và dựng rào ở đó. Thứ tự nên thử:
+  1. Cấu hình riêng cho từng lượt mà engine nhận (cờ, file cấu hình riêng, tham số phiên như `mcpServers` của
+     `agy acp`), thay vì file dùng chung của máy.
+  2. Cổng duyệt từng lần gọi công cụ do Javis trả lời (`can_use_tool` của Claude, `session/request_permission` của
+     ACP), từ chối mọi thứ ngoài mức quyền.
+  3. Thư mục làm việc trống riêng, HOME riêng, môi trường không mang bí mật.
+  4. Lưới cuối (tripwire): thấy công cụ ngoài phạm vi trong luồng sự kiện thì cắt lượt ngay, bỏ chữ đã sinh, báo
+     chủ; vẫn trên cùng model.
+- **Chỗ nào chưa đo được trên CLI thật** thì ghi rõ là chưa đo trong chú thích và mô tả PR, kèm cách chủ kiểm trên
+  máy thật, chứ không lấy đó làm lý do chặn bộ não.
+- **Không thuộc luật này:** đường dự phòng khi hết hạn mức hay nhà cung cấp quá tải mà CHỦ đã bật (ví dụ
+  `quota_fallback` của bot). Đó là lựa chọn của chủ cho chuyện hết lượt, không phải cách né một lỗ quyền.
+- `REVIEW.md` coi việc chặn bộ não hay đổi model để né lỗi quyền là lỗi `important`.
+
 ## Số phiên bản: PR KHÔNG tự chọn số (từ 2026-11-04)
 
 Trước đây mỗi PR tự đặt số, tự sửa `VERSION` và đầu `CHANGELOG.md`. Vài phiên chạy song song là
@@ -215,15 +237,18 @@ Chủ repo chốt 18/10/2026: lời giải thích gập vào nút (i), không x�
 
 ## Không lặp lại tiêu đề trang (từ 0.432.0)
 
-Chủ repo chốt 01/11/2026: không lặp lại tiêu đề trang, vì tốn chỗ mà không thêm thông tin. Đầu mỗi trang đã có thanh tiêu đề chung (`.cview-head`, chữ lấy từ `page.<id>.title` và
-`page.<id>.sub`), nên:
+Chủ repo chốt 01/11/2026: không lặp lại tiêu đề trang, vì tốn chỗ mà không thêm thông tin. Từ 14/12/2026 chủ repo bỏ luôn
+thanh tiêu đề chung (`.cview-head`: biểu tượng, tên trang, một dòng mô tả) ở MỌI trang: ai bấm vào trang từ menu đều đã biết
+mình ở đâu, và trên điện thoại thanh đó chiếm một phần bảy màn hình. Tên trang giờ chỉ nằm ở menu, nên:
 
 - **Thân trang không vẽ lại tên trang**, kể cả khi kèm một câu khẩu hiệu ("Webhook: sự kiện bên ngoài gọi Javis làm
   việc" ngay dưới tiêu đề "Webhook" là sai). Mở trang là vào thẳng thứ cần nhìn: số liệu, danh sách, nút bấm.
 - Nút (i) từng đứng cạnh cái tiêu đề thừa thì dời sang cạnh nút hành động chính, hoặc dùng `JavisInfo.pair(html, nhãn)`
   với một nhãn nói đúng nội dung bên trong ("Cách lấy cookie").
 - Tiêu đề thẻ bên trong trang phải mang thông tin mới (một con số, một trạng thái), không nhắc lại tên trang hay tên tab.
-- Trang tự ẩn `.cview-head` (Nhiệm vụ, Hội thoại, Nhóm, Chat) thì được có tiêu đề riêng, vì không còn gì để lặp.
+- Đừng thêm lại `.cview-head`, cũng đừng vẽ một dòng tiêu đề thay thế ở đầu thân trang (`tests/js/test_no_page_heading.js`).
+  Trang đã có tiêu đề riêng trong bố cục của nó (Nhiệm vụ, Hội thoại, Nhóm, Plugins) thì giữ như cũ.
+- Dòng mô tả `page.<id>.sub` vẫn ở trong từ điển vì menu của linh vật dùng nó.
 - Tiết kiệm chỗ nói chung: phần tổng quan đầu trang giữ một hàng thấp, cái gì bấm mới cần thì mở trong popup thay vì
   xổ xuống đẩy cả trang.
 
@@ -259,6 +284,364 @@ thành bốn mục cho một thứ chủ coi là một. Gói `javis.zalo` 2.0.0 
   Zalo là `full`.
 - Không thuộc luật này: phần lõi của kênh Zalo (đăng nhập QR, vòng đọc Hộp thư, bot trả lời) vẫn nằm trong
   `server/zalo_*.py` như trước. Luật chỉ nói về tool mới cho model gọi.
+
+## Gói Store có chữ ký và bản trước (E3a, từ 2026-12-18)
+
+Luật ở `server/pack_signing.py` (đầu file viết đủ), việc giữ và trả bản ở `pack_install.py`.
+
+- **Chuỗi được ký:** `javis-pack:v1:<id>:<version>:<sha256 hex thường của tệp zip>`, byte UTF-8, không xuống dòng,
+  Ed25519 thuần (RFC 8032). Có id và phiên bản trong chuỗi nên chữ ký của gói A 1.0 không dùng được cho gói B hay A 2.0.
+- **Chỗ để trong danh mục kho:** `download.sig` (base64 của 64 byte) và `download.key_id`, cạnh `download.sha256`.
+  `packs_store._lam_sach` giữ hai trường này; trường khác vẫn bị bỏ.
+- **Khoá tin:** `BUILTIN_KEYS` trong `pack_signing.py` (rỗng tới khi máy chủ giấy phép CL5 công bố khoá của kho) cộng
+  biến môi trường `JAVIS_PACK_KEYS="key_id=base64,..."` (khoá công khai thô 32 byte) cho test và kho tự dựng. Mục sai
+  dạng bị bỏ và ghi log, không bao giờ được tin.
+- **Chưa có khoá nào:** mọi thứ như cũ (chỉ đối chiếu sha256), màn hình không hiện gì mới.
+- **Có khoá:** gói từ kho (trang gửi `expect_sha256`, hoặc id hay địa chỉ tải có trong danh mục) phải có chữ ký hợp lệ
+  của khoá tin trên chính id, phiên bản và sha256 của tệp tải về, không thì `/packs/install-url` từ chối (cài và cập
+  nhật đều qua đây), xoá bản soi, ghi `pack_signature_refused` vào nhật ký bảo mật. Từ chối thì đọc lại danh mục một
+  lần trước khi chốt, để danh mục cache cũ không chặn oan.
+- **Tệp tự tải lên hoặc link ngoài kho:** không bị chặn vì thiếu chữ ký, chỉ ghi "chưa xác minh" và màn hình đồng ý
+  hiện thêm một khối cảnh báo. Không bao giờ cài im lặng.
+- **Bản trước:** cập nhật xong, bản bị thay chuyển sang `packs-previous/<id>/pack/` (cạnh `packs/`, không bao giờ nạp)
+  kèm hàng sổ cài của nó ở `ledger.json`. Mỗi gói giữ đúng một bản. Không giữ khi cài lại cùng số bản, khi gói thả tay
+  (không có hàng sổ) hay khi gói đổi mã (`replaces`). Dữ liệu (`plugin-data/`, sổ năng lực trong brain) dùng chung mọi
+  bản, không chép, không đụng. Gỡ gói thì xoá luôn bản trước.
+- **Cập nhật hỏng:** lỗi ở bước sau khi đặt tệp (đổi mã, ghi sổ) hoặc bản mới không nạp được trong khi bản cũ nạp được
+  thì bản cũ về chỗ cùng hàng sổ của nó, trả `restored: true`.
+- **Quay lại:** `POST /packs/rollback {id}` (owner) đổi chỗ hai bản; bản mới hơn thành bản giữ lại nên đi tiếp lên được.
+  Công tắc bật tắt giữ như hiện tại, hàng sổ trả về mang lại digest mã của chính bản đó, nên tệp bị sửa lúc nằm chờ
+  thì plugin host vẫn từ chối. Không còn bản giữ thì trả 404. Thẻ gói trên trang Store hiện nút "Quay lại bản trước"
+  khi `previous_version` có giá trị.
+
+## Thêm đường API: khai ai được dùng (từ 2026-12-14)
+
+Mỗi đường API có một loại trong `server/route_access.json`: `owner` (chỉ chủ), `admin`, `member`, `plugin` (đường
+riêng của plugin dưới `/ext`) hoặc `public` (không cần đăng nhập). Đường chưa khai thì coi là `owner`.
+
+- Thêm hoặc bỏ một đường: chạy `python tests/python/test_route_access.py --update` và commit file `.json` cùng thay
+  đổi đó. Đường mới được ghi là `owner`; chỉ đổi sang loại khác khi đường đó thật sự dành cho người không phải chủ.
+- `public` phải khớp với danh sách đường miễn đăng nhập của `_auth_guard` trong `server/main.py`; test đỏ khi lệch.
+- Không tự kiểm quyền trong từng đường. Hỏi một chỗ: `access.allowed(identity.of(request), <loại>, ...)`. Người gọi
+  không rõ là ai thì `identity.of` trả `NOBODY`, không bao giờ là chủ.
+
+## Kết nối và tài khoản không phải chủ (từ 2026-12-14)
+
+Kết nối (MCP) mặc định là của chủ. Tài khoản khác chỉ dùng được kết nối đã được cấp, hỏi qua
+`access.connection_level(user_id, connection_id)`: trả `readonly`, `safe`, `full` hoặc rỗng (chưa cấp).
+
+- Trung tâm kết nối áp trần này ở hai chỗ trong `server/mcp_hub.py`: lúc dựng danh sách tool
+  (`_discover_all_cached`) và lúc gọi (`_guard`). Thêm một đường mới cho model chạm vào kết nối thì phải đi qua
+  route đã bọc `_guard`, không gọi thẳng `mcp_client`.
+- Ai đang gọi lấy từ lượt do máy chủ gắn (`_hub_account`, đọc `turn_context`), không đọc từ header.
+- Tool chưa khai loại trong catalog thì với tài khoản không phải chủ coi là ghi. Connector mới nên khai `tool_meta`
+  đầy đủ để mức Chỉ đọc còn dùng được.
+- Plugin quản lý người dùng trả lời câu hỏi `{"need": "member", "kind": "connection", "connection", "level"}` qua
+  `ctx.register_permission_provider`. Chỉ `True` mới là được.
+- Kết quả tool lưu lại (`tool_result_store`, ref `tr_...` mà `javis_query` đọc) ghi tài khoản của lượt đã lưu (2026-12-17).
+  Chủ đọc mọi kết quả; tài khoản khác chỉ đọc kết quả của chính nó, hoặc của kết nối nó đang được cấp
+  (`access.connection_level` trên `conn_id`). Biết ref của người khác không mở được gì. Chỗ mới gọi `get` thì để
+  `reader` mặc định (đọc từ lượt) hoặc truyền đúng tài khoản của lượt.
+- Tài khoản không phải chủ chưa có công cụ plugin nào (`plugins_host._make_call` chặn lúc gọi, hub bỏ khỏi danh
+  sách) và không có `OWNER_ONLY_TOOLS`. Lý do: nhắc lịch, vòng lặp, việc nhóm chưa ghi ai tạo, lần chạy sau sẽ mang
+  quyền của chủ. Mở một công cụ plugin cho họ chỉ khi việc nó tạo ra ghi người tạo và lần chạy được đóng dấu người đó.
+- Trần này chưa đủ khi lượt của tài khoản đó có shell hoặc engine của nó cầm khoá chung của máy (`hub_token`): khoá
+  chung không kèm lượt là quyền của chủ. Đường chat bị nhốt cho tài khoản không phải chủ (D3) phải tắt shell và đưa
+  cho engine cấu hình chỉ mang khoá riêng của lượt, không mang `hub_token`. Công cụ ghi file của tài khoản đó cũng
+  không được ghi vào `Javis/loops/`: vòng lặp là file thường và chạy trong lượt không đóng dấu, tức quyền của chủ.
+
+## Thư mục làm brain (từ 2026-12-14)
+
+Brain là thư mục nằm thẳng trong `BRAINS_DIR`, kể cả một liên kết (symlink, junction) đặt ở đó. Brain liên kết được
+nhận ở cả hai dạng: tên liên kết và thư mục nó trỏ tới (Javis chuyển brain đi ở dạng đã phân giải: header hub tự ghi,
+brain của phiên, của việc Kanban). `server/brain_scope.py` giữ luật này ở hai cửa: `main._brain_root` (lượt chat, bộ
+nhớ `_brain_memory_dir` và mọi route nhận tên brain) và `mcp_hub.resolve_vault` (header `X-Javis-Vault`).
+
+- Chủ máy vẫn dùng được mọi thư mục, chỉ bị ghi vào `brain_outside.jsonl`. Máy một chủ không đổi gì.
+- Lượt của tài khoản khác (`identity.turn_account(turn)` khác rỗng) chỉ dùng brain trong danh sách. Hỏi thư mục ngoài
+  thì `_brain_root` trả brain mặc định, hub trả không brain nào (nguồn `REFUSED`, không lặng lẽ đổi sang brain khác).
+- Chỉ lượt quyết định. Yêu cầu HTTP không có lượt thì do lớp của route lo: route công khai (file chia sẻ) phục vụ thứ
+  chủ đã làm, nên không được đọc theo người đang đăng nhập.
+- Thêm một cửa mới nhận đường dẫn làm brain thì đi qua `_brain_root`, hoặc hỏi
+  `brain_scope.usable(folder, BRAINS_DIR, identity.turn_account(turn_context.current()))`.
+- Việc còn lại: route mở cho tài khoản khác phải tự kiểm brain bằng `usable` và `access.brain_allowed`; nhắc lịch và
+  vòng lặp nhận trường `brain` tuỳ ý và chạy không đóng dấu (quyền của chủ), nên tài khoản khác chưa có công cụ tạo
+  chúng; `image_gen._resolve_vault` lấy brain mặc định khi hub không trao brain.
+
+## Chat của tài khoản không phải chủ (từ 2026-12-15)
+
+Tài khoản đã đăng nhập mà không phải chủ chat trong một làn bị nhốt. `main._chat_socket` chuyển nó sang
+`_member_chat_socket` trước mọi thứ của làn chủ; luật thuần nằm ở `server/member_chat.py`.
+
+- Không nhập `_CHAT_RUNTIME`: tài khoản chỉ thấy lượt của chính nó, chủ không thấy lượt của nó trên trang chat.
+- Socket chỉ nhận tin gõ, `stop`, `ping`. Việc trang tự gửi (`typing`, `reset`, `ui_result`) bị bỏ qua im lặng, còn
+  lại báo lỗi. Không có làn giọng nói, hàng đợi học, đính kèm, steer, chạy tiếp.
+- Bộ não: mọi bộ não chủ chọn đều chạy, mỗi cái bị siết trên chính đường của nó (`main._member_stream`, theo luật
+  "Lỗi quyền của một bộ não"): 7 nguồn API gọi tool hub trong tiến trình; ChatGPT qua Responses API (không qua Codex
+  CLI nên không shell); Claude Code chặn hết tool gốc, chỉ cho `mcp__javis`; Antigravity chạy phiên ACP cách ly của
+  bot kèm lưới chặn và thư mục tạm riêng trong thư mục trống của lượt (`antigravity_cli.bot_temp_env`; đo D9
+  16/12/2026 trên agy 1.5.32: ngoài thư mục làm việc và thư mục tạm, agy đều xin quyền trước, kể cả shell);
+  Grok Build chạy KHÔNG công cụ, thư mục trống riêng, danh sách cấm ghi và lệnh máy, và lưới chặn
+  cắt lượt ở lần gọi công cụ đầu tiên. Lượt đó chỉ nhận `bypassPermissions` khi bản CLI có `--deny`; bản thiếu
+  `--deny` không nhận cờ duyệt nào (`grok_cli.permission_no_tools`), nên CLI hỏi trước mỗi công cụ gốc và không
+  có gì chạy. Chưa đo trên CLI Grok thật: Grok có báo bước Read gốc trước khi chạy không.
+  Cách kiểm trên máy thật: đăng nhập bằng tài khoản khác, nhờ Grok đọc một file của máy chủ, lượt phải kết thúc
+  không có câu trả lời.
+- Claude Code và Antigravity của lượt đó cầm khoá riêng của lượt (`turn_context.issue_key`), không bao giờ cầm
+  `hub_token`. Claude Code nhận nó trong file cấu hình riêng của lượt (`claude_config_path(bearer=...)`), xoá khi
+  lượt xong; Antigravity nhận trong entry hub của phiên ACP (`_agy_bot_hub_entry(bearer=...)`).
+- Hub: lượt có `identity.turn_account` khác rỗng luôn nhận danh sách kiểu chatbot (`for_bot`), bất kể nơi gọi truyền
+  gì: không terminal, không `run_command`, không ghi vào `plugins/`, `Javis/`, `.git`, `.claude`. Lượt đó cũng
+  không ghi vào `memory/`, `skills/`, `agents/`, `workflows/`, và mọi file chỉ dẫn ở bất kỳ tầng nào (`CLAUDE.md`,
+  `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`, `GROK.md`) (`mcp_hub._account_write_refusal`):
+  lượt của chủ nạp các file đó như sự thật và chỉ dẫn, có cả shell, nên chữ của người khác không được lọt vào.
+- Thư mục riêng của chủ trong một brain (2026-12-17, `mcp_hub.account_private_rel`): `memory/conversations/` (bản ghi chat
+  của chủ, `main.log_conversation`), `inbox/` (file Telegram và file khách gửi), `Javis/loop-log/`, `Javis/learn-log/`,
+  `Javis/learn-staging/`, `memory/agents/<slug>/runs/`, `.javis-agy/`, và `Javis/learned/**/*.private.json`. Đó là
+  đúng những chỗ bản sao lưu git của brain bỏ ra (`git_brain.py`). Lượt của tài khoản không đọc, không liệt kê, không
+  tìm thấy chúng, kể cả khi được mở brain đó hay brain chính của Sub Brain; so khớp không phân biệt hoa thường, bỏ dấu
+  chấm và khoảng trắng cuối tên, như luật cấm ghi. Tìm kiếm của tài khoản đi đường Python với bộ lọc (`coding_files.tim`
+  nhận `skip`), không dùng ripgrep. Tri thức đã chưng (`memory/MEMORY.md`, `memory/facts/`, wiki, notes, skills) vẫn đọc
+  được: brain được chia sẻ là để dùng phần đó. Thêm một thư mục chủ ghi nhật ký riêng vào brain thì thêm vào
+  `_ACCOUNT_PRIVATE_DIRS`. Hiện không có route HTTP nào của tài khoản đọc file brain; route mới như vậy phải hỏi cùng luật.
+- Mỗi lần đọc của hub (`javis_read_file`, `javis_list_dir`, `javis_search_files`, `javis_use_skill`) trong lượt của tài
+  khoản hỏi lại tài khoản còn mở và brain của lượt còn được cấp (`mcp_hub._account_read_closed`): lượt engine API dựng
+  bộ tool một lần rồi chạy tới 500 vòng, nên thiếu bước này thì khoá hay rút brain không chạm tới lượt đang chạy. Khoá
+  hay xoá tài khoản còn dừng ngay lượt đang chạy của nó (`accounts.on_closed` gọi `main._member_account_closed`): lượt
+  dashboard bị huỷ, lượt kênh ngoài chỉ dừng tiến trình engine (huỷ task thì giết cả bộ xử lý kênh) và hub từ chối lần
+  đọc kế.
+- Tự học của chủ bỏ qua cuộc trò chuyện của tài khoản khác (`learn.other_account_conversation`): không xếp hàng,
+  không chọn khi bấm học tay, lọc cả hàng chờ cũ. Không thì chữ của người khác đi vòng vào `memory/`.
+- Nhắc lại chat cũ (`chat_recall.owners_chat`) và bộ công cụ chat cho AI bên ngoài (`chat_bridge._other_account`)
+  cũng bỏ qua cuộc trò chuyện của tài khoản khác: không thì chữ của họ vào lượt của chủ với nhãn "chat cũ của chính
+  người dùng này". Tên file có dấu `:` cũng bị từ chối với tài khoản (luồng NTFS `CLAUDE.local.md::$DATA`).
+- Còn để sau: cột lịch sử và ô tìm của chủ vẫn liệt kê chat của tài khoản mà không đánh dấu; chủ mở rồi gõ vào thì
+  lượt của chủ chạy trên lịch sử đó. Làm cùng trang dashboard cho tài khoản.
+- Brain: phải nằm trong danh sách (`brain_scope.usable`) và được nhà cấp quyền cho phép
+  (`access.brain_allowed`, câu hỏi `{"need": "member", "kind": "brain", "brain": <tên mục>}`), kể cả brain mặc
+  định. Tên hỏi là tên mục trong danh sách (`brain_scope.name`): brain liên kết luôn được hỏi bằng tên liên kết, dù
+  gọi bằng đường dẫn liên kết hay thư mục đích; hai liên kết cùng trỏ một thư mục thì không có tên nào (bị từ chối).
+  Brain mặc định nằm ngoài danh sách được hỏi bằng tên thư mục của nó, trừ khi trong danh sách có brain cùng tên
+  (khi đó bị từ chối, để quyền của brain kia không mở luôn thư mục ngoài).
+  Bị từ chối thì lượt không chạy, không lùi về brain khác.
+- Mở brain chỉ là được ĐỌC (D11, 2026-12-15). Ghi là câu hỏi riêng (`access.brain_writable`, câu hỏi
+  `{"need": "member", "kind": "brain_write", "brain": <tên mục>}`), hỏi ở mỗi lần ghi trong
+  `mcp_hub._account_write_refusal` theo tên brain mà lượt mang (`turn["brain_name"]`, `main._member_brain_name`).
+  Lượt không mang tên thì không ghi gì. Ghi chỉ rơi vào đúng brain của lượt (`turn["brain"]`): lời gọi hub chỉ sang
+  kho khác (header X-Javis-Vault) bị từ chối. Mất quyền mở brain là mất luôn quyền ghi. Một kết nối được cấp ở mức ghi
+  vẫn ghi ra ngoài theo kết nối đó, không cần `brain_write`. Nhà cấp quyền trả lời có cho người được ghi (Admin của brain chung, người
+  trong Sub Brain riêng của họ khi có F1). Brain chỉ đọc thì prompt có khối `member_chat.READ_ONLY_NOTE`. Dù được
+  ghi, tài khoản vẫn không ghi được các vùng ở mục trên (memory, skills, plugins, file chỉ dẫn...), nên Sub Brain
+  của người khác không bao giờ có plugin do họ đặt vào.
+- File gửi vào khung chat tách theo người (A2, 2026-12-15, `staging_area.py`). Chủ giữ nguyên thư mục
+  `.staging`; tài khoản khác tải vào `.staging/accounts/<mã>/`. `/upload` và `/upload/raw` là route member, chỉ
+  tìm tên trong ngăn của người gọi. File của tài khoản có trần (`staging_area.ACCOUNT_FILE_MAX`, `ACCOUNT_TOTAL_MAX`),
+  chặn ở `_auth_guard` theo Content-Length trước khi đọc thân (có Transfer-Encoding là từ chối), giữ chỗ cho file
+  đang tải dở (`staging_area.try_reserve`) để gửi song song không vượt trần, và chặn lần nữa lúc ghi. File của chủ
+  không có trần.
+  Tool file của hub (`mcp_hub._own_upload`) cho lượt của tài khoản đọc ngăn của nó, lượt của chủ đọc `.staging` trừ
+  `accounts/`. Đó chỉ là ranh giới của hub: engine của chủ có shell (Claude Code, Codex, Grok, javis_terminal) vẫn
+  mở được, vì chủ quản cả máy. Xoá chat, tài liệu nhóm và file dự án cũng chỉ lấy ngăn của chủ cuộc đó.
+  Viết chỗ mới đụng `.staging` thì đi qua `staging_area.area` hoặc `staging_area.holds`, đừng tự so `parents`.
+- Công cụ riêng của Grok Build và Antigravity cho tài khoản (D8, 2026-12-17, `engine_grants.py`). Không được cấp thì
+  hai bộ não này vẫn trả lời tài khoản như trước: Grok không công cụ, Antigravity dừng ở bước riêng đầu tiên. Được cấp
+  (`access.engine_allowed`, câu hỏi `{"need": "member", "kind": "engine", "engine": <grok-cli|antigravity-cli>}`):
+  Grok chạy ở nấc chỉ đọc (`--deny` Write, Edit, Bash, cộng công cụ web riêng `GROK_WEB_DENY`), trong thư mục trống riêng có `.grok/config.toml` chỉ gồm
+  server `javis_member` (`GROK_HUB_SERVER`, tên riêng để không trùng "javis" của chủ) mang khoá của lượt và một
+  server rỗng đè lên mỗi tên trong cấu hình Grok của chủ, kể cả "javis"
+  (`grok_cli.write_member_config`); bước nào không phải công cụ đọc của Grok hay công cụ hub của tài khoản là dừng
+  lượt (`engine_grants.grok_step_ok`; tên công cụ hub trần, không tiền tố "javis", bị từ chối khi cấu hình Grok của
+  chủ có server riêng, kể cả tên `javis_`). Bản `grok` không có `--deny` thì quay về đường không công cụ. Antigravity chạy
+  bước riêng trong thư mục trống của lượt, không còn bẫy dừng, nhưng mọi lời xin phép vẫn bị từ chối
+  (`agy_acp.BOT_POLICY`; `native_step` vẫn chạy để nhớ id bước "javis"), đúng số đo D9. Quyền hỏi lại mỗi lần engine
+  báo một sự kiện, cách nhau ít nhất `RECHECK_SECONDS`: bị rút là dừng, bỏ chữ. Bước cấm được xét trước lần hỏi lại.
+  Đổi câu trả lời thì ghi nhật ký bảo mật (`engine_granted`, `engine_revoked`). Câu cảnh báo và nhãn trên dòng thành
+  viên nằm ở `engine_grants.WARNINGS` để Javis Team dùng lại. Grok chưa đo trên CLI thật: tên công cụ lấy từ dòng
+  `available_commands`, tên lạ thì dừng lượt và in ra nhật ký máy chủ. Bộ test cách ly D10 không tính hai đường này.
+  Công cụ đọc của Grok chạm được cả khoá của Javis (2026-12-17): `STATE_DIR/.hub_token` mở `POST /hub/mcp` với toàn
+  quyền của chủ. Nên lượt được cấp còn xét THAM SỐ từng bước (`engine_grants.grok_args_refusal`, sự kiện mang `input`
+  nhờ `_cli_sub_doc(with_input=True)`, rồi bỏ trước khi chuyển đi): bước đọc chỉ vào thư mục trạng thái hay thư mục
+  phía trên nó, file bí mật (`secret_guard`), file khoá (`.env`, khoá SSH, `.pem`...), thư mục khoá trong HOME
+  (`.grok`, `.codex`, `.claude`, `.ssh`...), GROK_HOME, `/proc`, hay `.grok` của chính lượt thì dừng lượt và ghi nhật ký
+  bảo mật; ngoại lệ duy nhất là thư mục nháp của lượt. Bước đọc không thấy tham số nào cũng dừng (đóng khi không chắc:
+  chưa đo Grok có báo tham số không, nếu không thì công cụ đọc của Grok không dùng được, chứ không mở). Bước nào mang hub
+  token hay khoá của lượt cũng dừng. Chữ giữ lại được gỡ hub token, khoá của lượt và các mẫu bí mật của
+  `secret_redact` trước khi trả (`main._engine_grant_scrub`, cả đường Antigravity). Hub từ chối lời gọi bằng khoá lượt
+  của tài khoản mà thân mang hub token (`mcp_hub.account_body_refusal`, cả dạng `\u` và `%`). Không chặn hub token
+  theo header `X-Javis-Bot` hay brain của tài khoản: bot khách gửi đúng hub token kèm `X-Javis-Bot`, còn người cầm token
+  tự chọn header, nên chặn kiểu đó không giữ được gì. Tất cả là lưới chặn, không phải tường: bước đọc có thể đã chạy khi
+  sự kiện tới, và token cắt nhỏ hay mã hoá kiểu khác vẫn lọt; vì vậy câu cảnh báo nói thẳng người được cấp có thể đọc
+  khoá và dùng quyền của chủ.
+- Kênh ngoài (D6, 2026-12-16, `channel_links.py`). Tài khoản dùng bot Telegram, Zalo của chủ chỉ khi được bật kênh
+  đó (`access.channel_allowed`, câu hỏi `{"need": "member", "kind": "channel", "channel": <telegram|zalo>}`). Công
+  tắc chỉ nói có hay không: tin chạy qua `main._member_channel_answer`, cùng lõi `_member_answer` với socket, nên
+  brain, quyền ghi, kết nối và bộ não y như chat trên web, hỏi lại ở mỗi tin. Gắn bằng mã 6 số (`POST
+  /me/channel-link`), mã sống 10 phút, chỉ gắn chat riêng của đúng kênh đã xin, sai 5 lần thì chat đó chờ. Chat
+  trong danh sách cho phép của chủ luôn là của chủ, dù đã gắn. Làn chủ đóng khi không chắc: `_tg_owner_answer` và
+  `_tg_owner_command` chỉ chạy cho chat trong danh sách (`_tg_owner_chat`), vì tin xếp hàng chờ được trả lời sau mà
+  không qua cổng của lớp vận chuyển (chat vừa bỏ gắn, hay kho gắn đọc không được, rơi về đây). Chat đã gắn chỉ nhận
+  chữ (không tải file vào brain của chủ), không nhận lệnh của chủ, có `/stop` và `/unlink`; mỗi chat ghi vào một
+  cuộc chat của tài khoản. Chatbot ở mức `full` (cả ngoại lệ từng chat) chỉ chủ đặt được (`main._full_needs_owner`).
+  Màn lấy mã (2026-12-17) nằm ở trang Tài khoản của chính tài khoản đó (`dashboard/member-account.js`, nhóm nạp chậm
+  `account`; `console.js` `renderAccount` chuyển sang khi `JavisAccount` nói là tài khoản khác). `GET /me/channel-links`
+  trả thêm `channels` (mỗi kênh: `allowed`, `bot_on`, `bot`), `POST /me/channel-link` trả `bot` (`name`, `username`,
+  `main._owner_bot_identity`) để nút "Mở Telegram" mở đúng `t.me/<username>`; Zalo chỉ có tên. Kênh chưa được bật là
+  thẻ xám, nút tắt. Bỏ gắn một chat là bỏ ngay, "Bỏ gắn mọi chat" hỏi một lần tại chỗ. Mã hiện khi còn sống thì trang
+  hỏi lại danh sách mỗi 4 giây để chat mới tự hiện. `GET /me/prefs` trả thêm `name` cho đầu trang.
+  Còn để sau: Javis Team phải trả lời câu hỏi `kind: "channel"`.
+- Tuỳ chọn riêng của tài khoản (D7, 2026-12-15, `user_prefs.py`): thứ tự menu, giọng nói, Brain mặc định, bộ não
+  chính, lưu ở `STATE_DIR/.user-prefs.json` (không phải `STATE_DIR/accounts/`, chỗ đó của tài khoản nhà cung cấp).
+  Chủ không có mục ở đây: lựa chọn của chủ vẫn nằm ở settings và con trỏ Brain mặc định. Route `GET/POST /me/prefs`
+  là member. Brain và bộ não lưu ở đây chỉ là mong muốn: mỗi lượt kiểm lại (`_member_default_brain`,
+  `_member_model_cfg`), bị rút quyền hay mất khoá thì rơi về lựa chọn của máy, không mở thêm gì. Bộ não phải đã kết
+  nối trên máy (`_routing_connected_ids`) và được nhà cấp quyền cho (`access.model_allowed`, câu hỏi
+  `{"need": "member", "kind": "model", "provider": <id>, "model": <id hoặc "">}`), vì lượt chạy tốn khoá hay gói
+  của chủ. Tệp hỏng thì không ghi đè (`_read_all(strict=True)`). Brain mặc định chỉ
+  áp cho cuộc chat MỚI mở ở "brain"; cuộc cũ giữ brain của nó. Giọng của tài khoản dùng cho tin thoại trong lượt của
+  nó (`voice_note._account_voice`). Xoá tài khoản thì xoá luôn mục này. Màn Sắp xếp menu (2026-12-17): dòng "Sắp xếp menu" ở
+  trang Tài khoản của tài khoản đó mở hộp Sắp xếp dùng chung (`reorder-dialog.js`, chế độ `groups`: chỉ đổi chỗ trong
+  nhóm, nhóm giữ thứ tự, Trò chuyện khoá ở đầu, kéo thả và mũi tên 48px, link "Về thứ tự mặc định"). `console.js`
+  đọc `menu_order` lúc mở trang chỉ khi là tài khoản khác (`loadMenuOrder`) và xếp menu theo nó
+  (`JavisRailLayout.applyOrder`); mục không có trong danh sách (trang mới, plugin cài sau) đứng cuối nhóm của nó. Lưu
+  đúng thứ tự mặc định thì gửi `null`, để tài khoản theo thứ tự của app về sau. Chủ máy không có màn này.
+- Xoá tài khoản (2026-12-17, `accounts._forget_everywhere`): mã tài khoản là tên đăng nhập và lấy lại được, nên mọi thứ
+  gắn mã đó phải đi theo, không thì "lan" mới thừa hưởng của "lan" cũ. Dòng `team_people` thành `removed` (bỏ tắt
+  tiếng, con trỏ đọc); chat (`session_users`), việc Kanban và link chia sẻ chuyển sang mã `removed-<ngẫu nhiên>`
+  (`accounts.REMOVED_PREFIX`, `create` không bao giờ nhận tiền tố này), giữ lịch sử mà không của ai và không bao giờ
+  thành của chủ (dòng không có mã là của chủ, nên không được xoá dòng); thư trong chuông, ngăn tải lên
+  `.staging/accounts/<mã>/` và bản ghi quyền engine (`.engine_grants_seen.json`) bị xoá; tuỳ chọn và kênh gắn đã xoá từ
+  trước. Thêm một kho mới gắn mã tài khoản thì thêm một bước ở đó. Tin cũ của người trong chat nhóm vẫn mang mã cũ.
+- Cuộc trò chuyện tạo ra ghi người tạo là tài khoản đó; tài khoản chỉ ghi vào và dừng cuộc của mình. Mỗi tin hỏi lại
+  `access.account_open` và lớp của `WS /ws`, nên khoá tài khoản có hiệu lực ngay ở tin kế.
+- Prompt: khối `member_chat.HEAD` rồi `build_system_prompt(personal=False)` (bỏ hồ sơ cá nhân và mức dùng của chủ).
+- Lỗi của engine chỉ vào nhật ký máy chủ, trang chỉ nhận câu chung (lỗi có thể nêu khoá, gói của chủ).
+- Lịch sử chat của tài khoản: route riêng `/me/sessions` (mục dashboard của tài khoản bên dưới). Route `/sessions` vẫn
+  là "owner".
+- Dashboard của tài khoản (2026-12-17): tài khoản chỉ thấy thứ nó dùng được và trang không gửi route của chủ nào.
+  - Máy chủ đánh dấu trang phục vụ cho tài khoản (`member` trong khối javis-fresh, `main._page_member`), nên
+    `JavisAccount.member()` đúng ngay từ đầu. `account-mode.js` nạp ngay sau `fetch-gop.js`, trước mọi file gọi máy chủ.
+  - Menu: `rail-layout.js` `MEMBER_PAGES` (Trò chuyện, Tài khoản) cộng mục plugin máy chủ đã cho. `console.js`
+    `pageOpen` kiểm ở một chỗ: menu, nhóm mở sẵn, `navigateTo` (link `#p=`, giọng nói, trang cũ đã lưu) và
+    `renderPage`. Trang không mở được thì hiện dòng "Trang này chỉ chủ máy dùng được." với nút về Trò chuyện. Tài
+    khoản vào thẳng Trò chuyện. Chỉ thêm trang vào `MEMBER_PAGES` khi mọi route nó gọi đều là member. Teams chưa có:
+    route `/me/teams` (G1) chưa có màn.
+  - Lưới an toàn: `account-mode.js` `MEMBER_ROUTES` liệt kê route member và route công khai trang dùng
+    (`tests/python/test_member_dashboard.py` giữ nó khớp `server/route_access.json`: thêm route member mới thì thêm
+    vào đó). Với tài khoản, `fetch` tới route khác trả 403 đúng dạng của máy chủ mà không gửi đi, nên module chưa biết
+    về tài khoản chạy y như khi bị từ chối, không có dòng lỗi nào. `fetch` của chủ không bao giờ bị bọc.
+  - Các chỗ hỏi định kỳ tự bỏ phần của chủ: `console.js` boot (đèn báo bộ não, `/version`, `/settings`, cây vault),
+    `rail-unread.js`, `status-line.js`. `fetch-gop.js` không gửi `POST /batch` và không ghi danh sách nào trên trang tài
+    khoản (đọc cờ `member` của javis-fresh, vì nó nạp trước `account-mode.js` và gửi bằng `fetch` thật; danh sách
+    `javis.batch.*` trong localStorage là của chủ khi hai người dùng chung trình duyệt). CSS `html.is-member` ẩn đèn
+    báo, dòng trạng thái, nút cockpit, thanh và chip model, mức suy nghĩ, giới hạn gói, nút +, mic gọi và đọc chữ
+    (socket tài khoản chỉ nhận chữ), linh vật, nút sao, nút lọc và hàng thông báo đẩy của chuông.
+  - Trang đã lưu (`javis_last_page`) mà tài khoản không mở được thì về Trò chuyện; link `#task=` và `#ht=` dừng ngay ở
+    dòng "chỉ chủ máy" (`openTaskLink`, `openConvLink` hỏi `pageOpen`), không chờ module không bao giờ nạp.
+  - Thứ dùng hằng ngày (2026-12-17). Mọi route kiểm chủ sở hữu ở máy chủ trước; cuộc của chủ (không có dòng
+    `session_users`), của tài khoản khác và của tài khoản đã xoá (`removed-...`) trả 404 như không tồn tại. Chủ gọi các
+    route này nhận 400 (danh sách: rỗng).
+    - Lịch sử: `GET /me/sessions` (của chính nó, mới nhất trước, trang theo con trỏ `next`, lọc theo `brain` nó mở
+      được; `SessionStore.user_sessions_page`), `GET /me/sessions/{id}` và `/messages` (chỉ chữ của người và của Javis,
+      không tool, reaction, ghim, dữ liệu giọng), `POST /me/sessions/new` (cuộc mới trên brain nó mở được; cuộc trống
+      sẵn có thì trả lại), `POST /me/sessions/{id}/rename`, `POST /me/sessions/{id}/delete` (không xoá khi đang trả lời;
+      dùng chung `main._delete_chat` với chủ). Cột lịch sử là `sessions-ui.js` ở chế độ gọn (`member()`, `sessUrl`):
+      Cuộc mới, danh sách, menu ... chỉ Đổi tên và Xoá; không project, ghim, lưu trữ, tìm, chia sẻ, xuất, chấm chưa đọc,
+      tab Thư mục, icon GitHub, ngăn kéo file. `app.js` (`_urlPhien`, khúc tin cũ, lượt so tin cuối) thêm tiền tố `/me` khi
+      `JavisAccount` nói là tài khoản, hỏi ngay tại chỗ để hàm bị tách riêng trong test vẫn chạy. Danh sách đi theo con
+      trỏ `next` của máy chủ từng trang tối đa 100, nên "tải thêm" tới được mọi cuộc. Nút
+      Cuộc mới vẽ trong khung cột trước khi hỏi danh sách, nên danh sách lỗi vẫn còn nút; Cuộc mới vẫn chỉ xoá khung và
+      tạo id khi gửi, như của chủ. `GET /me/sessions/{id}` chỉ trả `brain` (khoá đã lưu) khi tài khoản còn mở được brain
+      đó, như `brain_ui` và `brain_name`. Xoá hỏi lại `_MEMBER_RUNNING` ngay trước `store.delete`, không có await xen
+      giữa (`_delete_chat(..., unless_running=True)`); lượt của tài khoản, khi đã giữ chỗ trong `_MEMBER_RUNNING`, hỏi
+      lại cuộc còn tồn tại, nên lượt không bao giờ ghi vào cuộc vừa xoá.
+    - Chuông: `GET /me/inbox`, `POST /me/inbox/read` (`id`, `ids`, `session_id`, `all`; chỉ thư của chính nó). Mỗi thư
+      chỉ mang chữ, giờ, loại, `group`, `level`; `session_id` chỉ khi là cuộc của chính nó. `notifications.js` và
+      `bell-panel.js` (`member()`): không tin tức, không thông báo đẩy, menu ... chỉ "Đánh dấu đã đọc". Gói WS "inbox"
+      tới socket của tài khoản (`_member_send`) làm mới chuông qua `JavisInbox.refresh`.
+    - Phiên bản: `GET /app-version` và `GET /sw.js` là route member. Đã đọc thứ chúng trả: số phiên bản và vân tay file
+      tĩnh đã nằm sẵn trong khối javis-fresh của mọi trang máy chủ phục vụ, `sw.js` là file tĩnh của repo. Không cần
+      đăng nhập thì vẫn 401 (không đổi sang `public`, để khỏi lệch danh sách của `_auth_guard`). `freshness.js` chạy cho
+      tài khoản như cho chủ.
+    - Bản lưu "/" của service worker: "/" khác nhau theo tài khoản, mà bản lưu dùng chung cho mọi người trên trình duyệt
+      đó. Trang của tài khoản mang header `X-Javis-Member: 1` (`main.root`) và `sw.js` không bao giờ giữ nó (`keepable`,
+      kho đổi tên `javis-khung-v2` để bỏ kho cũ). Chiều ngược lại (bản của chủ tới tay tài khoản lúc máy chủ khởi động
+      lại): `account-mode.js` hỏi lại `/auth/status` khi lần đầu không đọc được (chờ tăng dần), và khi biết thật mà khác
+      cờ của trang thì tải lại một lần (`needsReload`; dấu trong sessionStorage chặn vòng lặp).
+    - Ngôn ngữ: khoá `ui_lang` trong `user_prefs` (hình dạng mã kiểm ở `user_prefs.clean`, có trong danh sách app có
+      kiểm ở `POST /me/prefs` qua `main._ui_lang_choices`). `GET /me/prefs` trả `ui_langs`. `console.js` `memberLang`
+      áp lựa chọn của tài khoản lúc mở trang và ô ngôn ngữ cuối menu lưu vào tài khoản, không vào settings của chủ. Áp
+      bằng `JavisI18n.init`, không bằng `setLang`: `setLang` ghi khoá ngôn ngữ chung của trình duyệt, trên máy dùng chung
+      là lựa chọn của chủ.
+  - Bảng kiểm kê (đo 17/12/2026 bằng Playwright, khổ 390px, tài khoản có nhà cấp quyền cho mọi route member): trước
+    thay đổi trang tài khoản gửi 38 đến 40 yêu cầu bị từ chối lúc mở, sau thay đổi 0. Nguồn: app.js (`/agents`,
+    `/skills`, `/workflows`, `/config`, `/settings`, `/voice/ear`, `/voice/call`, `/vault/check`, `/graph`, WS
+    `/ws/graph`), freshness.js (`/app-version` mỗi chu kỳ), console.js (`/connect/health` mỗi 90 giây, `/version`,
+    `/settings`, `/files/list`), notifications.js (`/notifications`, `/notifications/read`, `/inbox`), sessions-ui.js
+    (`/sessions`, `/projects`; nay đọc `/me/sessions`), model-picker.js (`/chat/route`, `/provider/models`), plan-limit.js (`/plan-limits`),
+    chat-suggest.js, chat-steps.js (`/chat/plan`), background-strip.js (`/background`), rail-unread.js
+    (`/rail/summary` mỗi phút), status-line.js (`/my-tasks/next`), resonance-agent.js, vault-pins.js
+    (`/files/tree-prefs`), reorder-dialog.js (`/ui/order`), pet-menu.js (`/pet/menu`), branding.js
+    (`/domain/status`), remote-access.js, star-nudge.js (`/star-nudge/check`). Đều là route owner. Route trang tài
+    khoản còn gửi: `/auth/status`, `/me/brains`, `/me/prefs`, `/ui/plugin-menu`, WS `/ws`, và trang Tài khoản
+    (`/me/channel-links`). Đo lại 17/12/2026 sau phần lịch sử, chuông, phiên bản: 0 yêu cầu bị từ chối; trang gửi thêm
+    `/me/sessions`, `/me/inbox`, `/app-version`, `/sw.js`. Lưới `fetch` vẫn giữ lại (không gửi) khoảng 33 lời gọi route
+    của chủ từ các module chưa biết về tài khoản (app.js, model-picker.js, plan-limit.js...).
+- Chỗ cắm giao diện cho plugin (E2, 2026-12-17, `plugin_menu.py`). Plugin có trang riêng khai `menu` (một mục, một
+  trong năm nhóm của `RAIL_GROUPS`, không nhóm mới, bỏ trống là Hệ thống) và `strings` (vi, en) trong `plugin.yaml`.
+  `GET /ui/plugin-menu` (member) trả các mục đã kiểm; tài khoản không phải chủ chỉ nhận mục mà nó mở được đúng trang
+  (`http_cong_khai`, hoặc `access.allowed(..., access.PLUGIN, path=...)`, cùng câu hỏi của `_auth_guard`).
+  `dashboard/rail-layout.js` kiểm lại và xếp mục sau các trang của app trong nhóm; `console.js` mở trang trong iframe
+  (`renderPluginPage`), chữ vào bộ dịch dưới `plugin.<slug>.` (`JavisI18n.addStrings`). Không plugin nào thì menu y như
+  cũ. Cùng lúc: `dashboard/account-mode.js` cho biết trình duyệt đang là chủ hay tài khoản khác (`JavisAccount`), và
+  bộ chọn brain của tài khoản đọc `GET /me/brains` (member): chỉ brain được mở, mỗi cái kèm `writable`, không có nút
+  tạo, tải lên, thư mục ngoài, xuất, đổi tên, đánh sao, xoá, sắp xếp, kể cả Sub Brain của chính họ.
+- Mức dùng theo người (E4a, 2026-12-15): mỗi dòng `usage-events.jsonl` ghi từ `usage_store.record` có khoá `who`
+  lấy từ lượt đang chạy (`usage_store.who`): `user` (`identity.turn_user`), `brain` (tên trong danh sách brain, như
+  khi cấp quyền, qua `usage_store.BRAIN_LABEL` do main.py gắn), `conversation`, `channel`. Lượt mới hay việc nền mới
+  phải ghi `brain` vào turn (`identity.stamp_turn` hoặc `turn["brain"]`), không thì dòng mức dùng thiếu Brain. Lối
+  chat mới phải gọi `usage_store.record` khi engine báo usage: Grok và Antigravity từng thiếu bước này.
+
+## Người trong nhóm chat team (G1, từ 2026-12-17)
+
+Nhóm chat team trước chỉ có chủ và agent. Giờ chủ thêm được người (tài khoản không phải chủ) vào nhóm; lõi nằm ở
+`server/team_people.py`, bảng `team_people` trong `team.sqlite3`, route ở cuối `server/team_api.py`.
+
+- Chủ là thành viên ngầm của mọi nhóm, không có dòng trong `team_people`. Máy không có người nào thì không chạy gì
+  thêm: gói WS, danh sách, số chưa đọc của chủ y như cũ.
+- Tin của người ghi `author_kind="member"`, `author_ref=<mã tài khoản>` (`sessions.append_team_message` chỉ nhận mã hợp
+  lệ khác chủ), với `role="member"` chứ không phải `"user"`: mọi chỗ đọc tin cho model, tự học, nhắc lại, mô tả PR hay
+  xuất file chỉ lấy dòng `user`/`assistant`, nên chữ của người không bao giờ thành lời của chủ. Chỗ đọc mới cũng phải
+  giữ luật đó. Tự học bỏ hẳn chat nhóm (`learn.team_conversation`). `client_msg_id` lưu dạng `u:<mã>:<mã của trang>`;
+  gửi lại trúng tin của người khác thì bị từ chối.
+- Dòng hệ thống tới tay người chỉ giữ chữ gốc khi loại nằm trong `team_people.SAFE_SYSTEM_KINDS` (đã đọc chỗ ghi từng
+  loại); loại khác, kể cả loại mới, thành một câu chung: dòng hệ thống có thể mang lỗi engine, tên gói, đường dẫn. Thêm
+  loại dòng hệ thống mới thì mặc định người không thấy chữ gốc. Mọi câu từ chối người đọc đi qua `localefmt.chu`,
+  không bao giờ chuyển nguyên lỗi nội bộ.
+- Trang Team của chủ vẽ tin của người là bong bóng có tên và dấu người (`teams.js` `personMessageHtml`), không phải
+  dòng hệ thống.
+- Vào nhóm hỏi `team_people.may_enter` ở MỖI lần gọi route của người và MỖI gói WS gửi cho họ: tài khoản mở
+  (`access.account_open`), dòng `team_people` còn `active`, và mở được brain của nhóm (`member_chat.brain_refusal`, qua
+  `main._member_brain`). Nhóm không vào được trả 404 như nhóm không có. Chủ chỉ thêm được người đã mở được brain đó.
+- Route của người (lớp `member`): `GET /me/teams`, `GET/POST /me/teams/{id}/messages`, `POST /me/teams/{id}/read`,
+  `POST /me/teams/{id}/mute`. Trang tin chỉ từ lúc người đó vào nhóm, đã làm sạch (`team_people.clean_message`: không
+  đường dẫn file, không reaction, kết cục trả lời, tên việc, gợi ý phán xử, ghi chú). Route của chủ:
+  `GET/POST /teams/{id}/people`, `DELETE /teams/{id}/people/{user_id}`.
+- Đã đọc: người dùng con trỏ `team_people.read_msg_id` (`sessions.team_unread_for` bỏ tin của chính họ); `teams.read_at`
+  của chủ không bao giờ bị route của người chạm tới. Sự kiện đọc chỉ gửi về socket của chính người đó.
+- Thông báo: chỉ người được nêu trong `people` của tin, một lần mỗi (nhóm, tin, người), bỏ qua khi họ tắt thông báo,
+  vào hộp thư riêng của họ (`_bo_vao_hom_thu(..., user_id=...)`). Thông báo nhắc tên trong nhóm cho người không phải chủ không qua luật
+  thông báo, sổ "cần làm", ngân sách đẩy hay thống kê của chủ (`main._person_decision`, 2026-12-17): khẩn thì rung máy
+  của người đó, còn lại vào chuông ở dạng đã đọc; làm mới chuông chỉ gửi tới socket của người đó (`_member_send`), không
+  tới socket của chủ. Mức khẩn nhiều nhất một lần mỗi phút cho mỗi (nhóm,
+  người gửi, người nhận), các lần sau trong phút đó là thông báo lặng. Báo cáo việc nền của tài khoản
+  (`_notify_owner(user_id=...)`) vẫn đi qua luật thông báo của chủ: để đợt sau.
+- Gói WS: `TeamApi.fan_out` gửi bản đã làm sạch tới từng người (`TeamApiDeps.member_publish` = `main._member_send`).
+  Tin đăng ngoài bộ chạy nhóm (lượt nhịp) phải gọi thêm `main._team_people_fan_out`.
+- Agent chạy bằng quyền của chủ, nên chữ của người KHÔNG được vào prompt của agent hay bộ phán xử: đọc tin cho prompt
+  thì truyền `people=False` (`team_messages_after`, `team_message_count`), lọc theo `team_runner.AGENT_VISIBLE_AUTHORS`.
+  `team_decisions` không bao giờ trả tin của người và route ghim từ chối ghim nó. Tin của người không mở lượt agent,
+  phán xử, việc hay đính kèm (`TeamRunner.post_member` chỉ lưu, phát và trả danh sách người cần báo).
+- Còn để sau: giao diện cho người, agent trả lời người bằng quyền của chính người gọi, đính kèm file của người.
 
 ## Viết CHANGELOG.md
 
@@ -336,6 +719,11 @@ GitHub Actions không còn là chốt bắt buộc: bản mới được kiểm 
 7. File cài đặt chỉ build lại khi `packaging/` đổi, rồi đẩy bằng `python tools/image/publish_download.py <file> desktop/<tên>`.
    GitHub không còn build hay đăng image và file cài khi merge (`release.yml` chỉ đánh số, `docker-publish.yml` và
    `desktop-installers.yml` trên `main` chỉ chạy tay).
+   **Riêng `JavisOS-Setup.exe` không build trên máy cloud (từ 2026-12-06):** file này ký số qua SignPath, mà SignPath chỉ
+   ký file do workflow trên GitHub build. Bộ cài Windows đổi thì bấm **Run workflow** ở *Desktop installers* trên `main`,
+   chủ repo duyệt yêu cầu ký ở SignPath trong hai tiếng, rồi chép đúng file đã ký trên release `desktop` sang link tải.
+   Lệnh ở mục "Publishing a signed installer" của `docs/code-signing-policy.md`. Đẩy một `.exe` build chỗ khác lên
+   `dl/desktop/` là thay file đã ký bằng file chưa ký.
 8. Bản dự phòng tự theo GitHub (từ 2026-12-02). `git.javisos.com` hỏi GitHub trước; GitHub không trả lời thì đọc bản sao
    trên Cloudflare R2, cuối cùng mới tới bản cũ trên GitLab. Workflow **Mirror to R2** (`.github/workflows/mirror-r2.yml`)
    chạy `tools/mirror/sync_r2.py` sau mỗi lần đẩy lên `main` và 10 phút một lần: chép javis-os, javis-store, javis-zalo

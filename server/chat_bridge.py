@@ -162,6 +162,16 @@ def doc_duoc(kenh: Any) -> bool:
     return not k.startswith(("bot:", "team:", "teammate:"))
 
 
+def _other_account(row: Any) -> bool:
+    """A chat of a signed-in account other than the owner (2026-12-15, member chat). It has the owner's "web" channel,
+    but it is not one of "the owner's other AI chats": an outside AI never finds, reads, writes or notes into it."""
+    try:
+        import chat_recall
+        return not chat_recall.owners_chat(_store(), str((row or {}).get("id") or ""))
+    except Exception:  # noqa: BLE001
+        return True
+
+
 def gui_duoc(kenh: Any) -> bool:
     """Chỉ khung Trò chuyện và chat với Cộng sự: hai nơi một lượt chủ gõ chạy qua vòng chat web."""
     k = str(kenh or "web")
@@ -307,7 +317,7 @@ def ds_model(sid: str = "", q: str = "") -> dict:
                    "'default' follows the chat's settings again.")}
     if sid:
         row = _store().get_session(str(sid)) or {}
-        if not row or not doc_duoc(row.get("channel")):
+        if not row or not doc_duoc(row.get("channel")) or _other_account(row):
             return {"ok": False, "error": "conversation not found"}
         if "model_cua" in _HOST:
             out["chat"] = {"id": row["id"], "title": row.get("title") or "", **_HOST["model_cua"](row["id"])}
@@ -561,12 +571,12 @@ def tim(q: str = "", limit: int = 10, brain: Optional[dict] = None) -> dict:
         import gate_brain
         return gate_brain.same_brain(row.get("brain") or "brain", brain["path"])
     if not q:
-        rows = [r for r in st.list_sessions(limit=400 if brain else limit) if of_brain(r)]
+        rows = [r for r in st.list_sessions(limit=400) if of_brain(r) and not _other_account(r)]
         return {"ok": True, "results": [_the(r, names) for r in rows[:limit]]}
     tu = _gap(q).split()
     ra, da = [], set()
     for r in st.list_sessions(limit=400, channel="*"):
-        if not doc_duoc(r.get("channel")) or not of_brain(r):
+        if not doc_duoc(r.get("channel")) or not of_brain(r) or _other_account(r):
             continue
         ten = _gap(r.get("title") or "")
         if tu and all(t in ten for t in tu):
@@ -581,7 +591,7 @@ def tim(q: str = "", limit: int = 10, brain: Optional[dict] = None) -> dict:
         if not sid or sid in da or len(ra) >= limit:
             continue
         row = st.get_session(sid) or {}
-        if not row or not doc_duoc(row.get("channel")) or not of_brain(row):
+        if not row or not doc_duoc(row.get("channel")) or not of_brain(row) or _other_account(row):
             continue
         the = _the(row, names)
         the["match"] = _cat(re.sub(r"\s+", " ", str(r.get("snippet") or "")), 160)
@@ -594,7 +604,7 @@ def doc(sid: str, n: int = 20) -> dict:
     """N tin cuối của một hội thoại, đã gỡ khối ngữ cảnh và khối điều khiển."""
     st = _store()
     row = st.get_session(str(sid or ""))
-    if not row or not doc_duoc(row.get("channel")):
+    if not row or not doc_duoc(row.get("channel")) or _other_account(row):
         return {"ok": False, "error": "conversation not found"}
     n = max(1, min(int(n or 20), 60))
     tin = [m for m in st.get_messages(row["id"]) if m.get("role") in ("user", "assistant")]
@@ -700,7 +710,7 @@ async def gui(sid: str, text: str, nguon: str, model: Any = None, effort: Any = 
             out["new"] = True
         return out
     row = st.get_session(str(sid or ""))
-    if not row or not doc_duoc(row.get("channel")):
+    if not row or not doc_duoc(row.get("channel")) or _other_account(row):
         return {"ok": False, "error": "conversation not found"}
     return await _send(st, row, text, nguon, model, effort, brain)
 
@@ -787,7 +797,7 @@ async def ket_qua(sid: str, after_id: int = 0, cho: float = DEFAULT_WAIT_S) -> d
     """Chờ tối đa `cho` giây cho lượt xong, rồi trả các câu Civi viết sau tin `after_id`."""
     st = _store()
     row = st.get_session(str(sid or ""))
-    if not row or not doc_duoc(row.get("channel")):
+    if not row or not doc_duoc(row.get("channel")) or _other_account(row):
         return {"ok": False, "error": "conversation not found"}
     cho = max(0.0, min(float(cho if cho is not None else DEFAULT_WAIT_S), MAX_WAIT_S))
     het = time.monotonic() + cho
@@ -856,18 +866,18 @@ def _latest_brain(st) -> str:
 
 
 def _fixed_brain() -> str:
-    """Path of the default brain the owner picked for Civi Gate (gate_brain.py), "" for "Brain used last"."""
+    """Path of the owner's default (starred) brain (gate_brain.py), "" when its folder is missing."""
     try:
         import gate_brain
         b = gate_brain.default_brain()
-    except Exception:  # noqa: BLE001 - an unreadable choice keeps the behaviour before the selector
+    except Exception:  # noqa: BLE001 - an unreadable brain list falls back to the brain used last
         return ""
     return (b or {}).get("path") or ""
 
 
 def _gate_brain(st) -> str:
-    """Where a Gate note or transcript opens a NEW conversation when the call names no brain: the default brain the
-    owner picked for Civi Gate, else the brain used last (the behaviour before #1726's selector)."""
+    """Where a Gate note or transcript opens a NEW conversation when the call names no brain: the owner's default
+    (starred) brain, else the brain used last."""
     return _fixed_brain() or _latest_brain(st)
 
 
@@ -891,10 +901,10 @@ def _phien_ghi_chep(st, nguon: str, ten: str, brain: str = "") -> str:
     """Hội thoại "Từ <nguồn>: <tên>" của một cuộc chat bên ngoài: dùng lại nếu đã có (sổ `SO_GHI_CHEP`), mở mới
     nếu chưa có hoặc chủ đã xoá. Mở trong brain của hội thoại gần nhất, như mọi công cụ Gate khác.
 
-    #1726: `brain` (a resolved brain path) is the brain the note must land in: named by the AI, or the Gate's default
-    brain. Then a conversation of this title in ANOTHER brain is not reused: the note opens one in that brain, booked
-    under "<source>|<title>|<brain>". Without one (no default picked), any conversation of that title is reused as
-    before, wherever it is."""
+    #1726: `brain` (a resolved brain path) is the brain the note must land in: named by the AI, or the owner's default
+    (starred) brain. Then a conversation of this title in ANOTHER brain is not reused: the note opens one in that brain,
+    booked under "<source>|<title>|<brain>". Without one (the starred brain's folder is missing), any conversation of
+    that title is reused as before, wherever it is."""
     nguon = ten_nguon(nguon)
     khoa = f"{nguon}|{_gap(ten)}"
     brain = brain or _fixed_brain()
@@ -962,7 +972,7 @@ async def ghi_chep(nguon: str, ten: str = "", hoi: str = "", tra_loi: str = "", 
     st = _store()
     if sid:
         row = st.get_session(str(sid)) or {}
-        if not row or not gui_duoc(row.get("channel")):
+        if not row or not gui_duoc(row.get("channel")) or _other_account(row):
             return {"ok": False, "error": "conversation not found, or it does not take notes from outside"}
         mismatch = _wrong_brain(row, brain, " or leave id out to note into that brain")
         if mismatch:
@@ -1147,12 +1157,12 @@ GATE_INSTRUCTIONS = (
     "ask again in this session if they decline. Without Civi Sync, call javis_chat_note when the owner settles "
     "something worth remembering. When a tool result carries unread_results, Civi finished work you sent earlier: "
     "tell the owner about it before anything else. "
-    # #1726: claude.ai cannot pick a brain with a header, so the choice is made in the tools, and asked for first.
+    # #1726: claude.ai cannot pick a brain with a header, so the choice is made in the tools. 2026-12-14: the default
+    # is the owner's starred brain, a fixed choice, so the client no longer asks before every first write.
     "Civi can hold several brains (separate knowledge bases, for example work and personal). Every tool that reads or "
-    "writes a brain takes an optional brain argument (a name from javis_brains); without it Civi uses the default "
-    "brain that javis_brains shows. Before you write anything (a file, a note, a task, a reminder, a message into a "
-    "chat), call javis_brains once: if it lists more than one brain and the owner has not said which one, ask the "
-    "owner which brain to use, in their language, then pass it as brain. Every write result names the brain it used.")
+    "writes a brain takes an optional brain argument (a name from javis_brains); without it Civi uses the owner's "
+    "default brain. Pass brain only when the owner names another brain. Every write result names the brain it used: "
+    "when you tell the owner something was saved, say which brain.")
 
 
 def sync_setup(source: str, javis_url: str = "", system: str = "", gate_url: str = "") -> dict:
@@ -1177,7 +1187,7 @@ def sync_setup(source: str, javis_url: str = "", system: str = "", gate_url: str
     mine = [t for t in cfgmod.list_api_tokens() if t.get("scope") == "sync"]
     if len(mine) >= MAX_SYNC_TOKENS:
         return {"ok": False, "error": (
-            f"Civi already has {len(mine)} Civi Sync tokens. Ask the owner to revoke unused ones on the Integrations "
+            f"Civi already has {len(mine)} Civi Sync tokens. Ask the owner to revoke unused ones on the Webhook & API "
             "page, API tokens tab, then try again.")}
     tok = cfgmod.create_api_token(f"Civi Sync ({ten_nguon(source)})", "sync")["token"]
     win = str(system or "").strip().lower().startswith("win")

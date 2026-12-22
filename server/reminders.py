@@ -445,6 +445,12 @@ def agent_slug(value) -> str:
     return v if _AGENT_SLUG.fullmatch(v) and ".." not in v else ""
 
 
+# update(agent=AGENT_CLEAR) takes a job off its assistant, so it runs as Javis again. An empty form field cannot say this:
+# FastAPI turns "" into the field's default (None = keep). "-" can never be a slug (agent_slug needs a letter or digit
+# first), so an assistant cannot be shadowed by it.
+AGENT_CLEAR = "-"
+
+
 @dataclass
 class RemindersDeps:
     brain_root: Callable[[str], str]
@@ -564,12 +570,18 @@ class RemindersFeature:
         except Exception:
             return True, ""
 
+    async def create(self, brain: str, text: str, **kw) -> dict:
+        """`_create` under the store's write lock, for a caller in the same process (the inbox panel's action cards,
+        2026-12-13), as `POST /reminders` runs it. Raises what `_create` raises (ValueError, NotifyNotReady)."""
+        async with self._io:
+            return self._create(brain, text, **kw)
+
     # ── tạo (sync; caller async giữ self._io) ──
     # (hàm module-level `muc_quyen_cua` ở cuối file - dùng chung cho _view và _run_task)
     def _create(self, brain: str, text: str, *, delay_min=None, at=None, due_at=None,
                 chat_id="", mode="notify", repeat_min=0, label="", cron=None, script="",
                 created_by="user", allow_no_channel=False, muc_quyen=None,
-                remember_last=False, speak=False, call=False, bot_id="", agent="") -> dict:
+                remember_last=False, speak=False, call=False, bot_id="", agent="", origin_chat="") -> dict:
         mode = mode if mode in VALID_MODE else "notify"
         mq = str(muc_quyen or "").strip().lower()
         mq = mq if mq in VALID_MUC_QUYEN else MUC_QUYEN_MAC_DINH
@@ -623,6 +635,8 @@ class RemindersFeature:
         if re.fullmatch(r"bot_[A-Za-z0-9_-]{1,64}", bid):
             rem["bot_id"] = bid
         # made in a partner chat -> it runs as that assistant and the Tasks page files it under it.
+        if origin_chat:
+            rem["origin_chat"] = str(origin_chat).strip()
         ag = agent_slug(agent)
         if ag:
             rem["agent"] = ag
@@ -671,10 +685,13 @@ class RemindersFeature:
 
     def update(self, brain: str, rid: str, *, text=None, label=None, mode=None, chat_id=None,
                cron=None, at=None, delay_min=None, due_at=None, muc_quyen=None,
-               remember_last=None, speak=None, call=None) -> dict:
+               remember_last=None, speak=None, call=None, agent=None) -> dict:
         """Sửa 1 nhắc/lịch ĐANG CHỜ: nội dung, tên, kiểu, và thời điểm. Trả {"ok", "error",
         "reminder"}. Chỉ nhận tham số được truyền (None = giữ nguyên) nên gọi sửa một phần
-        được. Đổi lịch thì tính lại due_at ngay để người dùng thấy lần chạy kế tiếp mới."""
+        được. Đổi lịch thì tính lại due_at ngay để người dùng thấy lần chạy kế tiếp mới.
+
+        `agent` hands the job to another Partners-page assistant (a slug from agents/<slug>.md); AGENT_CLEAR gives it
+        back to Javis itself. Whether the assistant file exists is checked by the caller, which knows the brain layout."""
         data = self._load(brain)
         cur = next((r for r in data.get("reminders", []) if r.get("id") == rid), None)
         if cur is None:
@@ -708,6 +725,16 @@ class RemindersFeature:
             if mq not in VALID_MUC_QUYEN:
                 return {"ok": False, "error": localefmt.chu(f"mức quyền không hợp lệ: {muc_quyen}", f"invalid permission level: {muc_quyen}")}
             cur["muc_quyen"] = mq
+        if agent not in (None, ""):
+            raw = str(agent).strip()
+            if raw == AGENT_CLEAR:
+                cur.pop("agent", None)
+            else:
+                ag = agent_slug(raw)
+                if not ag:
+                    return {"ok": False, "error": localefmt.chu(f"tên trợ lý không hợp lệ: {raw}",
+                                                                f"invalid assistant slug: {raw}")}
+                cur["agent"] = ag
         if remember_last is not None:
             cur["remember_last"] = _truthy(remember_last)
         if speak is not None:
@@ -985,8 +1012,11 @@ class RemindersFeature:
                 # Same once-only protection as a Kanban job (once_ledger.py): an outside action
                 # (send, post, order) that went through in an earlier attempt of THIS firing is
                 # not repeated by a retry, and one whose outcome is unknown is not repeated either.
-                tok = turn_context.bind(turn_context.make(
-                    "reminder", chat_id=str(rem.get("chat_id") or ""), job=job))
+                _turn = turn_context.make("reminder", chat_id=str(rem.get("chat_id") or ""), job=job)
+                _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the work ran in
+                _turn.update(assistant=extra.get("agent", ""), job_chat=_turn["chat_id"],
+                             origin_chat=rem.get("origin_chat", ""))
+                tok = turn_context.bind(_turn)
                 try:
                     rid_tok = _RUN_RID.set(str(rem.get("id") or ""))
                     try:
@@ -1148,6 +1178,10 @@ class RemindersFeature:
                     kw["dedup"] = f"rem:{rem.get('id', '')}:{slot}" + (f":r{attempt}" if attempt else "")
                 if notice and _nhan_kw(self.deps.send_telegram, "notice"):
                     kw["notice"] = notice
+                # #2184: a JAVIS_ASK / JAVIS_CARD buttons block becomes tap buttons on the owner's Telegram.
+                btns = channel_context.reply_buttons(msg)
+                if btns and _nhan_kw(self.deps.send_telegram, "buttons"):
+                    kw["buttons"] = btns
                 # Owner, 2026-12-02: a plain reminder ("drink water") goes to the bell, the push and Telegram only.
                 # It has nothing to talk over afterwards, so a copy in the chat only made the chat longer. A job's
                 # result (task, script) stays in the chat, where the assistant can read it on the next turn. One
@@ -1390,7 +1424,7 @@ class RemindersFeature:
         """mode 'task': tới giờ chạy engine làm việc user đã hẹn. Trả (kết_quả, lỗi).
 
         Mức quyền quyết định nó được chạm tới đâu, khớp với ba mức của loop:
-          suggest - chỉ đọc (đọc file, đọc kết nối trong trang Kết nối của Javis), không ghi gì. Connector gắn
+          suggest - chỉ đọc (đọc file, đọc kết nối trong trang Ứng dụng của Javis), không ghi gì. Connector gắn
                     vào tài khoản Claude (mcp__claude_ai_*) chỉ dùng được ở Toàn quyền (issue 2061, 2026-12-02)
           auto    - thêm quyền ghi file trong vault, hub vẫn chặn nhóm tool nguy hiểm
           full    - toàn quyền: mọi tool, mọi MCP đã đấu, gồm cả nhóm hành động ra ngoài
@@ -1398,7 +1432,9 @@ class RemindersFeature:
         if turn_context.current() is None:
             # A webhook event (and any other caller with no turn of its own) runs as a background job, never as the
             # owner's chat: owner-only tools such as the Mine tab tell the two apart by the turn (29/11/2026).
-            tok = turn_context.bind(turn_context.make("background"))
+            _turn = turn_context.make("background")
+            _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the work ran in
+            tok = turn_context.bind(_turn)
             try:
                 return await self._run_task(brain, text, muc_quyen, previous, late_s, intro, agent)
             finally:
@@ -1572,6 +1608,7 @@ class RemindersFeature:
                         call=_truthy(p.get("call")),
                         bot_id=str(p.get("bot_id") or ""),
                         agent=str(p.get("agent") or ""),
+                        origin_chat=p.get("origin_chat") or "",
                     )
             except NotifyNotReady as e:
                 # can_force: chỗ gọi (dashboard/chat) hỏi lại người dùng rồi tạo tiếp với
@@ -1625,7 +1662,8 @@ class RemindersFeature:
                                    cron: str = Form(None), at: str = Form(None),
                                    delay_min: str = Form(None), due_at: str = Form(None),
                                    muc_quyen: str = Form(None), remember_last: str = Form(None),
-                                   speak: str = Form(None), call: str = Form(None)):
+                                   speak: str = Form(None), call: str = Form(None),
+                                   agent: str = Form(None)):
             """Sửa nhắc/lịch đang chờ (trang Việc định kỳ: nút Sửa). Bỏ trống trường nào thì giữ
             nguyên trường đó; truyền cron HOẶC at/delay_min/due_at để đổi thời điểm."""
             if not from_dashboard(request):
@@ -1639,7 +1677,8 @@ class RemindersFeature:
             async with self._io:
                 return self.update(brain, id, text=text, label=label, mode=mode, chat_id=chat_id,
                                    cron=cron, at=at, delay_min=delay_min, due_at=due_at,
-                                   muc_quyen=muc_quyen, remember_last=remember_last, speak=speak, call=call)
+                                   muc_quyen=muc_quyen, remember_last=remember_last, speak=speak, call=call,
+                                   agent=agent)
 
         @router.post("/reminders/pause")
         async def reminders_pause(id: str = Form(...), brain: str = Form("brain"), paused: str = Form("1")):

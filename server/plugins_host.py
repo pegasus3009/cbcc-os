@@ -45,6 +45,9 @@ import fastyaml
 
 import mcp_catalog
 import localefmt
+import plugin_api
+import plugin_menu
+import plugin_tool_calls
 import turn_context
 from config import STATE_DIR
 
@@ -101,6 +104,27 @@ def granted_plugin_tools(allowed) -> set:
 
 
 _lock = threading.Lock()
+_holding = threading.local()     # set on the thread that holds _lock (see ensure_shared_loaded)
+
+
+class _locked:
+    """`with _locked():` takes `_lock` and marks this thread as holding it. A plugin's `register` or `on_unload`
+    runs under the lock and may ask access.py a question; the mark tells the loader not to take the lock again on
+    the same thread, which would wait forever."""
+
+    def __enter__(self):
+        _lock.acquire()
+        self._was = getattr(_holding, "on", False)
+        _holding.on = True
+        return self
+
+    def __exit__(self, *exc):
+        _holding.on = self._was
+        _lock.release()
+        return False
+
+
+_PROVIDER_PLUGINS: set = set()   # slugs that installed a permission provider through their ctx (see _settle_provider)
 # cache theo vault_root: {sig, plugins:[LoadedPlugin], hooks:{event:[cb]}, errors:{slug:msg}}
 _cache: Dict[str, dict] = {}
 
@@ -374,7 +398,7 @@ def describe(vault_root: Optional[str] = None) -> List[dict]:
         # Nguồn 'pack' KHÔNG chịu cổng env: nó đã đi qua trình cài, tức có người xem rồi bấm
         # đồng ý, và chữ ký mã được đối chiếu lại ở mỗi lần nạp. Thiếu vế này thì thẻ báo
         # "bật (chưa nạp)" trong khi tool của nó đã ra tới mọi engine - nói sai với người dùng.
-        loaded = want and (env_ok or source in ("bundled", "pack"))
+        loaded = want and (env_ok or source in ("bundled", "pack")) and plugin_api.supports(manifest)
         mm = manifest.get("min_mode", "readonly")
         out.append({
             "slug": slug, "name": _theo_ngon_ngu(manifest, "name", name), "source": source,
@@ -385,6 +409,7 @@ def describe(vault_root: Optional[str] = None) -> List[dict]:
             "tools": list(manifest.get("tools") or []),
             "hooks": list(manifest.get("hooks") or []),
             "valid_slug": valid_slug(slug), "removed": da_go(slug),
+            "requires_api": plugin_api.required_api(manifest), "api_ok": plugin_api.supports(manifest),
             # Trang riêng của plugin: chỉ đưa ra khi plugin có quyền mở đường HTTP và đang nạp
             # được, không thì nút "Mở trang" trỏ vào một đường 404.
             "page": (f"/ext/{slug}/" + (_trang_cua(manifest) or "")
@@ -408,6 +433,7 @@ class PluginContext:
         self.dir = Path(plugin_dir)
         self.vault_root = vault_root
         self.state_dir = STATE_DIR
+        self.api_version = plugin_api.VERSION     # what this Javis offers; see plugin_api.py
         self._tools: List[dict] = []
         self._hooks: Dict[str, List[Callable]] = {}
         self._on_unload: List[Callable] = []
@@ -575,6 +601,45 @@ class PluginContext:
         self.register_event_handler(name, handler, schema=schema, min_mode=min_mode, description=description, ai=ai,
                                     idempotent=idempotent)
 
+    async def call_tool(self, name: str, args: Optional[dict] = None) -> str:
+        """Call another tool Javis lists, by name (#2103): `await ctx.call_tool("inbox_reply", {...})`. It goes through
+        the same permission guard as an AI's call, at this run's level capped by what the running tool or handler
+        declared (`min_mode`). Returns the tool's text, or "ERROR: ..." (refused, not listed, or broken)."""
+        return await plugin_tool_calls.call(name, args, self.vault_root)
+
+    def call_tool_sync(self, name: str, args: Optional[dict] = None, timeout: float = 150.0) -> str:
+        """call_tool for a plain (sync) webhook event handler, which runs in a worker thread."""
+        return plugin_tool_calls.call_sync(name, args, self.vault_root, timeout)
+
+    def register_permission_provider(self, provider: Callable) -> None:
+        """Answer "may this account do this" for accounts that are not the owner (access.py).
+
+        provider(question: dict) -> bool. The question holds `version`, `user_id`, `via`, `need` ("admin", "member"
+        or "plugin") and what is being asked about (`kind`, `method`, `path`...). Only an answer of exactly True
+        allows; an error counts as no. The owner is never asked, and nothing public is asked about.
+
+        One plugin holds this at a time, and only a plugin that ships with Javis or came in an installed pack: a
+        plugin folder inside a brain can be written by a model, so it may not decide who is allowed. The provider is
+        removed when the plugin is turned off or uninstalled."""
+        if self.source not in ("bundled", "pack"):
+            raise PermissionError("only a bundled plugin or a plugin of an installed pack may answer permission questions")
+        import access
+        access.set_provider(provider, self.slug)
+        _PROVIDER_PLUGINS.add(self.slug)
+        self.on_unload(lambda: access.clear_provider(self.slug))
+
+    def accounts(self):
+        """The account store (accounts.py), for the plugin that manages who else may use this Javis: `listed`, `get`,
+        `create`, `rename`, `set_password`, `set_status`, `remove`, and the names `ACTIVE`, `LOCKED`, `AccountError`.
+        Javis only keeps the accounts and signs them in; what each may do is the permission provider's answer.
+
+        Only for a plugin that ships with Javis or came in an installed pack, for the reason given in
+        `register_permission_provider`."""
+        if self.source not in ("bundled", "pack"):
+            raise PermissionError("only a bundled plugin or a plugin of an installed pack may manage accounts")
+        import accounts
+        return accounts
+
     def register_well_known(self, name: str, handler: Callable) -> None:
         """Phục vụ `GET /.well-known/<name>` và `/.well-known/<name>/<phần sau>` (ví dụ metadata
         OAuth, vốn BẮT BUỘC nằm ở gốc tên miền). Công khai và không cookie. Hai plugin cùng xin
@@ -587,7 +652,7 @@ class PluginContext:
 
 class LoadedPlugin:
     __slots__ = ("slug", "source", "name", "description", "min_mode", "tools", "hooks", "ctx",
-                 "http", "well_known", "page")
+                 "http", "well_known", "page", "menu", "strings")
 
     def __init__(self, ctx: PluginContext, manifest: dict):
         self.slug = ctx.slug
@@ -602,6 +667,17 @@ class LoadedPlugin:
         self.http = ctx._http
         self.well_known = ctx._well_known
         self.page = _trang_cua(manifest)
+        # E2 (2026-12-17): its one item in the dashboard menu and its strings (plugin_menu.py). A wrong `menu` only
+        # loses the item, never the plugin.
+        self.menu, why = plugin_menu.menu_of(manifest)
+        if why:
+            print(f"[plugins] '{ctx.slug}' menu left out: {why}", file=sys.stderr)
+        try:
+            import lang_registry
+            languages = lang_registry.ma_list()
+        except Exception:  # noqa: BLE001
+            languages = ()
+        self.strings = plugin_menu.strings_of(manifest, languages)
 
 
 # ============================================================
@@ -748,7 +824,7 @@ def _load_all(vault_root: Optional[str], scope_vault: bool = True) -> dict:
     tách hai nghĩa của tham số vault_root cũ (xem plugin_tools)."""
     k = _key(vault_root, scope_vault)
     sig = _signature(vault_root, scope_vault)
-    with _lock:
+    with _locked():
         ent = _cache.get(k)
         if ent and ent.get("sig") == sig:
             return ent
@@ -757,8 +833,11 @@ def _load_all(vault_root: Optional[str], scope_vault: bool = True) -> dict:
         errors: Dict[str, str] = {}
         env_ok = _env_user_enabled()
         dirs_vault_root = vault_root if scope_vault else None
+        shadowed = set()     # slugs whose folder here is a user or brain plugin, over any bundled or pack one
         for source, pdir in _iter_plugin_dirs(dirs_vault_root):
             slug = pdir.name
+            if source in ("user", "vault"):
+                shadowed.add(slug)
             manifest, merr = _read_manifest(pdir)
             if merr:
                 errors[slug] = merr
@@ -783,6 +862,21 @@ def _load_all(vault_root: Optional[str], scope_vault: bool = True) -> dict:
             if not entry:
                 errors[slug] = "thiếu plugin.py"
                 continue
+            if not plugin_api.supports(manifest):
+                # Built for a plugin API this Javis does not offer: running it would fail somewhere inside.
+                need = plugin_api.required_api(manifest)
+                if need > plugin_api.VERSION:
+                    errors[slug] = localefmt.chu(
+                        f"cần Javis mới hơn (plugin API {need}, bản này có {plugin_api.VERSION}). Hãy cập nhật Javis.",
+                        f"needs a newer Javis (plugin API {need}, this one offers {plugin_api.VERSION}). "
+                        "Update Javis.")
+                else:
+                    errors[slug] = localefmt.chu(
+                        f"viết cho plugin API {need}, bản Javis này chỉ còn {plugin_api.OLDEST}-{plugin_api.VERSION}. "
+                        "Hãy cập nhật plugin.",
+                        f"built for plugin API {need}, this Javis offers {plugin_api.OLDEST}-{plugin_api.VERSION} "
+                        "only. Update the plugin.")
+                continue
             try:
                 ctx = PluginContext(slug, source, pdir, vault_root)
                 module = _import_entry(slug, source, entry)
@@ -799,7 +893,41 @@ def _load_all(vault_root: Optional[str], scope_vault: bool = True) -> dict:
                 print(f"[plugins] nạp '{slug}' lỗi: {e}", file=sys.stderr)
         ent = {"sig": sig, "plugins": plugins, "hooks": hooks, "errors": errors}
         _cache[k] = ent
+        if dirs_vault_root is None:
+            _settle_provider(plugins, shadowed)
         return ent
+
+
+def _settle_provider(plugins: List["LoadedPlugin"], shadowed: set) -> None:
+    """Empty the permission provider slot when the plugin holding it was not loaded this time.
+
+    Run after a fresh load of the plugins every brain shares (bundled, packs, global user plugins), never after a
+    brain's own load: a folder inside one brain may hide a plugin there and must not decide for the whole install.
+    Not loaded there means the plugin was turned off, removed, refused (a changed digest, a too-new
+    `requires_api`) or its `register` failed. Its `on_unload` never ran on those paths, and a provider left behind
+    would keep answering for a pack the owner switched off. A slug hidden by a global user plugin folder is left as
+    it is, so a written folder cannot empty the slot; so is a provider installed straight through
+    `access.set_provider`, not by a plugin. Called under `_lock`, right after the load."""
+    try:
+        import access
+        holder = access.provider_name()
+        if holder in _PROVIDER_PLUGINS and holder not in shadowed and not any(lp.slug == holder for lp in plugins):
+            access.clear_provider(holder)
+            print(f"[plugins] '{holder}' is no longer loaded; its permission provider was removed", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001
+        print(f"[plugins] cannot settle the permission provider: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def ensure_shared_loaded() -> None:
+    """Load the plugins every brain shares, if they are not loaded yet or changed since. access.py asks for this
+    before it reads an empty provider slot as "no provider": plugins load lazily (first hub discovery, first /ext
+    request, first chat turn), and until then the slot is empty even with a provider installed.
+
+    On a thread that already holds the plugin lock (a plugin's `register` or `on_unload` asking a question) it does
+    nothing: the slot is read as it is."""
+    if getattr(_holding, "on", False):
+        return
+    _load_all(None, scope_vault=False)
 
 
 # ============================================================
@@ -822,6 +950,21 @@ def _plugin_http() -> List["LoadedPlugin"]:
     mã một lần) sẽ nằm ở bản này còn request tới bản kia."""
     ent = _load_all(None, scope_vault=False)
     return [lp for lp in ent["plugins"] if lp.source in _HTTP_NGUON]
+
+
+def ui_menu() -> List[dict]:
+    """The dashboard menu items of the loaded plugins that may serve pages (plugin_menu.item), one per plugin at most,
+    ordered by slug. Who may see each one is the caller's question (main.py, GET /ui/plugin-menu)."""
+    out = []
+    for lp in _plugin_http():
+        try:
+            it = plugin_menu.item(lp.slug, lp.menu, lp.strings, lp.http)
+        except Exception as e:  # noqa: BLE001 - one plugin's item never hides the others
+            print(f"[plugins] '{lp.slug}' menu item: {type(e).__name__}: {e}", file=sys.stderr)
+            it = None
+        if it:
+            out.append(it)
+    return sorted(out, key=lambda x: x["slug"])
 
 
 def tim_http(slug: str, duong: str, method: str = ""):
@@ -939,7 +1082,7 @@ def invalidate() -> None:
     nhưng mtime trên vài hệ tệp chỉ chính xác tới giây, mà bật rồi tắt liền nhau trong cùng
     một giây lại đúng là thao tác user hay làm nhất trên trang Plugin.
     """
-    with _lock:
+    with _locked():
         _cache.clear()
     _SIGS.drop()
     _STATE_CACHE["sig"] = None
@@ -1076,6 +1219,14 @@ def _make_call(tool: dict, ctx: PluginContext, mode: str):
     name = tool["name"]
 
     async def _call(args):
+        # A turn of an account that is not the owner calls no plugin tool yet: what plugins create (reminders, loops,
+        # team jobs) does not record who made it and would later run with the owner's reach. Checked at the call,
+        # because an engine can wire plugin tools in-process without the hub's list.
+        import identity
+        if identity.turn_account(turn_context.current()):
+            return "ERROR: " + localefmt.chu(
+                f"Tài khoản của bạn chưa dùng được công cụ '{name}'. Nhờ chủ máy làm việc này.",
+                f"Your account cannot use the tool '{name}' yet. Ask the owner to do this.")
         min_mode = _required_mode(tool, args)
         if str(mode or "").strip().lower() == "gated" and min_mode != "readonly":
             # 0.207.0: a gated Team step. A plugin that writes or acts (review: `javis_task` and `javis_schedule` are
@@ -1103,12 +1254,16 @@ def _make_call(tool: dict, ctx: PluginContext, mode: str):
             return tu_choi
 
         async def _run(a):
+            # ctx.call_tool inside this handler runs at this call's level, capped by what the tool declared (#2103).
+            tok = plugin_tool_calls.bind(mode, min_mode)
             try:
                 res = handler(a or {}, ctx)
                 res = await _maybe_await(res)
                 return res if isinstance(res, str) else json.dumps(res, ensure_ascii=False, default=str)
             except Exception as e:
                 return f"ERROR: tool plugin '{name}' lỗi: {type(e).__name__}: {e}"
+            finally:
+                plugin_tool_calls.reset(tok)
 
         run = _run
         if name.startswith("zalo_send"):
@@ -1155,7 +1310,7 @@ def unload(slug: str) -> dict:
     ra = {"ok": True, "callbacks": 0, "modules": 0}
     if not slug:
         return ra
-    with _lock:
+    with _locked():
         for k, ent in list(_cache.items()):
             for lp in list(ent.get("plugins") or []):
                 if lp.ctx.slug != slug:
@@ -1383,12 +1538,27 @@ def wrap_with_hooks(fn: str, base_call: Callable, mode: str, vault_root: Optiona
 #   - no plugin registered -> nothing runs and the prompt is byte-for-byte the same as before;
 #   - a raising or slow callback (CHATBOT_CONTEXT_TIMEOUT_S) is logged and skipped, the turn goes on;
 #   - each line is flattened to one line without control characters and cut at CHATBOT_CONTEXT_LINE_MAX,
-#     all lines together at CHATBOT_CONTEXT_TOTAL_MAX;
+#     all lines together at CHATBOT_CONTEXT_TOTAL_MAX; a cut is logged (`_log_context_cut`), never silent;
 #   - the core never writes the sender id into the prompt itself: only what a plugin chose to return.
+#
+# Why the two caps exist, and why these numbers (issue #2489, 2026-12-17):
+#   - prompt size: this block goes into the system prompt of EVERY bot turn, so it is paid on every reply;
+#   - injection surface: a plugin may echo text a customer controls (a name or a note from a CRM). The block is
+#     fenced as <operator_context> and flattened to one line per plugin, and the caps bound how much such text
+#     can ride along. They are a size bound, not the safety rail itself (that is the fence plus the flattening);
+#   - fairness: the per-line cap stops the first plugin in load order from eating the whole budget.
+# The first values (300 / 900) were sized for a verdict line such as "verified customer". Plugins now hand over
+# a live lookup (order, refund status, wallet, lead): one real support bot measured p99 1,183 and max 1,191
+# characters over 218 turns, and the refund status, which sits last, was the part cut. 1,200 per line holds such
+# a lookup whole in one line; 1,600 in total still leaves a second plugin 400 characters. Worst case is about
+# 400 tokens, and only on a turn where a plugin really returns that much (no plugin = no block at all).
 CHATBOT_TURN_CONTEXT = "chatbot_turn_context"
-CHATBOT_CONTEXT_LINE_MAX = 300
-CHATBOT_CONTEXT_TOTAL_MAX = 900
+CHATBOT_CONTEXT_LINE_MAX = 1200
+CHATBOT_CONTEXT_TOTAL_MAX = 1600
 CHATBOT_CONTEXT_TIMEOUT_S = 2.0
+# A plugin that overflows usually does so on many turns: log a cut at most once per callback per this many seconds.
+CHATBOT_CONTEXT_CUT_LOG_EVERY_S = 3600.0
+_context_cut_logged: Dict[str, float] = {}
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+")
 
 
@@ -1420,6 +1590,25 @@ async def _call_with_timeout(cb: Callable, payload: dict, timeout: float):
     return out
 
 
+def _log_context_cut(cb: Callable, dropped: Optional[int], room: int) -> None:
+    """One stderr line when a callback's context is cut (`dropped` characters past `room`) or, `dropped`=None, not
+    called at all because earlier plugins used the whole budget. Throttled per callback, so a plugin that overflows
+    on every turn writes one line an hour, not one per reply."""
+    name = f"{getattr(cb, '__module__', '') or ''}.{getattr(cb, '__qualname__', None) or cb!r}"
+    now = time.monotonic()
+    last = _context_cut_logged.get(name)
+    if last is not None and now - last < CHATBOT_CONTEXT_CUT_LOG_EVERY_S:
+        return
+    _context_cut_logged[name] = now
+    if dropped is None:
+        msg = f"skipped: the {CHATBOT_CONTEXT_TOTAL_MAX}-character budget was used up by earlier plugins"
+    else:
+        msg = f"cut {dropped} characters past {room} (caps: {CHATBOT_CONTEXT_LINE_MAX} per line, " \
+              f"{CHATBOT_CONTEXT_TOTAL_MAX} in total)"
+    print(f"[plugins] hook {CHATBOT_TURN_CONTEXT}: {name} {msg}; the bot did not see that part. "
+          f"Shorten what the plugin returns. Logged at most once an hour per plugin.", file=sys.stderr)
+
+
 async def chatbot_turn_context(vault_root: Optional[str], payload: dict,
                                timeout: Optional[float] = None) -> List[str]:
     """Fire `chatbot_turn_context` and return the cleaned lines, in plugin load order. [] when no plugin
@@ -1427,14 +1616,19 @@ async def chatbot_turn_context(vault_root: Optional[str], payload: dict,
     CHATBOT_CONTEXT_TIMEOUT_S (read at call time)."""
     timeout = CHATBOT_CONTEXT_TIMEOUT_S if timeout is None else float(timeout)
     try:
-        cbs = list(_load_all(vault_root)["hooks"].get(CHATBOT_TURN_CONTEXT) or [])
+        # On a worker thread, as mcp_hub reads plugin_tools: the first call imports every plugin and reads their folders
+        # (about 0.2 s), and on the event loop that held every other bot and channel for as long. Since 2026-12-14 the
+        # bot turn runs this beside its document search (chatbot_runtime asyncio.gather), which it also blocked.
+        cbs = list((await asyncio.to_thread(_load_all, vault_root))["hooks"].get(CHATBOT_TURN_CONTEXT) or [])
     except Exception as e:      # noqa: BLE001 - a broken plugin host must not cost a reply
         print(f"[plugins] hook {CHATBOT_TURN_CONTEXT}: load failed: {type(e).__name__}: {e}", file=sys.stderr)
         return []
     lines: List[str] = []
     used = 0
-    for cb in cbs:
+    for i, cb in enumerate(cbs):
         if used >= CHATBOT_CONTEXT_TOTAL_MAX:
+            for rest in cbs[i:]:
+                _log_context_cut(rest, None, CHATBOT_CONTEXT_TOTAL_MAX)
             break
         try:
             out = await _call_with_timeout(cb, dict(payload), timeout)   # a fresh copy: one hook cannot edit the next one's view
@@ -1445,7 +1639,11 @@ async def chatbot_turn_context(vault_root: Optional[str], payload: dict,
         except Exception as e:      # noqa: BLE001
             print(f"[plugins] hook {CHATBOT_TURN_CONTEXT} failed: {type(e).__name__}: {e}", file=sys.stderr)
             continue
-        line = clean_context_line(out, min(CHATBOT_CONTEXT_LINE_MAX, CHATBOT_CONTEXT_TOTAL_MAX - used))
+        room = min(CHATBOT_CONTEXT_LINE_MAX, CHATBOT_CONTEXT_TOTAL_MAX - used)
+        full = clean_context_line(out, len(out) if isinstance(out, str) else 0)
+        line = full[:room].rstrip()
+        if len(full) > room:
+            _log_context_cut(cb, len(full) - room, room)
         if line:
             lines.append(line)
             used += len(line)
@@ -1527,3 +1725,11 @@ def set_enabled(slug: str, enabled: bool, vault_root: Optional[str] = None) -> d
         "Enabled in the manifest, BUT this machine turns user-installed plugins off with "
         "JAVIS_ENABLE_USER_PLUGINS=false. Remove it (or set it to true) and restart to run it.") if gated else ""
     return {"ok": True, "source": source, "gated": gated, "note": note}
+
+
+def _install_loader() -> None:
+    import access
+    access.set_loader(ensure_shared_loaded)
+
+
+_install_loader()

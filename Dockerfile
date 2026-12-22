@@ -122,6 +122,13 @@ RUN npm install -g @openai/codex@${CODEX_CLI_VERSION} && npm cache clean --force
 # App source.
 COPY . .
 
+# COPY keeps the build context's file modes. A host that clones with umask 077 hands over files only root can read
+# (`-rw-------`, `drwx------`), and once `USER javis` (uid 10001) takes over, tini cannot exec entrypoint.sh and the
+# container crash-loops (#2251). `a+rX` adds read, plus execute on directories and already-executable files only; it
+# grants no write, so the code tree stays root-owned and read-only for javis. Kept before compileall so the bytecode
+# files it writes come out readable too.
+RUN chmod -R a+rX /app && chmod 755 /app/docker/entrypoint.sh
+
 # Bytecode for server/, compiled once at build time (speed review 2026-11-23). PYTHONDONTWRITEBYTECODE=1 above and the
 # read-only /app mean the running server can never write a .pyc, so without this step every start recompiled all of
 # server/ (534 modules, a 36,000-line main.py): `import main` measured 20.4 s from source against 7.2 s with bytecode
@@ -160,6 +167,9 @@ ENV JAVIS_HOST=0.0.0.0 \
 # Muốn bật lại rào: đặt JAVIS_CODEX_SANDBOX=auto và cấp quyền cho container (vd
 # `security_opt: [apparmor:unconfined]`) để bubblewrap khởi động được.
 ENV JAVIS_CODEX_SANDBOX=off
+
+# Compact idle Codex databases on the dedicated Compose volumes only.
+ENV JAVIS_CODEX_REBUILD=managed
 
 # 0.267.0: the release workflow stamps where this image is published (git.javisos.com/javis-os). An image built
 # somewhere else (a PC's `docker build`, then `docker save` / `docker load` onto a VPS) leaves it empty, and the Update

@@ -1,7 +1,7 @@
 /* github-connect.js - GitHub inside chat, phase G1 (0.362.0, docs/dev/2026-10-github-trong-chat-spec.md).
  *
  * Three pieces, one module:
- *   1. The GitHub card on the Connections page. It is built into Javis (owner, 2026-10-27): always shown, connected
+ *   1. The GitHub card on the Apps page. It is built into Javis (owner, 2026-10-27): always shown, connected
  *      or not, no Store pack. Connect with a token, or reuse the brain-backup token after the server checks it.
  *      The card also lists the repos cloned in this brain, each with "Remove from brain" (the clone only; GitHub
  *      is never touched, and the server refuses while work would be lost).
@@ -49,10 +49,12 @@
   // Icon of a conversation (spec 12.1): server state -> what to draw. Pure so node tests can check every state.
   function iconSpec(ic) {
     if (!ic || !ic.state) return null;
-    var key = { working: "gh.st_working", ready: "gh.st_ready", merged: "gh.st_merged", broken: "gh.st_broken" }[ic.state];
+    // Older servers also report an idle open PR as working with zero active jobs.
+    var state = ic.state === "working" && ic.running === 0 ? "open" : ic.state;
+    var key = { working: "gh.st_working", open: "gh.in_pr_open", ready: "gh.st_ready", merged: "gh.st_merged", broken: "gh.st_broken" }[state];
     if (!key) return null;
-    return { cls: "gh-st gh-" + ic.state + (ic.merged_warning ? " gh-warn" : "") + (ic.sub ? " gh-sub-" + ic.sub : ""),
-      key: key, count: ic.state === "working" && ic.running > 1 ? ic.running : 0,
+    return { cls: "gh-st gh-" + state + (ic.merged_warning ? " gh-warn" : "") + (ic.sub ? " gh-sub-" + ic.sub : ""),
+      key: key, count: state === "working" && ic.running > 1 ? ic.running : 0,
       subKey: ic.merged_warning ? "gh.st_post_red" : (ic.sub ? "gh.sub_" + ic.sub : "") };
   }
 
@@ -125,14 +127,18 @@
   }
   var LOGO = '<svg class="cp-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>';
   var CHECK = '<svg class="cp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
-  var BRANCH = '<svg class="cp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 4-11 7.6"/></svg>';
-  var CHEV = '<svg class="cp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  var BACK = '<svg class="cp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
-  var PLUS = '<svg class="cp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  function strokeIcon(shape, cls) {
+    return '<svg' + (cls ? ' class="' + cls + '"' : "") +
+      ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' + shape + '</svg>';
+  }
+  var BRANCH = strokeIcon('<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 4-11 7.6"/>', "cp-ic");
+  var CHEV = strokeIcon('<path d="M9 6l6 6-6 6"/>', "cp-chev");
+  var BACK = strokeIcon('<path d="M15 6l-6 6 6 6"/>', "cp-ic");
+  var PLUS = strokeIcon('<path d="M12 5v14M5 12h14"/>', "cp-ic");
   var XIC = '<svg class="cp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   // ============================================================
-  // 1. Connections page card
+  // 1. Apps page card
   // ============================================================
   var cardHost = null;
   function cardHtml(st, local) {
@@ -146,7 +152,7 @@
     // No git: Connect installs it first (setupGit), so the note only says so; a card already connected gets a button.
     var noGit = st.has_git === false ? '<div class="lv-note">' + esc(tw(st.connected ? "gh.no_git" : "gh.no_git_auto")) + "</div>" : "";
     // The repo list opens in a popup (owner, 28/10/2026, same as the bot cards on the Chatbot page): a brain can hold many
-    // repos, and listing them inline stretched the Connections page. The card keeps one compact row with the counts.
+    // repos, and listing them inline stretched the Apps page. The card keeps one compact row with the counts.
     var repos = "";
     if (st.connected) {
       var chats = local.reduce(function (n, r) { return n + (r.chats || 0); }, 0);
@@ -537,7 +543,7 @@
   function announceConnected() {
     try { window.dispatchEvent(new CustomEvent("javis:github-connected")); } catch (e) {}
   }
-  // The same Connect dialog as the Connections page card, opened from elsewhere (backup-link.js).
+  // The same Connect dialog as the Apps page card, opened from elsewhere (backup-link.js).
   async function connect() {
     var st = await api("/github/status");
     openForm(st && st.ok !== false ? st : {});
@@ -1006,18 +1012,19 @@
   // ============================================================
   // 4. Status icons in the chat list, and the detail panel (spec 12)
   // ============================================================
+  var branchNodes = '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/>';
   var SVG = {
-    working: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3.5-10 6"/></svg>',
-    ready: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7"/><path d="M13 13l3 3 6-6"/></svg>',
-    merged: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="14" r="2.5"/><path d="M6 8.5v7M6 8.5c0 4 5 5.5 9.5 5.5"/></svg>',
-    broken: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>'
+    working: strokeIcon(branchNodes + '<circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3.5-10 6"/>'),
+    ready: strokeIcon(branchNodes + '<path d="M6 8.5v7"/><path d="M13 13l3 3 6-6"/>'),
+    merged: strokeIcon(branchNodes + '<circle cx="18" cy="14" r="2.5"/><path d="M6 8.5v7M6 8.5c0 4 5 5.5 9.5 5.5"/>'),
+    broken: strokeIcon('<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>')
   };
   function iconHtml(ic) {
     var s = iconSpec(ic);
     if (!s) return "";
     var title = tw(s.key) + (s.subKey ? " · " + tw(s.subKey) : "");
     return '<span class="' + s.cls + '" role="button" tabindex="0" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
-      SVG[ic.state] + (s.count ? "<b>" + s.count + "</b>" : "") + "</span>";
+      SVG[ic.state === "open" ? "working" : ic.state] + (s.count ? "<b>" + s.count + "</b>" : "") + "</span>";
   }
   var decoSeq = 0, lastList = null;
   function decorate(listEl) {
@@ -1056,8 +1063,8 @@
         return '<li class="gh-chk gh-chk-' + esc(c.conclusion || "") + '">' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.name) + "</a>" : esc(c.name)) +
           " · " + esc(c.conclusion || "") + "</li>";
       }).join("");
-      var canMerge = !r.merging && (r.integ === "ready") && (r.ci === "green" || r.ci === "no_ci");
-      // A push or PR that failed after green local checks: Javis retries on its own, this is the shortcut.
+      var canMerge = !r.merging && (r.integ === "ready" || r.integ === "merge_failed") && (r.ci === "green" || r.ci === "no_ci");
+      // Push or PR failed after green local checks: Javis retries itself; this is the shortcut.
       var canPush = !!(r.gate && r.gate.ship_failed);
       // Cross review is the person's call (owner, 08/11/2026): Review now on an open PR, and Fix / Skip on its findings.
       var found = r.review_open || [];

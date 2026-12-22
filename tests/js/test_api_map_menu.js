@@ -140,16 +140,18 @@ async function main() {
     }
   }
   const html = fs.readFileSync(path.join(ROOT, "dashboard", "index.html"), "utf8");
-  // Only the Connections page uses it, so it loads with that page's lazy group "packs" (the page waits for the group
+  // Only the Apps page uses it, so it loads with that page's lazy group "packs" (the page waits for the group
   // before drawing, see tests/js/test_startup_bundle_single_page.js), not as a start-up <script>.
   const lazy = JSON.parse((html.match(/<script id="javis-lazy" type="application\/json">([\s\S]*?)<\/script>/) || [])[1]
     || "{}");
-  check("the module loads with the Connections page's lazy group",
+  check("the module loads with the Apps page's lazy group",
         (lazy.packs || []).some((u) => u.split("?")[0] === "/static/api-map-menu.js"), JSON.stringify(lazy.packs));
   check("and not at start-up", !/<script (?:defer )?src="\/static\/api-map-menu\.js/.test(html));
   const cjs = fs.readFileSync(path.join(ROOT, "dashboard", "console.js"), "utf8");
-  check("the account menu uses it", cjs.includes("JavisApiMap.html(") && cjs.includes("JavisApiMap.wire("));
-  check("the Connections page waits for that group", /mcp: \["packs"\]/.test(cjs));
+  // 2026-12-14: the Models page moved from console.js to console-models.js and the Apps page to console-apps.js (lazy groups "models" and "apps").
+  const apps = fs.readFileSync(path.join(ROOT, "dashboard", "console-apps.js"), "utf8");
+  check("the account menu uses it", apps.includes("JavisApiMap.html(") && apps.includes("JavisApiMap.wire("));
+  check("the Apps page waits for that group", /mcp: \["packs", "apps"\]/.test(cjs));
 }
 
 main().then(() => {
