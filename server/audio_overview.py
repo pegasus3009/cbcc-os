@@ -12,6 +12,7 @@ import uuid
 import wave
 
 import voice_note
+import winproc
 
 MODEL = "pnnbao-ump/VieNeu-TTS-v3-Turbo"
 VOICES = ("Quỳnh Anh", "Mạnh Dũng")
@@ -77,7 +78,8 @@ async def connect(client):
             with (home / "engine.log").open("ab") as log:
                 _engine = await asyncio.create_subprocess_exec(
                     str(executable), cwd=home, env=env,
-                    stdout=log, stderr=log, stdin=asyncio.subprocess.DEVNULL)
+                    stdout=log, stderr=log, stdin=asyncio.subprocess.DEVNULL,
+                    **winproc.kwargs_no_window())
         for _ in range(40):
             await asyncio.sleep(0.25)
             try:
@@ -164,7 +166,7 @@ async def make(root, turns, mode):
             seconds = await render(client, parts, voices, wav)
         proc = await asyncio.create_subprocess_exec(
             encoder, "-nostdin", "-loglevel", "error", "-i", str(wav), "-ac", "1",
-            "-ar", "24000", "-b:a", "96k", str(mp3))
+            "-ar", "24000", "-b:a", "96k", str(mp3), **winproc.kwargs_no_window())
         try:
             code = await proc.wait()
         finally:
