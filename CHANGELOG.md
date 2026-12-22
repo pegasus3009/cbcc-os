@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.766.0] - 2026-12-23
+### Thêm mới
+- **Nghe tài liệu trong chat.** Khi đã cài Voice Studio và VieNeu-TTS, bạn có thể yêu cầu Civi đọc một giọng hoặc tạo cuộc trao đổi hai giọng rồi tải MP3.
+
 ## [0.765.4] - 2026-12-20
 ### Sửa lỗi
 - **Zalo: bot nhận được tệp gửi ngay sau lời gọi.** Khi được gọi xử lý tệp trong nhóm, bot có thể nhận tệp được gửi ngay sau lời nhắn từ cùng người.
