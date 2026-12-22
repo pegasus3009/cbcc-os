@@ -36,3 +36,40 @@ def register(ctx):
             "voice": {"type": "string", "description": "Tên giọng Edge, bỏ trống để tự chọn"},
         }, "required": ["text"]},
     )
+
+    async def _overview(args, cctx):
+        import audio_overview
+        import httpx
+        import wave
+
+        mode = args.get("mode", "dialogue")
+        try:
+            path, seconds = await audio_overview.make(cctx.vault_root, args.get("turns"), mode)
+        except httpx.HTTPError as exc:
+            return f"ERROR: Voice Studio gặp lỗi kết nối hoặc phản hồi ({type(exc).__name__})."
+        except (wave.Error, EOFError, KeyError, TypeError):
+            return "ERROR: Voice Studio trả về dữ liệu không hợp lệ."
+        except ValueError as exc:
+            return f"ERROR: {exc}"
+        except OSError:
+            return "ERROR: Kiểm tra quyền chạy Voice Studio, FFmpeg và dung lượng kho."
+        title = "Trao đổi hai giọng" if mode == "dialogue" else "Bản đọc"
+        return (f"Đã tạo MP3 dài {seconds} giây. Nhúng nguyên liên kết này để nghe và tải: "
+                f"[{title} ({seconds} giây)]({path}). Ghi rõ nguồn đã dùng.")
+
+    ctx.register_tool(
+        name="javis_audio_overview", handler=_overview, min_mode="safe",
+        description=(
+            "Tạo MP3 tiếng Việt bằng VieNeu-TTS cục bộ. Dùng khi cần nghe tài liệu, bản đọc dài, "
+            "podcast hoặc tổng quan âm thanh kiểu NotebookLM. Đọc nguồn được phép trước. "
+            "Với dialogue, tự soạn kịch bản hai người thay phiên hỏi và giải thích tự nhiên, "
+            "nêu nguồn, ý chính, số liệu, điểm cần xác minh và kết luận. Bám sát nguồn, không bịa. "
+            "Với read, giữ nguyên nội dung cần đọc, không tóm tắt. Viết tắt và số nên chuyển thành "
+            "lời nói. Mỗi phần tối đa 12000 ký tự, chia phần khi dài hơn. Nhúng liên kết trả về."),
+        schema={"type": "object", "properties": {
+            "mode": {"type": "string", "enum": ["dialogue", "read"], "default": "dialogue"},
+            "turns": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100,
+                      "description": "Mỗi chuỗi là một lượt lời, bỏ nhãn người nói. Hội thoại bắt đầu "
+                                     "bằng Quỳnh Anh, sau đó Mạnh Dũng. Bản đọc dùng Quỳnh Anh."},
+        }, "required": ["turns"]},
+    )
