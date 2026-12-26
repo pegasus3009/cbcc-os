@@ -94,7 +94,7 @@ async def connect(client):
         raise ValueError(f"Cần cài {MODEL} trong Voice Studio.")
 
 
-async def presets(client, count):
+async def presets(client, count, *, narrator=False):
     response = await client.post("/mcp", json={
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": {"name": "list_voices", "arguments": {}},
@@ -102,10 +102,11 @@ async def presets(client, count):
     response.raise_for_status()
     rows = response.json()["result"]["structuredContent"]["preset_voices"]
     available = {v["name"]: v["id"] for v in rows if v.get("hf_repo_id") == MODEL}
-    for name in VOICES[:count]:
+    names = VOICES[1:] if narrator else VOICES[:count]
+    for name in names:
         if not available.get(name):
             raise ValueError(f"Voice Studio thiếu giọng {name} của VieNeu-TTS.")
-    return [available[name] for name in VOICES[:count]]
+    return [available[name] for name in names]
 
 
 def append_audio(output, data, pause):
@@ -141,11 +142,19 @@ async def render(client, parts, voices, path):
         return output.getnframes() / output.getframerate()
 
 
-async def make(root, turns, mode):
+async def make(root, turns, mode, style="standard", provider="local"):
     import httpx
     if not root:
         raise ValueError("Chưa chọn kho tài liệu.")
     parts = script(turns, mode)
+    import story_reading
+    if provider not in ("local", "edge"):
+        raise ValueError("Nguồn giọng đọc không hợp lệ.")
+    if style != "standard" and (style not in story_reading.STYLES or mode != "read"):
+        raise ValueError("Chọn read và phong cách warm, wuxia hoặc night.")
+    if provider == "edge" and style == "standard":
+        raise ValueError("Chọn phong cách đọc truyện khi dùng Edge.")
+    story = story_reading.plan(turns, style) if style != "standard" else None
     encoder = await asyncio.to_thread(shutil.which, "ffmpeg")
     if not encoder:
         raise ValueError("Cần cài FFmpeg để xuất MP3.")
@@ -158,12 +167,44 @@ async def make(root, turns, mode):
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         wav = Path(tmp) / "speech.wav"
         mp3 = Path(tmp) / name
-        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", trust_env=False,
-                                     timeout=180) as client:
-            async with _startup:
-                await connect(client)
-            voices = await presets(client, 2 if mode == "dialogue" else 1)
-            seconds = await render(client, parts, voices, wav)
+        if provider == "edge":
+            async def edge_line(line):
+                import edge_tts
+                async def request():
+                    stream = edge_tts.Communicate(line, "vi-VN-NamMinhNeural").stream()
+                    data = b"".join([c["data"] async for c in stream if c["type"] == "audio"])
+                    if not data:
+                        raise ValueError("Edge trả về âm thanh trống.")
+                    return data
+
+                for attempt in range(3):
+                    try:
+                        return await asyncio.wait_for(request(), 22)
+                    except Exception as exc:
+                        if attempt == 2:
+                            raise ValueError("Edge không đọc được câu, chưa tạo MP3.") from exc
+                        await asyncio.sleep(1 + attempt)
+
+            seconds = await story_reading.render(wav, story, encoder, edge_line)
+        else:
+            async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", trust_env=False,
+                                         timeout=180) as client:
+                async with _startup:
+                    await connect(client)
+                voices = (await presets(client, 1, narrator=True) if story else
+                          await presets(client, 2 if mode == "dialogue" else 1))
+                if story:
+                    async def local_line(line):
+                        result = await client.post("/v1/audio/speech", json={
+                            "model": MODEL, "voice": voices[0], "input": line,
+                            "language": "vi", "response_format": "wav",
+                        })
+                        result.raise_for_status()
+                        return result.content
+
+                    seconds = await story_reading.render(wav, story, encoder, local_line)
+                else:
+                    seconds = await render(client, parts, voices, wav)
         proc = await asyncio.create_subprocess_exec(
             encoder, "-nostdin", "-loglevel", "error", "-i", str(wav), "-ac", "1",
             "-ar", "24000", "-b:a", "96k", str(mp3), **winproc.kwargs_no_window())

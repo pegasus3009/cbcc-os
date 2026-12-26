@@ -61,3 +61,36 @@ async def main(root):
 with tempfile.TemporaryDirectory() as root:
     asyncio.run(main(root))
 print("PASS audio overview")
+
+import story_reading
+
+sample = "Chờ đã! Ngươi là ai?\n\nGió lặng. Trăng lên."
+plans = [story_reading.plan([sample], key) for key in story_reading.STYLES]
+for plan in plans:
+    assert [row[0] for row in plan] == ["Chờ đã!", "Ngươi là ai?", "Gió lặng.", "Trăng lên."]
+    assert plan[2][3] > plan[1][-1] > plan[0][-1]
+assert plans[1][0][1] > plans[1][1][1]
+assert plans[2][1][1] < plans[2][2][1]
+assert len(story_reading.plan(["TS. An đi 3.5 km."], "warm")) == 1
+assert len(story_reading.plan(["a" * 441], "night")) == 3
+
+
+async def story_test(root):
+    ctx = SimpleNamespace(vault_root=root)
+    for style in ("bad", "warm"):
+        assert (await tool["handler"](dict(mode="dialogue", style=style, turns=["A", "B"]), ctx)).startswith("ERROR:")
+    with patch.object(audio, "connect", side_effect=ValueError("offline")), \
+            patch.object(audio.shutil, "which", return_value="ffmpeg"):
+        result = await tool["handler"](dict(style="night", turns=[sample]), ctx)
+        assert result == "ERROR: offline"
+    with patch.object(story_reading, "process", return_value=bytes(4800)):
+        async def synth(line):
+            return b"audio"
+
+        seconds = await story_reading.render(Path(root) / "out.wav", plans[0], "ffmpeg", synth)
+        assert abs(seconds - (.4 + .32 + .67 + .32)) < .001
+
+
+with tempfile.TemporaryDirectory() as root:
+    asyncio.run(story_test(root))
+print("PASS story narration")
