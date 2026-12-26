@@ -42,16 +42,18 @@ def register(ctx):
         import httpx
         import wave
 
-        mode = args.get("mode", "dialogue")
+        style = args.get("style", "standard")
+        mode = args.get("mode", "dialogue" if style == "standard" else "read")
         try:
-            path, seconds = await audio_overview.make(cctx.vault_root, args.get("turns"), mode)
+            path, seconds = await audio_overview.make(cctx.vault_root, args.get("turns"), mode,
+                                                      style, args.get("provider", "local"))
         except httpx.HTTPError as exc:
             return f"ERROR: Voice Studio gặp lỗi kết nối hoặc phản hồi ({type(exc).__name__})."
         except (wave.Error, EOFError, KeyError, TypeError):
             return "ERROR: Voice Studio trả về dữ liệu không hợp lệ."
         except ValueError as exc:
             return f"ERROR: {exc}"
-        except OSError:
+        except (OSError, TimeoutError, ImportError):
             return "ERROR: Kiểm tra quyền chạy Voice Studio, FFmpeg và dung lượng kho."
         title = "Trao đổi hai giọng" if mode == "dialogue" else "Bản đọc"
         return (f"Đã tạo MP3 dài {seconds} giây. Nhúng nguyên liên kết này để nghe và tải: "
@@ -60,16 +62,23 @@ def register(ctx):
     ctx.register_tool(
         name="javis_audio_overview", handler=_overview, min_mode="safe",
         description=(
-            "Tạo MP3 tiếng Việt bằng VieNeu-TTS cục bộ. Dùng khi cần nghe tài liệu, bản đọc dài, "
+            "Tạo MP3 tiếng Việt, mặc định VieNeu-TTS cục bộ. Dùng khi cần nghe tài liệu, bản đọc dài, "
             "podcast hoặc tổng quan âm thanh kiểu NotebookLM. Đọc nguồn được phép trước. "
             "Với dialogue, tự soạn kịch bản hai người thay phiên hỏi và giải thích tự nhiên, "
             "nêu nguồn, ý chính, số liệu, điểm cần xác minh và kết luận. Bám sát nguồn, không bịa. "
+            "Kể truyện trên dashboard hoặc Zalo Fine dùng mode=read, style=warm (trầm ấm), "
+            "wuxia (võ hiệp, chân ngôn, tu tiên), night (truyện đêm khuya, yêu cầu kiểu Nguyễn Ngọc Ngạn, "
+            "dùng giọng có sẵn, không sao chép giọng). Ngăn cảnh bằng dòng trống. "
+            "Chỉ dùng provider=edge khi người dùng yêu cầu Edge cho văn bản công khai. "
+            "Trên Zalo chỉ tạo tệp trong kho, không tự gửi hoặc hứa đã gửi. "
             "Với read, giữ nguyên nội dung cần đọc, không tóm tắt. Viết tắt và số nên chuyển thành "
             "lời nói. Mỗi phần tối đa 12000 ký tự, chia phần khi dài hơn. Nhúng liên kết trả về."),
         schema={"type": "object", "properties": {
             "mode": {"type": "string", "enum": ["dialogue", "read"], "default": "dialogue"},
+            "style": {"type": "string", "enum": ["standard", "warm", "wuxia", "night"]},
+            "provider": {"type": "string", "enum": ["local", "edge"], "default": "local"},
             "turns": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100,
                       "description": "Mỗi chuỗi là một lượt lời, bỏ nhãn người nói. Hội thoại bắt đầu "
-                                     "bằng Quỳnh Anh, sau đó Mạnh Dũng. Bản đọc dùng Quỳnh Anh."},
+                                     "bằng Quỳnh Anh, sau đó Mạnh Dũng. Bản đọc chuẩn dùng Quỳnh Anh, truyện dùng Mạnh Dũng hoặc Edge Nam Minh."},
         }, "required": ["turns"]},
     )
