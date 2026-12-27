@@ -118,6 +118,22 @@ def _copy_picked(zf: zipfile.ZipFile, picked: list, prefix: str, dest: Path) -> 
 def _make_router() -> APIRouter:
     router = APIRouter()
 
+    @router.post("/repo-library/bloodshot")
+    async def bloodshot_scene(request: Request, scene: str):
+        from fastapi.responses import Response
+        import bloodshot_video
+        if not _DEPS.has_session(request):
+            return _deny()
+        if request.headers.get("x-civi-video") != "1" or scene not in bloodshot_video.SCENES:
+            return _bad("Cảnh không hợp lệ.", "Invalid scene.")
+        try:
+            data = await bloodshot_video.render(scene)
+        except BlockingIOError:
+            return _bad("Đang dựng cảnh khác.", "Renderer busy.", 409)
+        except (OSError, RuntimeError, TimeoutError):
+            return _bad("Kiểm tra Bloodshot, Vulkan và FFmpeg.", "Check Bloodshot, Vulkan and FFmpeg.", 503)
+        return Response(data, media_type="video/mp4")
+
     @router.get("/repo-library")
     async def repo_library_list(request: Request, refresh: int = 0):
         if not _DEPS.has_session(request):

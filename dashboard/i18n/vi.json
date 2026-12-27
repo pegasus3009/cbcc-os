@@ -8874,6 +8874,7 @@
   "setup.way_new": "Hoặc tạo mã mới bằng lệnh",
   "setup.way_new_how": "Chạy trong thư mục Civi trên máy chủ. Mã mới dùng được 15 phút.",
   "setup.way_no_docker": "Không dùng Docker thì chạy lệnh này.",
+  "store.kind.video": "Tạo video",
   "store.kind.library": "Thư viện Repo",
   "rlib.search_ph": "Tìm repo, mô tả, ghi chú",
   "rlib.project": "Dự án",

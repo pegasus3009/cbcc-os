@@ -805,6 +805,7 @@
 "POST /remote-access/disable": "owner",
 "POST /remote-access/enable": "owner",
 "POST /repo-library/attach": "owner",
+"POST /repo-library/bloodshot": "owner",
 "POST /repo-library/save": "owner",
 "POST /resonance/agents/confirm": "owner",
 "POST /resonance/agents/reviewer": "owner",
