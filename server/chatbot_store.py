@@ -1262,6 +1262,8 @@ def create_bot(data: dict) -> tuple[Optional[str], str]:
             # Seconds to wait for a customer to finish typing in a private chat, every channel (issue #1873).
             "quiet_wait_s": clean_quiet_wait(data.get("quiet_wait_s")),
             # Random reply time in seconds, [min, max] (2026-12-04). None = not set: 3 to 10 (`reply_delay_of`).
+            "zalo_result_private": clean_bat(data.get("zalo_result_private")),
+            "zalo_result_group": clean_bat(data.get("zalo_result_group")),
             "reply_delay_s": clean_reply_delay(data.get("reply_delay_s")),
             # Zalo chat labels the bot stays out of (0.281.0, personal Zalo only), e.g. family and friends.
             "skip_labels": clean_skip_labels(data.get("skip_labels")),
@@ -1310,7 +1312,7 @@ _PATCHABLE = ("name", "icon", "groups", "people", "audience", "reply_when", "han
               "nguon_tra_loi", "muc_quyen", "ngon_ngu", "account_ids", "reply_policy", "gio_truc",
               "nhuong_tay_phut", "ngoai_le", "nhan_ket_ban", "skip_labels", "blocked",
               "group_typing", "bell_gap_min", "escalate_private", "quiet_wait_s", "quota_fallback",
-              "reply_delay_s")
+              "zalo_result_group", "zalo_result_private", "reply_delay_s")
 # `channel` CỐ Ý đứng ngoài danh sách trắng. Đổi kênh của một bot đã tạo là đổi sang một CON
 # BOT KHÁC: token khác, danh tính khác, khách khác, và cả đống id nhóm đang lưu lập tức vô
 # nghĩa. Cho sửa tại chỗ thì bản ghi còn nguyên tên và lịch sử của con cũ trong khi nó đã là
@@ -1450,6 +1452,8 @@ def update_bot(bot_id: str, patch: dict) -> tuple[bool, str]:
                         n = clean_quiet_wait(v)
                         if n is not None:
                             b["quiet_wait_s"] = n
+                elif k in ("zalo_result_group", "zalo_result_private"):
+                    b[k] = clean_bat(v)
                 elif k == "reply_delay_s":
                     # Blank clears it (the default 3 to 10); an unreadable range keeps the old one, like quiet_wait_s.
                     if v is None or (isinstance(v, str) and not v.strip()):

@@ -3290,6 +3290,7 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False):
         _compose_started(on_compose)
         split_here = bot_split.splits(kenh_luot, chat_id)
         place_reply = None
+        result_ticket = None
         try:
             place_reply = await bot_place_lookup.reply(cfg, meta, kenh_luot, text)
             if place_reply is None:
@@ -3332,6 +3333,12 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False):
 
                 # Bản ghi truyền xuống lõi phải có brain và slug - lõi dựa vào đó để đổi brain, đổi
                 # khoá phiên và đổi nhãn kênh.
+                if (kenh_luot == "zalo_personal" and (meta or {}).get("_result_command")
+                        and cfg.get("zalo_result_" + str(meta.get("chat_type"))) is True):
+                    import zalo_result
+                    result_ticket = zalo_result.begin(cfg, meta, _deps["brain_root"](cfg["brain"]))
+                    if result_ticket:
+                        text_engine += result_ticket.instruction()
                 out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)
             else:
                 out, tl = place_reply, {}
@@ -3388,6 +3395,15 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False):
         # images) for the owner's Telegram; on a bot channel that list is a leak, and Zalo rejected the non-images with
         # "Gửi Zalo lỗi ... (N ảnh)".
         out = drop_engine_files(out)
+        if isinstance(out, dict) and "_result_ticket" in out:
+            out = dict(out)
+            out.pop("_result_ticket")
+        if result_ticket and not loi_ky_thuat and isinstance(out, dict):
+            if str(out.get("text", "")).strip() == "RESULT_READY":
+                out["_result_ticket"] = result_ticket
+                out["text"] = "Đang kiểm tra tệp kết quả."
+            elif out.get("text"):
+                out["text"] = "Chưa tạo được tệp hợp lệ. Vui lòng kiểm tra nguồn và yêu cầu xuất tệp."
 
         dap = (out or {}).get("text") or ""
         # What this turn passed on to other chats with a send tool (issue #2164). Taken here, once the engine is done, so

@@ -1129,6 +1129,8 @@ class Transport:
             "user_name": str(ev.get("sender_name") or ""), "username": "",
             "message_id": str(ev.get("external_message_id") or ""),
             "account_id": self.conn_id,
+            "_result_command": (text.strip() if kieu == "text" and not vao_nhom and ev.get("sender_id")
+                                and ev.get("sender_type") == "customer" else ""),
             # The message a reaction from the bot would go on (0.334.0): this one, or the last real message of a merged
             # private turn. Never a reaction.
             "react_to": (str(md0.get("react_to") or "") if md0.get("gop")
@@ -1362,6 +1364,24 @@ class Transport:
                         cau = str(out or "").strip()
                     if (cau or anh) and zc._BOTS.get(self.conn_id) is self:
                         sent = None
+                        if isinstance(out, dict) and out.get("_result_ticket"):
+                            import zalo_result
+                            import chatbot_store
+
+                            def current():
+                                if zc._BOTS.get(self.conn_id) is not self or not self.cfg_fn:
+                                    return {}
+                                if conversations.che_do("zalo_personal", self.conn_id, thread) in ("human", "draft"):
+                                    return {}
+                                return chatbot_store.ap_ngoai_le(self.cfg_fn() or {}, meta)
+
+                            cau = await zalo_result.deliver(out["_result_ticket"], meta, self.conn_id, loai,
+                                                            thread, current, zc.ket_noi_theo_id, send_file)
+                            if receipt_row:
+                                conversations.set_message_meta(receipt_row, {"zalo_result_status": cau})
+                            if not current():
+                                self._set_delivery(receipt_row, "cancelled", reason="bot_stopped")
+                                return
                         if cau:
                             sent = await self._gui(thread, cau, loai, meta, receipt_row=receipt_row)
                         if anh:
