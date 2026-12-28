@@ -6,6 +6,11 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.767.0] - 2026-12-28
+### Thêm mới
+- Khi tạo MP3, bạn có thể chọn giọng trầm ấm, võ hiệp hoặc kể chuyện đêm khuya. Bản đọc cân âm lượng từng câu và nghỉ lâu hơn khi chuyển cảnh.
+- Mặc định đọc cục bộ. Bạn có thể chọn Edge cho truyện công khai.
+
 ## [0.766.0] - 2026-12-23
 ### Thêm mới
 - **Nghe tài liệu trong chat.** Khi đã cài Voice Studio và VieNeu-TTS, bạn có thể yêu cầu Civi đọc một giọng hoặc tạo cuộc trao đổi hai giọng rồi tải MP3.
