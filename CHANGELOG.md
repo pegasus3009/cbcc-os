@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.768.0] - 2026-12-28
+### Thêm mới
+- Trong Chatbot, bạn có thể bật trả tệp riêng cho tin nhắn cá nhân và nhóm Zalo được phép. Chủ nick gọi bot bằng “Xuất file” hoặc “Sửa và gửi file”. Nhiều kết quả được nén chung. Mặc định tắt.
+
 ## [0.767.0] - 2026-12-28
 ### Thêm mới
 - Khi tạo MP3, bạn có thể chọn giọng trầm ấm, võ hiệp hoặc kể chuyện đêm khuya. Bản đọc cân âm lượng từng câu và nghỉ lâu hơn khi chuyển cảnh.
