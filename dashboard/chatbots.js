@@ -1109,6 +1109,15 @@
             infoBody(esc(window.t("cb.hint_bell_gap"))) +
             // Friend-request intake (0.172.0): accept requests and hand their introduction to the bot. Shown only
             // while a personal Zalo account is ticked (`apDoiTuong`): no other channel has friend requests.
+            '<div id="cbResultBox" style="display:none">' +
+              '<b>' + esc(window.t("cb.result_title")) + '</b>' + infoBtn() +
+              infoBody(esc(window.t("cb.result_hint"))) +
+              ["private", "group"].map(function (kind) {
+                return '<label class="cb-gio-truc"><input type="checkbox" id="cbResult_' + kind + '"' +
+                  (b && b["zalo_result_" + kind] === true ? " checked" : "") + '> ' +
+                  esc(window.t(kind === "private" ? "cb.result_private" : "cb.result_group")) + '</label>';
+              }).join("") +
+            '</div>' +
             '<div id="cbKbBox" style="display:none">' +
               '<label class="cb-gio-truc" for="cbNhanKetBan"><input type="checkbox" id="cbNhanKetBan"' +
                 (b && b.nhan_ket_ban ? " checked" : "") + '> ' + esc(window.t("cb.nhan_ket_ban")) + infoBtn() + '</label>' +
@@ -1720,6 +1729,7 @@
         t.style.display = tabs.indexOf(t.dataset.t) >= 0 ? "" : "none";
       });
       box.querySelector("#cbRwBox").style.display = co ? "" : "none";
+      box.querySelector("#cbResultBox").style.display = coZaloCaNhan() ? "" : "none";
       box.querySelector("#cbKbBox").style.display = coZaloCaNhan() ? "" : "none";
       box.querySelector("#cbGtBox").style.display = co && coZaloCaNhan() ? "" : "none";
       box.querySelector("#cbTagBox").style.display = coZaloCaNhan() ? "" : "none";
@@ -1915,6 +1925,8 @@
                     escalate_private: (box.querySelector("#cbEscPrivate") || {}).checked ? "1" : "0",
                     quota_fallback: (box.querySelector("#cbQuotaFallback") || {}).checked ? "1" : "0",
                     quiet_wait_s: quiet,
+                    zalo_result_private: coZaloCaNhan() && box.querySelector("#cbResult_private").checked ? "1" : "0",
+                    zalo_result_group: coZaloCaNhan() && box.querySelector("#cbResult_group").checked ? "1" : "0",
                     reply_delay_s: delay,
                     skip_labels: coZaloCaNhan() ? tagLuu() : "[]" };
       if (sua && !keepName) chung.old_name_as_alias = "1";

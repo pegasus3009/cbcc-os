@@ -37145,6 +37145,7 @@ async def chatbots_create(request: Request, name: str = Form(...), agent_slug: s
                           group_typing: str = Form(""), bell_gap_min: str = Form(""),
                           escalate_private: str = Form(""),
                           quiet_wait_s: str = Form(""), quota_fallback: str = Form(""),
+                          zalo_result_group: str = Form(""), zalo_result_private: str = Form(""),
                           reply_delay_s: str = Form("")):
     # Bot sống TRONG một brain: Agent nó dùng và tài liệu nó đọc là cùng một chỗ. Nhận cả hai
     # tên tham số và tự bù cho nhau, nên người gọi chỉ cần gửi một cái.
@@ -37155,6 +37156,10 @@ async def chatbots_create(request: Request, name: str = Form(...), agent_slug: s
             or _chan_ngoai_le(ngoai_le, [], ack_nl))
     if chan is not None:
         return chan
+    if chatbot_store.clean_bat(zalo_result_private) or chatbot_store.clean_bat(zalo_result_group):
+        denied = _full_needs_owner(request, "full", [])
+        if denied is not None:
+            return denied
     bid, err = chatbot_store.create_bot({
         "name": name, "agent_slug": agent_slug, "agent_brain": br, "brain": br,
         "icon": icon, "token": token, "bot_username": bot_username, "handoff_to": handoff_to,
@@ -37195,6 +37200,7 @@ async def chatbots_create(request: Request, name: str = Form(...), agent_slug: s
         # Seconds to wait for a customer to finish typing in a private chat, every channel (issue #1873): blank = 5.
         "quiet_wait_s": quiet_wait_s,
         # Random reply time, "min-max" seconds (2026-12-04): blank = 3 to 10, "0-0" = answer at once.
+        "zalo_result_group": zalo_result_group, "zalo_result_private": zalo_result_private,
         "reply_delay_s": reply_delay_s,
         # Out of quota: answer on the next model of the Models order (issue #1996): "1" / "0", blank = off.
         "quota_fallback": quota_fallback,
@@ -37225,6 +37231,10 @@ async def chatbots_update(bot_id: str, request: Request):
     if br:
         form["brain"] = form["agent_brain"] = br
     form["xac_nhan_rui_ro"] = str(form.get("xac_nhan_rui_ro") or "").strip() not in ("", "0", "false")
+    if any(chatbot_store.clean_bat(form.get(k)) for k in ("zalo_result_private", "zalo_result_group")):
+        denied = _full_needs_owner(request, "full", [])
+        if denied is not None:
+            return denied
     chan = _full_needs_owner(request, form.get("muc_quyen"), form.get("ngoai_le"))
     if chan is not None:
         return chan

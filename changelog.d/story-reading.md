@@ -3,7 +3,7 @@ bump: minor
 title: Add three Vietnamese narration styles for MP3 stories
 ---
 ## vi
-### Mới
+### Thêm mới
 - Khi tạo MP3, bạn có thể chọn giọng trầm ấm, võ hiệp hoặc kể chuyện đêm khuya. Bản đọc cân âm lượng từng câu và nghỉ lâu hơn khi chuyển cảnh.
 - Mặc định đọc cục bộ. Bạn có thể chọn Edge cho truyện công khai.
 

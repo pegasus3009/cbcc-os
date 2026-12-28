@@ -220,3 +220,23 @@ def register(ctx):
         min_mode="safe",
         emoji="🛡️",
     )
+
+
+def reserve_result(ticket, meta, cfg):
+    """Internal channel reply only. No MCP tool or background turn accepts this ticket."""
+    import zalo_result
+    if (not isinstance(ticket, zalo_result.Result) or ticket.identity != zalo_result.scope(meta)
+            or not zalo_result.allowed(cfg, meta)):
+        return "Không xác thực được người yêu cầu."
+    root = ticket.root
+    policy = doc_cau_hinh(root)
+    thread = ticket.identity[2]
+    if not policy["cho_phep_gui"]:
+        return "Đơn vị chưa bật quyền gửi tệp."
+    if ticket.identity[1] == "group" and thread not in _id_duoc_phep(policy):
+        return "Nhóm chưa được phép nhận tệp."
+    now = time.time()
+    if _so_lan_gui_gio_qua(root, now) >= policy["gui_toi_da_moi_gio"]:
+        return "Đã hết lượt gửi trong giờ này."
+    _ghi_nhat_ky(root, "zalo_result", thread, now)
+    return None
