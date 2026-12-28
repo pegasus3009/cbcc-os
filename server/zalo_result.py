@@ -193,6 +193,34 @@ def snapshot(ticket, dest):
     return bundle
 
 
+def _claim_delivery(receipt):
+    if receipt.resolve() != receipt:
+        raise ValueError
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    with receipt.open("x") as log:
+        log.write(json.dumps({"time": time.time(), "status": "pending"}))
+
+
+def _record_delivery(ticket, receipt, path, ok):
+    receipt.write_text(json.dumps({"time": time.time(), "status": "accepted" if ok else "unconfirmed"}))
+    if ok:
+        try:
+            index = ticket.previous()
+            if path.suffix == ".zip":
+                index.unlink(missing_ok=True)
+            else:
+                record = {"folder": ticket.folder.name, "name": path.name,
+                          "digest": hashlib.sha256(path.read_bytes()).hexdigest()}
+                pending = receipt.with_suffix(".tmp")
+                with pending.open("x") as stream:
+                    json.dump(record, stream)
+                pending.replace(index)
+        except OSError:
+            return "Zalo đã nhận tệp nhưng chưa lưu được thông tin để sửa tiếp."
+        return "Zalo đã nhận tệp kết quả."
+    return "Zalo chưa xác nhận tệp. Hãy kiểm tra cuộc trò chuyện trước khi yêu cầu lại."
+
+
 async def deliver(ticket, meta, account, kind, thread, current, connection, send):
     import asyncio
     if (not isinstance(ticket, Result) or scope(meta) != ticket.identity
@@ -208,35 +236,15 @@ async def deliver(ticket, meta, account, kind, thread, current, connection, send
             if conn.get("perm") != "full" or "zalo_send_file" in (conn.get("deny_tools") or []):
                 return "Kết nối Zalo chưa cho phép gửi tệp."
             guard = _system("cbcc-zalo-guard")
-            if receipt.resolve() != receipt:
-                raise ValueError
-            receipt.parent.mkdir(parents=True, exist_ok=True)
-            with receipt.open("x") as log:
-                log.write(json.dumps({"time": time.time(), "status": "pending"}))
+            await asyncio.to_thread(_claim_delivery, receipt)
             reason = guard.reserve_result(ticket, meta, current() or {})
             if reason:
-                receipt.write_text('{"status":"blocked"}')
+                await asyncio.to_thread(receipt.write_text, '{"status":"blocked"}')
                 return reason
             ok, _ = await send({"id": account}, thread, str(path), chat_type=kind)
-            receipt.write_text(json.dumps({"time": time.time(), "status": "accepted" if ok else "unconfirmed"}))
-            if ok:
-                try:
-                    index = ticket.previous()
-                    if path.suffix == ".zip":
-                        index.unlink(missing_ok=True)
-                    else:
-                        record = {"folder": ticket.folder.name, "name": path.name,
-                                  "digest": hashlib.sha256(path.read_bytes()).hexdigest()}
-                        pending = receipt.with_suffix(".tmp")
-                        with pending.open("x") as stream:
-                            json.dump(record, stream)
-                        pending.replace(index)
-                except OSError:
-                    return "Zalo đã nhận tệp nhưng chưa lưu được thông tin để sửa tiếp."
-                return "Zalo đã nhận tệp kết quả."
-            return "Zalo chưa xác nhận tệp. Hãy kiểm tra cuộc trò chuyện trước khi yêu cầu lại."
+            return await asyncio.to_thread(_record_delivery, ticket, receipt, path, ok)
     except FileExistsError:
         return "Yêu cầu này đã được xử lý, không gửi lặp."
     except Exception:
-        return ("Chưa xác nhận được việc gửi tệp." if receipt.exists() else
+        return ("Chưa xác nhận được việc gửi tệp." if await asyncio.to_thread(receipt.exists) else
                 "Không gửi được tệp. Kiểm tra nội dung, định dạng và giới hạn 10 MB.")
