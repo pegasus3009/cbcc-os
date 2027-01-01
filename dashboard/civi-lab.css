@@ -1,0 +1,23 @@
+.is-member #civiLabOpen{display:none}
+#civiLabOpen{width:auto;padding:0 6px;font-weight:700}
+#civiLab{position:fixed;inset:5vh auto auto 50%;transform:translateX(-50%);z-index:10000;width:min(1100px,95vw);max-height:90dvh;overflow:auto;box-sizing:border-box;background:#f5f8fa;color:#152e43;border:1px solid #bdced7;border-radius:18px;box-shadow:0 12px 70px #112c4540;padding:20px;font:15px/1.55 system-ui;letter-spacing:normal;text-align:left}
+#civiLab[hidden],#civiLab [hidden]{display:none!important}
+#civiLab.dock{width:min(430px,94vw);left:2vw;transform:none;top:8vh;max-height:76dvh}
+#civiLab *{box-sizing:border-box}
+#civiLab :is(header,nav,footer){display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+#civiLab header strong{font-size:22px;margin-right:auto}
+#civiLab :is(button,select,textarea){font:inherit;border:1px solid #bfced9;background:white;color:#15394b;border-radius:10px;padding:8px 12px;max-width:100%}
+#civiLab button{cursor:pointer}
+#civiLab button:hover{border-color:#007972}
+#civiLab button:is(.active,.run){background:#006961;color:white;border-color:#006961}
+#civiLab button:disabled{opacity:.55;cursor:wait}
+#civiLab textarea{width:100%;min-height:92px;resize:vertical;margin-bottom:10px}
+#civiLab .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:12px}
+#civiLab article{background:#fff;border:1px solid #d6e2e9;border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}
+#civiLab output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;max-height:52dvh;overflow:auto}
+#civiLab progress,#civiLab img{width:100%;accent-color:#00796f}
+#civiLab a{color:#005d82;text-decoration:underline}
+#civiLab p{color:#456174;margin:8px 0 14px}
+#civiLab label{display:inline-flex;gap:6px;align-items:center}
+#civiLab input{appearance:auto;width:16px;height:16px}
+@media(max-width:650px){#civiLab{padding:12px}#civiLab.dock{top:2vh;max-height:48dvh}#civiLab nav button{flex:1 1 40%}}

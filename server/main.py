@@ -42533,3 +42533,12 @@ browser_routes.register(app, browser_routes.BrowserDeps(
 async def batch_reads(request: Request):
     import read_batch
     return await read_batch.handle(app, request)
+
+
+import civi_lab  # noqa: E402
+
+
+@app.post("/civi-lab")
+async def civi_workspace(job: civi_lab.Job, request: Request, response: civi_lab.Response):
+    civi_lab.owner(request, response)
+    return await civi_lab.run(job, _reply_policy_sandbox_engine, _brain_root)

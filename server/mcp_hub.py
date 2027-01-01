@@ -509,8 +509,20 @@ def _shaped_call(call, ent, fn, scope):
     async def _call(args):
         audience = tool_result_shaper.audience()
         # Inside a model's turn an image the tool returns is saved in this brain and shown in the chat (tool_images).
-        with tool_images.saving_to(scope if audience else "", tool):
-            result = await call(args)
+        watching = bool(scope and isinstance(tool, str) and tool.startswith("browser_"))
+        if watching:
+            import civi_lab
+            civi_lab.observe(scope, tool, "start")
+        try:
+            with tool_images.saving_to(scope if audience else "", tool):
+                result = await call(args)
+        except BaseException:
+            if watching:
+                civi_lab.observe(scope, tool, "error")
+            raise
+        if watching:
+            failed = isinstance(result, str) and result.startswith("ERROR")
+            civi_lab.observe(scope, tool, "error" if failed else "end")
         if audience == "":
             return result                       # an internal caller: exactly as before, and not measured
         if tool == zalo_voice_history.TOOL:

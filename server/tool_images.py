@@ -105,6 +105,9 @@ def note_for(block) -> str | None:
     except OSError:
         return None
     rel = os.path.relpath(path, root).replace(os.sep, "/")
+    if tool == "browser_take_screenshot":
+        import civi_lab
+        civi_lab.observe(str(vault), tool, "frame", rel)
     alt = "screenshot" if "screenshot" in tool.lower() else "image"
     return (f"[Image from this tool saved in the brain: {rel} ({max(1, len(raw) // 1024)} KB). The owner sees it "
             f"only if you show it: put ![{alt}]({rel}) in your reply. To look at it yourself, open {path}]")
