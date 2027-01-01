@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.769.1] - 2027-01-01
+### Sửa lỗi
+- **Civi Lab** hiển thị hướng dẫn trình duyệt và phần cứng trong nút thông tin để dễ đọc trên màn hình nhỏ.
+
 ## [0.769.0] - 2027-01-01
 ### Thêm mới
 - **Civi Lab** mở từ khung chat. Xem tiến độ đọc nguồn, so sánh câu trả lời song song, theo dõi từng thao tác Playwright và tìm mô hình vừa sức máy.
