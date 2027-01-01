@@ -148,14 +148,18 @@
       }
       if (!docs.length) throw Error(window.t("lab.unreadable"));
       msg.textContent = window.t("lab.summary", {n:docs.length});
-      const r = await api("ask",window.t("lab.prompt")+"\n"+q+"\n\n"+docs.join("\n\n"),author.value);
+      const r = await api("ask",window.t("lab.prompt")+" "+window.t("lab.evidence")+"\n"+q+"\n\n"+docs.join("\n\n"),author.value);
       report.textContent = r.text;
       progress.value++;
       msg.textContent = window.t("lab.complete", {model:r.model,n:docs.length,total:sources.length});
     } catch (e) {msg.textContent = e.message;}
     finally {start.disabled = urls.disabled = rq.disabled = author.disabled = false;}
   }
-  node(browser,"p",window.t("lab.browser"));
+  function infoPair(panel, text) {
+    const box = node(panel,"div",text);
+    if (window.JavisInfo) box.innerHTML = window.JavisInfo.pair(box.innerHTML, window.t("info.more"));
+  }
+  infoPair(browser,window.t("lab.browser"));
   const actions = node(browser,"footer");
   button(actions,window.t("lab.personal"),() => {lab.hidden = true;window.JavisNav.go("browser");});
   button(actions,window.t("lab.draft"),() => {
@@ -190,7 +194,7 @@
     } catch (e) {note.textContent=e.message;img.hidden=true;log.textContent="";}
     finally {watching=false;setTimeout(poll,1800);}
   }
-  node(models,"p",window.t("lab.hardware"));
+  infoPair(models,window.t("lab.hardware"));
   const refresh = button(models,window.t("lab.refresh"),detect), spec = node(models,"output"), modelList = node(models,"div","","grid");
   async function detect() {
     if (refresh.disabled) return;
