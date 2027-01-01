@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.769.0] - 2027-01-01
+### Added
+- **Civi Lab** opens from chat. Track source reading, compare independent answers, watch Playwright steps and find local models that fit the host.
+
 ## [0.768.0] - 2026-12-28
 ### Added
 - A bot owner can request new files in the same Zalo conversation. Enable private and approved group replies separately in Chatbot. Multiple outputs arrive in one ZIP. Both settings start off.

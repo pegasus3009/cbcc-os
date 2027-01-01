@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.769.0] - 2027-01-01
+### Thêm mới
+- **Civi Lab** mở từ khung chat. Xem tiến độ đọc nguồn, so sánh câu trả lời song song, theo dõi từng thao tác Playwright và tìm mô hình vừa sức máy.
+
 ## [0.768.0] - 2026-12-28
 ### Thêm mới
 - Trong Chatbot, bạn có thể bật trả tệp riêng cho tin nhắn cá nhân và nhóm Zalo được phép. Chủ nick gọi bot bằng “Xuất file” hoặc “Sửa và gửi file”. Nhiều kết quả được nén chung. Mặc định tắt.
