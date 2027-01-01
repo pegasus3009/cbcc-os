@@ -285,11 +285,13 @@ def _make_router() -> APIRouter:
             return _err(str(e))
 
     @r.get("/github/session/{sid}")
-    async def gh_session(sid: str, brain: str = Query("")):
+    async def gh_session(sid: str, brain: str = Query(""), detail: bool = False):
         def view():
             import github_work
             v = github_repos.session_view(sid, brain)
             state = github_work.session_state(sid)
+            if detail:
+                github_work.add_local_changes(sid, state["repos"], v["repos"])
             v["icon"], v["work"] = state["icon"], state["repos"]
             return v
         return await _call(view)

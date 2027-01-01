@@ -1,0 +1,21 @@
+{
+  "name": "cbcc-os-clients",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:app": "node prepare.mjs",
+    "test": "node --test test.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/cli": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2",
+    "@tauri-apps/cli": "2.13.1",
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "@capacitor/browser": "8.0.6"
+  }
+}

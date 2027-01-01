@@ -1,0 +1,6 @@
+{
+  "appId":"vn.fineai.cbccos",
+  "appName":"CBCC OS",
+  "webDir":"www",
+  "android":{"allowMixedContent":false}
+}

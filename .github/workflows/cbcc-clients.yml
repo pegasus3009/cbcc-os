@@ -1,0 +1,52 @@
+name: CBCC OS clients
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['clients/**', '.github/workflows/cbcc-clients.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: desktop, artifact: 'clients/src-tauri/target/release/bundle/nsis/*.exe' }
+          - { os: macos-latest, target: desktop, artifact: 'clients/src-tauri/target/release/bundle/dmg/*.dmg' }
+          - { os: ubuntu-latest, target: android, artifact: 'clients/android/app/build/outputs/apk/debug/*.apk' }
+          - { os: macos-latest, target: ios, artifact: 'clients/CBCC-simulator.zip' }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: clients
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run prepare:app -- ${{ matrix.target }}
+      - if: matrix.target == 'desktop'
+        run: rustup default stable
+      - if: runner.os == 'Windows'
+        run: npm run tauri -- build --bundles nsis
+      - if: matrix.target == 'desktop' && runner.os == 'macOS'
+        run: npm run tauri -- build --bundles dmg
+      - if: matrix.target == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: matrix.target == 'android'
+        run: cd android && bash gradlew assembleDebug
+      - if: matrix.target == 'ios'
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - if: matrix.target == 'ios'
+        run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app CBCC-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CBCC-OS-${{ matrix.os }}-${{ matrix.target }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error

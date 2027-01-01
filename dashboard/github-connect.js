@@ -1064,8 +1064,7 @@
           " · " + esc(c.conclusion || "") + "</li>";
       }).join("");
       var canMerge = !r.merging && (r.integ === "ready" || r.integ === "merge_failed") && (r.ci === "green" || r.ci === "no_ci");
-      // Push or PR failed after green local checks: Javis retries itself; this is the shortcut.
-      var canPush = !!(r.gate && r.gate.ship_failed);
+      var canPush = !r.shipping && !r.merging && !r.reviewing && (r.local_branch || (r.gate && r.gate.ship_failed));
       // Cross review is the person's call (owner, 08/11/2026): Review now on an open PR, and Fix / Skip on its findings.
       var found = r.review_open || [];
       var canReview = !!r.pr_number && r.integ !== "merged" && !r.reviewing && !r.merging;
@@ -1077,6 +1076,7 @@
         (r.branch ? ' <code>' + esc(r.branch) + "</code>" : "") + "</div>" +
         '<div class="gh-row-state">' + esc(tw(CI_KEY[r.ci] || "gh.ci_none")) + " · " + esc(tw(INTEG_KEY[r.integ] || "gh.in_no_pr")) +
         (r.post_merge === "red" ? " · " + esc(tw("gh.st_post_red")) : "") + (r.fix_rounds ? " · " + esc(tw("gh.rounds", { n: r.fix_rounds })) : "") + "</div>" +
+        (r.local_branch ? '<div class="lv-note">' + esc(tw("gh.local_changes")) + " <code>" + esc(r.local_branch) + "</code></div>" : "") +
         (r.stuck_reason ? '<div class="lv-note">' + esc(r.stuck_reason) + "</div>" : "") +
         ((r.merge_block || []).length ? '<div class="lv-note">' + esc(tw("gh.needs_person")) + " " + r.merge_block.map(function (x) { return esc(x.path + " (" + x.kind + ")"); }).join(", ") + "</div>" : "") +
         (checks ? '<ul class="gh-checks">' + checks + "</ul>" : "") + review +
@@ -1106,12 +1106,12 @@
     var body = m.querySelector(".gh-detail-body");
     var open = function () { return document.getElementById("ghDetail") === m; };
     function load() {
-      api("/github/session/" + encodeURIComponent(id) + "?brain=" + encodeURIComponent(chatBrain())).then(function (d) {
+      api("/github/session/" + encodeURIComponent(id) + "?detail=1&brain=" + encodeURIComponent(chatBrain())).then(function (d) {
         if (!open()) return;
         if (!d || d.ok === false) { body.innerHTML = '<div class="lv-note">' + esc((d && d.error) || tw("gh.err_net")) + "</div>"; return; }
         body.innerHTML = detailHtml(d);
         // A merge started earlier (maybe before this panel was closed) is still running on the server: follow it.
-        if ((d.work || []).some(function (r) { return r.merging || r.reviewing; })) setTimeout(function () { if (open()) load(); }, 3000);
+        if ((d.work || []).some(function (r) { return r.merging || r.reviewing || r.shipping; })) setTimeout(function () { if (open()) load(); }, 3000);
         var provSel = body.querySelectorAll("[data-rv-prov]");
         if (provSel.length) reviewerOptions("").then(function (h) { provSel.forEach(function (s) { s.innerHTML = h; }); });
         function act(b, path, name, extra, busyKey) {
@@ -1157,7 +1157,7 @@
             api("/github/session/" + encodeURIComponent(id) + "/push", { full_name: b.getAttribute("data-push") }).then(function (r) {
               decorate();
               if (!open()) return;
-              if (!r || r.ok === false) { b.disabled = false; msg.textContent = (r && r.error) || tw("gh.err_net"); return; }
+              if (!r || !r.ok) { b.disabled = false; msg.textContent = whyText(r); return; }
               load();
             });
           };

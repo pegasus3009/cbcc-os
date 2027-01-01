@@ -17,6 +17,19 @@ const gh = require(path.join(ROOT, "dashboard/github-connect.js"));
 const fails = [];
 function check(name, cond) { console.log((cond ? "ok   " : "FAIL ") + name); if (!cond) fails.push(name); }
 
+const detail = require("vm").runInNewContext(
+  js.slice(js.indexOf("var CI_KEY ="), js.indexOf("function openDetail(id)")) + "\ndetailHtml",
+  {esc:String, tw:k=>vi[k]});
+const previous = {full_name:"acme/app", branch:"r2", integ:"merged", ci:"green"};
+const pending = {...previous, local_branch:"r3"};
+const render = row => detail({work:[row]});
+check("merged PR with pending edits shows current branch and manual recheck",
+  render(pending).includes("r3") && render(pending).includes("Kiểm tra và đẩy lại") &&
+  render(pending).includes('data-push="acme/app"'));
+check("no recheck on clean merge or during a push",
+  !render(previous).includes("data-push") && !render({...pending,shipping:true}).includes("data-push"));
+check("failed push still has a retry", render({...previous,gate:{ship_failed:{tries:1}}}).includes("data-push"));
+
 check("chip text: first repo name only, +N for the rest", gh.chipText(["acme/app", "acme/lib"], 18) === "app +1");
 check("chip text: long names are cut", gh.chipText(["acme/a-very-long-repository-name"], 10).length === 10);
 check("chip text: nothing attached means no chip", gh.chipText([], 18) === "");

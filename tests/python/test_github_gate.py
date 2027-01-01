@@ -141,11 +141,33 @@ on_win = [c["run"] for c in g.commands_from_workflow(wf_os, host="windows")]
 check("Windows runs its own job and the matrix one, not the Ubuntu ones",
       "./build.ps1" in on_win and "echo matrix-step" in on_win and "make test" not in on_win)
 check("this machine's family is known", g.host_os() in ("linux", "macos", "windows"))
+# A single job can include different platforms and multiple targets on one OS.
+clients = (ROOT / ".github/workflows/cbcc-clients.yml").read_text(encoding="utf-8")
+for platform, expected, forbidden in [
+    ("linux", ["prepare:app -- android", "gradlew assembleDebug"], ["rustup", "nsis", "dmg", "xcodebuild", "ditto"]),
+    ("windows", ["prepare:app -- desktop", "bundles nsis"], ["gradlew", "dmg", "xcodebuild", "ditto"]),
+    ("macos", ["prepare:app -- desktop", "bundles dmg", "prepare:app -- ios", "xcodebuild"], ["gradlew", "nsis"]),
+]:
+    commands = [c["run"] for c in g.commands_from_workflow(clients, host=platform)]
+    joined = "\n".join(commands)
+    check(platform + " keeps common checks and prepares each local target",
+          "npm test" in joined and all(x in joined for x in expected))
+    check(platform + " excludes foreign build commands", not any(x in joined for x in forbidden))
+    if platform == "macos":
+        check("macOS prepares desktop before building it and then prepares iOS",
+              joined.find("prepare:app -- desktop") < joined.find("bundles dmg") < joined.find("prepare:app -- ios"))
+
 r2 = repo({".github/workflows/ci.yml": wf, "package.json": json.dumps({"scripts": {"test": "x", "typecheck": "tsc"}})})
 sug = [c["run"] for c in g.suggest_checks(r2)]
 check("manifest commands CI does not cover are added", "npm run typecheck" in sug and sug.count("npm test\necho done") == 1)
 r3 = repo({"pyproject.toml": "[project]\nname='x'\n", "tests/test_a.py": "def test_a():\n    assert 1\n"})
 check("a Python repo with tests gets pytest", any("pytest" in c["run"] for c in g.suggest_checks(r3)))
+
+unsafe = clients.replace("target: android", "target: 'android; echo injected'")
+check("matrix arguments cannot insert shell syntax",
+      not any("injected" in c["run"] for c in g.commands_from_workflow(unsafe, host="linux")))
+check("unknown conditions keep checks", g._matches_platform("runner.os == 'Windows' || success()", "linux", {}))
+check("wrapped runner condition", not g._matches_platform("${{ runner.os == 'Windows' }}", "linux", {}))
 
 # ---- run_checks and classify ----
 res = g.run_checks(r, [{"name": "ok", "run": "true"}, {"name": "missing", "run": "definitely-not-a-tool-xyz --x"},
@@ -154,6 +176,9 @@ check("a passing command passes", res[0]["status"] == "pass")
 check("a missing tool is skipped, not passed", res[1]["status"] == "skipped")
 check("a real failure fails and keeps its output", res[2]["status"] == "fail" and "boom" in res[2]["output"])
 check("checks stop at the first real failure", len(res) == 3)
+missing_java = "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH."
+check("Gradle wrapper missing Java is an unavailable tool", g.classify(1, missing_java) == "skipped")
+check("Gradle compile failures stay red", g.classify(1, "Execution failed for task ':app:compileDebugJavaWithJavac'") == "fail")
 check("ModuleNotFoundError counts as could-not-run", g.classify(1, "ModuleNotFoundError: No module named 'x'") == "skipped")
 slow = g.run_checks(r, [{"name": "slow", "run": "sleep 30"}], timeout_s=10)
 check("a command over the time budget is stopped and fails", slow[0]["status"] == "fail" and slow[0]["seconds"] < 25)

@@ -188,6 +188,30 @@ github_repos.set_checks(BRAIN, "acme/app", [{"run": "false"}])
 run(w.after_turn("chat", BRAIN, "đổi thành 5"))
 check("red local checks: no push is owed, the watcher stops", not w.ship_failed(row()) and S().ship_pending() == [])
 
+# New edits after a merged PR, local checks failed before creating the next commit.
+S().update("chat", "acme/app", integ="merged", exec="stuck")
+github_repos.git(["checkout", "-b", "javis/chat-r3"], str(wt))
+def detail():
+    view = w.session_state("chat")["repos"]
+    w.add_local_changes("chat", view, github_repos.session_repos("chat", BRAIN))
+    return view[0]
+
+check("local branch is visible even though previous PR merged", detail().get("local_branch") == "javis/chat-r3")
+old_head = github_repos.git_out(["rev-parse", "HEAD"], str(wt))
+try:
+    run(w.retry_ship("chat", "acme/app", by_person=True))
+    reported = False
+except github_repos.RepoError:
+    reported = True
+check("red recheck reports failure without a commit", reported and github_repos.git_out(["rev-parse", "HEAD"], str(wt)) == old_head)
+github_repos.set_checks(BRAIN, "acme/app", [{"run": "true"}])
+before = len(gate_runs)
+r = run(w.retry_ship("chat", "acme/app", by_person=True))
+check("changed checks run on unchanged edits and open the next PR",
+      len(gate_runs) == before + 1 and r["pr_number"] == 2 and r["head_sha"] != old_head
+      and fake.branch_sha("acme/app", r["branch"]) == r["head_sha"])
+check("clean branch has no local retry", not detail().get("local_branch"))
+
 fake.close()
 print()
 if _fails:

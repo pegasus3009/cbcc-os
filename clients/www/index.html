@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CBCC OS</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<main>
+<img src="icon.png" width="72" height="72" alt="">
+<h1>CBCC OS</h1>
+<p>Nhập địa chỉ do đơn vị cung cấp. Kiểm tra tên miền trước khi đăng nhập.</p>
+<form>
+<label for="address">Máy chủ CBCC OS</label>
+<input id="address" type="url" required autocomplete="off" autocapitalize="none" placeholder="https://cbcc.example.org">
+<button>Mở không gian làm việc</button>
+<button type="button" id="local" hidden>Dùng máy chủ trên máy này</button>
+<button type="button" id="forget" hidden>Quên địa chỉ đã lưu</button>
+</form>
+<p role="status"></p>
+<small>Ứng dụng chỉ lưu địa chỉ trên thiết bị. Quên địa chỉ không đăng xuất tài khoản.</small>
+</main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+android/
+ios/
+.tools/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/
+www/icon.png
+www/app.mjs
