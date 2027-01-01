@@ -1,6 +1,6 @@
 .is-member #civiLabOpen{display:none}
 #civiLabOpen{width:auto;padding:0 6px;font-weight:700}
-#civiLab{position:fixed;inset:5vh auto auto 50%;transform:translateX(-50%);z-index:10000;width:min(1100px,95vw);max-height:90dvh;overflow:auto;box-sizing:border-box;background:#f5f8fa;color:#152e43;border:1px solid #bdced7;border-radius:18px;box-shadow:0 12px 70px #112c4540;padding:20px;font:15px/1.55 system-ui;letter-spacing:normal;text-align:left}
+#civiLab{position:fixed;inset:5vh auto auto 50%;transform:translateX(-50%);z-index:3300;width:min(1100px,95vw);max-height:90dvh;overflow:auto;box-sizing:border-box;background:#f5f8fa;color:#152e43;border:1px solid #bdced7;border-radius:18px;box-shadow:0 12px 70px #112c4540;padding:20px;font:15px/1.55 system-ui;letter-spacing:normal;text-align:left}
 #civiLab[hidden],#civiLab [hidden]{display:none!important}
 #civiLab.dock{width:min(430px,94vw);left:2vw;transform:none;top:8vh;max-height:76dvh}
 #civiLab *{box-sizing:border-box}
