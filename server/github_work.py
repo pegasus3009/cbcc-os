@@ -688,7 +688,7 @@ async def _ship_and_say(sid: str, brain: str, repo: Dict[str, Any], report: Dict
 
 
 async def retry_ship(sid: str, full_name: str, by_person: bool = False) -> Dict[str, Any]:
-    """Push again a commit whose push or PR failed. `by_person`: the "Push again" button, which also raises the reason
+    """Recheck local edits or retry a failed push or PR. `by_person`: the "Push again" button, which also raises the reason
     when it still fails, so the panel can show it."""
     row = st().get(sid, full_name)
     if not row:
@@ -711,9 +711,19 @@ async def retry_ship(sid: str, full_name: str, by_person: bool = False) -> Dict[
             raise github_repos.RepoError(_c("Repository này không còn gắn với cuộc trò chuyện.",
                                             "This repository is no longer attached to the chat."))
         return row
+    # Token and worktree lookup yielded to other requests. Claim the slot atomically now.
+    if key in _SHIPPING or merging(sid, fn) or reviewing(sid, fn):
+        if by_person:
+            raise github_repos.RepoError(_c("Repository đang bận.", "Repository is busy."))
+        return row
     _SHIPPING.add(key)
     try:
-        await _after_turn_repo(sid, row.get("brain") or "", repo, retry=True)
+        if by_person:
+            # The owner may have changed the check commands without changing files.
+            _ok_reports.pop(key, None)
+        report = await _after_turn_repo(sid, row.get("brain") or "", repo, retry=True)
+        if by_person and report and not report["ok"]:
+            raise github_repos.RepoError(github_gate.summary(report))
     finally:
         _SHIPPING.discard(key)
     row = st().get(sid, fn) or row
@@ -1800,6 +1810,22 @@ async def run_watcher() -> None:
 # ============================================================
 # Views
 # ============================================================
+def add_local_changes(sid: str, rows: List[Dict[str, Any]], attached: List[Dict[str, Any]]) -> None:
+    """Inspect live worktrees only on opening the panel. Keep the old PR and its CI separate."""
+    current = {repo["full_name"].lower(): repo for repo in attached if repo.get("worktree")}
+    for row in rows:
+        name = row["full_name"]
+        repo = current.get(name.lower())
+        row["shipping"] = _key(sid, name) in _SHIPPING
+        if not repo or not repo.get("branch") or row["shipping"]:
+            continue
+        try:
+            if _unpushed(repo, row):
+                row["local_branch"] = repo["branch"]
+        except github_repos.RepoError:
+            continue  # A missing checkout must not hide the previous PR.
+
+
 def session_state(sid: str) -> Dict[str, Any]:
     rows = st().for_session(sid)
     repos = []

@@ -1,0 +1,13 @@
+* { box-sizing:border-box }
+body { margin:0; background:linear-gradient(150deg,#dcf3ee,#f6f9fc 65%); color:#12354a; font:16px/1.5 system-ui; display:grid; place-items:center; min-height:100dvh; padding:calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom)) }
+main { max-width:390px; width:100% }
+img { border-radius:18px }
+h1 { margin:8px 0; letter-spacing:-1px }
+p,small { color:#425c69 }
+form { display:grid; gap:10px; margin-top:24px }
+label,button { font-weight:600 }
+input,button { width:100%; min-width:0; padding:12px; border-radius:12px; font:inherit; border:1px solid #8ba9b0 }
+button { background:#00675e; color:white; cursor:pointer; border:0 }
+button[type=button] { background:transparent; color:#005c52; padding:6px }
+button:disabled { opacity:.6 }
+[role=status] { color:#982e26 }

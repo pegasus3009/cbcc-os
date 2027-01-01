@@ -155,6 +155,48 @@ def _in_dir(run: str, wd: str, host: str) -> str:
     return f"cd {q} && {run}" if "\n" not in run else f"cd {q}\n{run}"
 
 
+def _local_rows(job, host):
+    """Resolve literal include-only matrices. Never guess combinations for dynamic axes."""
+    strategy = job.get("strategy")
+    matrix = strategy.get("matrix") if isinstance(strategy, dict) else None
+    match = re.fullmatch(r"\$\{\{\s*matrix\.([\w-]+)\s*\}\}", str(job.get("runs-on")))
+    if match and isinstance(matrix, dict) and set(matrix) == {"include"} and isinstance(matrix["include"], list):
+        return [row for row in matrix["include"] if isinstance(row, dict)
+                and _os_of(row.get(match[1])) in ("", host)]
+    return [{}]
+
+
+def _matches_platform(condition, host, row):
+    """Only rule out steps with a provably false platform condition."""
+    expr = condition.strip()
+    if expr.startswith("${{") and expr.endswith("}}"):
+        expr = expr[3:-2].strip()
+    matches = True
+    for clause in expr.split("&&"):
+        part = re.fullmatch(r"""(runner\.os|matrix\.[\w-]+)\s*(==|!=)\s*'([\w.-]+)'""", clause.strip())
+        if not part:
+            return True
+        actual = host if part[1] == "runner.os" else row.get(part[1][7:])
+        if isinstance(actual, str) and "${{" not in actual:
+            matches &= (actual.lower() == part[3].lower()) == (part[2] == "==")
+    return matches
+
+
+def _local_steps(job, host):
+    for row in _local_rows(job, host):
+        for step in job.get("steps") or []:
+            if not isinstance(step, dict) or not step.get("run"):
+                continue
+            if not _matches_platform(str(step.get("if") or ""), host, row):
+                continue
+            run = str(step["run"]).strip()
+            # Only interpolate a single plain argument after npm's option separator.
+            arg = re.fullmatch(r"(npm run [\w:-]+ -- )\$\{\{\s*matrix\.([\w-]+)\s*\}\}", run)
+            if arg and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", str(row.get(arg[2], ""))):
+                run = arg[1] + str(row[arg[2]])
+            yield step, run
+
+
 def commands_from_workflow(text: str, host: Optional[str] = None) -> List[Dict[str, str]]:
     """`run:` steps of a workflow that make sense on this machine, in order. Each item: {name, run}.
 
@@ -187,12 +229,9 @@ def commands_from_workflow(text: str, host: Optional[str] = None) -> List[Dict[s
         if fams and host not in fams:
             continue
         job_dir = _default_dir(job) or workflow_dir
-        for step in job.get("steps") or []:
-            if not isinstance(step, dict) or not step.get("run"):
-                continue
+        for step, run in _local_steps(job, host):
             if host != "windows" and str(step.get("shell") or "").split(" ")[0].lower() in _WIN_SHELLS:
                 continue
-            run = str(step["run"]).strip()
             if _SKIP_STEP.search(run) or _BRANCH_ONLY.search(str(step.get("if") or "")):
                 continue
             if step.get("env") and "${{" in str(step.get("env")):
@@ -262,6 +301,10 @@ def classify(returncode: int, output: str) -> str:
     """"pass", "fail" or "skipped" (could not run on this machine; CI decides)."""
     if returncode == 0:
         return "pass"
+    # Gradle's launcher exits 1 before starting the JVM when Java is absent.
+    if returncode == 1 and (output or "").lstrip().startswith(
+            "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH."):
+        return "skipped"
     if returncode in (126, 127) or _ENV_FAIL.search(output or ""):
         return "skipped"
     return "fail"
