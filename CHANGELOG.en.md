@@ -8,6 +8,13 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.770.0] - 2027-01-02
+### Added
+- **Check and push again** in GitHub status reruns local checks even before the first commit.
+- **Preview clients** for Windows, macOS, Android and the iOS simulator. Enter your organization's server address to open CBCC OS.
+### Fixed
+- Local checks select platform-specific build steps and report when Gradle cannot find Java.
+
 ## [0.769.1] - 2027-01-01
 ### Fixed
 - **Civi Lab** puts browser and hardware guidance behind info buttons for smaller screens.
