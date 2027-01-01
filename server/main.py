@@ -42527,14 +42527,6 @@ browser_routes.register(app, browser_routes.BrowserDeps(
     javis_port=lambda: int(os.getenv("JAVIS_PORT", "7777") or 7777)))
 
 
-# Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one
-# finishes. read_batch.py. Registered at the end so the route table only grows at the end.
-@app.post("/batch")
-async def batch_reads(request: Request):
-    import read_batch
-    return await read_batch.handle(app, request)
-
-
 import civi_lab  # noqa: E402
 
 
@@ -42542,3 +42534,11 @@ import civi_lab  # noqa: E402
 async def civi_workspace(job: civi_lab.Job, request: Request, response: civi_lab.Response):
     civi_lab.owner(request, response)
     return await civi_lab.run(job, _reply_policy_sandbox_engine, _brain_root)
+
+
+# Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one
+# finishes. read_batch.py. Registered at the end so the route table only grows at the end.
+@app.post("/batch")
+async def batch_reads(request: Request):
+    import read_batch
+    return await read_batch.handle(app, request)

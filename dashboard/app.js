@@ -4705,6 +4705,10 @@ window.openStudio = (tab) => {
   if (window.JavisNav && window.JavisNav.go) window.JavisNav.go(id);
   else if (window.Alpine) Alpine.store("nav").go(id);
 };
+document.getElementById("civiLabOpen")?.addEventListener("click", async () => {
+  if (await window.JavisNapCham.cho("civiLab")) window.openCiviLab();
+  else window.alert(window.t("lab.load_error"));
+});
 const _studioOpenBtn = document.getElementById("studioOpenBtn");
 if (_studioOpenBtn) _studioOpenBtn.addEventListener("click", () => window.openStudio("workspace"));
 document.querySelectorAll(".bstat").forEach(btn =>

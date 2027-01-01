@@ -9693,8 +9693,8 @@
  {
   "order": 973,
   "type": "APIRoute",
-  "path": "/batch",
-  "name": "batch_reads",
+  "path": "/civi-lab",
+  "name": "civi_workspace",
   "methods": [
    "POST"
   ],
@@ -9703,8 +9703,8 @@
  {
   "order": 974,
   "type": "APIRoute",
-  "path": "/civi-lab",
-  "name": "civi_workspace",
+  "path": "/batch",
+  "name": "batch_reads",
   "methods": [
    "POST"
   ],
