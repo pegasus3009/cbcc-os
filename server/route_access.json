@@ -465,6 +465,7 @@
 "POST /chatbots/{bot_id}/reply-policy/label": "owner",
 "POST /chatbots/{bot_id}/try": "owner",
 "POST /chatbots/{bot_id}/update": "owner",
+"POST /civi-lab": "owner",
 "POST /claude/login": "owner",
 "POST /claude/login-code": "owner",
 "POST /claude/login-start": "owner",

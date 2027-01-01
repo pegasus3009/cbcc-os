@@ -9699,5 +9699,15 @@
    "POST"
   ],
   "trong": null
+ },
+ {
+  "order": 974,
+  "type": "APIRoute",
+  "path": "/civi-lab",
+  "name": "civi_workspace",
+  "methods": [
+   "POST"
+  ],
+  "trong": null
  }
 ]
