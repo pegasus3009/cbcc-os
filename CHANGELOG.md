@@ -6,6 +6,13 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.770.0] - 2027-01-02
+### Thêm mới
+- **Kiểm tra và đẩy lại** trong trạng thái GitHub cho phép chạy lại kiểm tra khi thay đổi chưa được commit.
+- **Ứng dụng thử nghiệm** cho Windows, macOS, Android và trình giả lập iOS. Nhập địa chỉ máy chủ của đơn vị để mở CBCC OS.
+### Sửa lỗi
+- Kiểm tra trước khi đẩy mã chọn đúng bước dựng cho từng hệ điều hành và báo khi Gradle thiếu Java.
+
 ## [0.769.1] - 2027-01-01
 ### Sửa lỗi
 - **Civi Lab** hiển thị hướng dẫn trình duyệt và phần cứng trong nút thông tin để dễ đọc trên màn hình nhỏ.
