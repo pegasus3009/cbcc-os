@@ -61,7 +61,7 @@ def manage(request, response, payload):
                     raise accounts.AccountError("bad_grant")
                 grant = dict(role=role, brain=brain)
                 if action == "create":
-                    accounts.create(uid, payload.get("name"), password, civi=grant)
+                    accounts.create_civi(uid, payload.get("name"), password, grant)
                 else:
                     accounts.set_civi_grant(uid, grant)
             elif action in ("lock", "unlock"):

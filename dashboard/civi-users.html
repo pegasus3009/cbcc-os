@@ -13,6 +13,9 @@ input,select{display:block;width:100%;margin-top:4px}button{cursor:pointer;color
 article>button{margin-top:14px}summary{cursor:pointer;margin:14px 0;color:#165292}
 output{display:block;position:sticky;top:0;background:#e0edff;padding:12px;border-radius:8px}output:empty{display:none}
 p{color:#455d76}button:disabled{opacity:.6}
+input[data-secret]{-webkit-text-security:disc}
+input[data-secret]::placeholder{-webkit-text-security:none}
+@supports not (-webkit-text-security:disc){input[data-secret]{color:transparent;caret-color:#18304c}}
 </style>
 <a href="/">← CBCC OS</a>
 <h1>Quản trị người dùng</h1>
@@ -24,7 +27,7 @@ p{color:#455d76}button:disabled{opacity:.6}
 <form id="create" autocomplete="off">
 <label>Tài khoản<input name="id" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="vd. lan_phong1"></label>
 <label>Họ tên<input name="name" maxlength="80" required></label>
-<label>Mật khẩu<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="12 đến 128 ký tự" required></label>
+<label>Mật khẩu<input name="password" type="text" data-secret autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="12" maxlength="128" placeholder="12 đến 128 ký tự" required></label>
 <button type="submit">Tạo tài khoản</button>
 </form>
 <p>Tài khoản mới chưa được truy cập Brain. Cấp quyền bên dưới để bắt đầu trò chuyện. Đổi quyền, đặt lại mật khẩu hoặc khóa sẽ đăng xuất tài khoản.</p>
@@ -42,7 +45,7 @@ p{color:#455d76}button:disabled{opacity:.6}
 </form>
 <button type="button"></button>
 <details><summary>Đặt lại mật khẩu</summary>
-<form><label>Mật khẩu mới<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+<form><label>Mật khẩu mới<input name="password" type="text" data-secret autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="12" maxlength="128" required></label>
 <button type="submit">Đổi mật khẩu</button></form>
 </details>
 </article>

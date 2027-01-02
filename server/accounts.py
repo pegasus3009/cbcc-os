@@ -212,8 +212,17 @@ def _checked_password(password) -> str:
     return password
 
 
-def create(user_id, name="", password="", *, civi=None) -> dict:
+def create(user_id, name="", password="") -> dict:
     """Add an account. With no password it exists but cannot sign in until `set_password`."""
+    return _create(user_id, name, password, None)
+
+
+def create_civi(user_id, name, password, grant) -> dict:
+    """Store the initial Civi grant atomically without extending the plugin API."""
+    return _create(user_id, name, password, dict(grant))
+
+
+def _create(user_id, name, password, civi) -> dict:
     with _lock:
         clean = identity.clean_user_id(user_id)
         if (not clean or clean == identity.OWNER_ID or clean != str(user_id or "").strip().lower()
@@ -227,7 +236,7 @@ def create(user_id, name="", password="", *, civi=None) -> dict:
         rec = {"id": clean, "name": str(name or "").strip()[:_NAME_MAX] or clean, "status": ACTIVE,
                "password_hash": "", "salt": "", "created": time.time(), "password_changed": 0.0}
         if civi is not None:
-            rec["civi"] = dict(civi)
+            rec["civi"] = civi
         if str(password or ""):
             rec["password_hash"], rec["salt"] = cfgmod.hash_password(_checked_password(password))
             rec["password_changed"] = rec["created"]
