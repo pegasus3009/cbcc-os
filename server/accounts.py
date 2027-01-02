@@ -117,6 +117,7 @@ def _load() -> tuple:
         if not user_id or user_id == identity.OWNER_ID or user_id in out:
             continue
         out[user_id] = {
+            **({"workspace": rec["workspace"]} if isinstance(rec.get("workspace"), dict) else {}),
             **({"civi": rec["civi"]} if "civi" in rec else {}),
             "id": user_id,
             "name": str(rec.get("name") or "")[:_NAME_MAX],
@@ -421,3 +422,38 @@ def set_civi_grant(user_id, grant):
     result = _change(user_id, edit)
     cfgmod.drop_user_sessions(result["id"])
     _closed(result["id"])
+
+
+def workspace(user_id):
+    record = _all().get(identity.clean_user_id(user_id), {})
+    return dict(record.get("workspace") or {}) if "civi" in record else None
+
+
+def update_workspace(user_id, action, host=""):
+    """Reserve an independent deployment. Never alter the shared installation's grants."""
+    uid = identity.clean_user_id(user_id)
+    with _lock:
+        records = _read_to_change()
+        rec = records.get(uid)
+        if not rec or "civi" not in rec or rec["status"] != ACTIVE:
+            raise AccountError("unknown")
+        old = rec.get("workspace") or {}
+        state = old.get("state")
+        if action == "request" and not state:
+            new = {"state": "pending"}
+        elif action == "prepare" and state in (None, "pending", "prepared"):
+            if not host or any((r.get("workspace") or {}).get("host") == host
+                               for key, r in records.items() if key != uid):
+                raise AccountError("host_taken")
+            # Re-downloading the same plan keeps its volumes. Reassignment gets fresh ones.
+            project = old.get("project") if old.get("host") == host else None
+            new = {"state": "prepared", "host": host, "project": project or "civi-" + secrets.token_hex(12)}
+        elif action == "publish" and state == "prepared" and host and old.get("host") == host:
+            new = {**old, "state": "active"}
+        elif action == "unlink" and state:
+            new = {}
+        else:
+            raise AccountError("bad_state")
+        records[uid] = {**rec, "workspace": new}
+        _write(records)
+        return new

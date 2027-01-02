@@ -59,10 +59,6 @@ async function loadClients() {
       const link = row.querySelector("a[hidden]");
       link.href = base + "/download/" + tag + "/" + row.dataset.file;
       link.hidden = false;
-      if (device === row.id && device !== "ios") {
-        pick.href = link.href;
-        pick.textContent = row.dataset.cta;
-      }
     }
   } catch {
     statusLine.textContent = statusLine.dataset.error;

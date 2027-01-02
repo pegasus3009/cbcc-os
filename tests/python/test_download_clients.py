@@ -28,3 +28,8 @@ script = publish["steps"][-1]["run"]
 assert all("public/" + name in script for name in names)
 assert "gh release create" in script and "--prerelease" in script
 print("Public download page and client release checks passed")
+
+assert 'id="online"' in page.text and 'id="local"' in page.text
+for installer in ("CBCCOS-Setup.exe", "JavisOS-macOS.dmg"):
+    assert "/releases/download/desktop/" + installer in page.text
+    assert installer not in names

@@ -48,11 +48,21 @@ input[data-secret]::placeholder{-webkit-text-security:none}
 <form><label>Mật khẩu mới<input name="password" type="text" data-secret autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="12" maxlength="128" required></label>
 <button type="submit">Đổi mật khẩu</button></form>
 </details>
+<details class="personal">
+<summary>Không gian cá nhân</summary>
+<p>Dùng một VPS riêng đã có Docker Compose. Trỏ DNS đến VPS đó và dành cổng 80, 443 cho HTTPS.</p>
+<form><label>Tên miền riêng<input name="host" placeholder="lan.example.org" required></label>
+<button type="submit">Tải cấu hình Compose</button></form>
+<p>Đặt tệp compose.yaml vào thư mục mới trên VPS, chạy <code>docker compose up -d</code>. Lấy mã bằng <code>docker compose exec civi python server/admin_setup.py</code>. Kiểm tra HTTPS và gửi mã riêng cho người dùng để họ tạo tài khoản chủ trong 15 phút.</p>
+<button class="publish">Cấp đường dẫn</button>
+<button class="unlink">Gỡ liên kết</button>
+<p>Khóa tài khoản chung hoặc gỡ liên kết không dừng máy chủ riêng. Muốn tạm dừng, chạy <code>docker compose stop</code> trên VPS đó.</p>
+</details>
 </article>
 </template>
 <script type="module">
 const $ = selector => document.querySelector(selector)
-const messages = {taken:"Tài khoản đã tồn tại.", bad_id:"Tên tài khoản không hợp lệ.", weak_password:"Mật khẩu cần từ 12 đến 128 ký tự.", bad_grant:"Hãy chọn Brain hợp lệ.", unknown:"Tài khoản không còn tồn tại."}
+const messages = {bad_state:"Trạng thái đã thay đổi. Hãy tải lại trang.", bad_host:"Nhập tên miền riêng, không kèm giao thức hoặc đường dẫn.",host_taken:"Tên miền đã được cấp.",taken:"Tài khoản đã tồn tại.", bad_id:"Tên tài khoản không hợp lệ.", weak_password:"Mật khẩu cần từ 12 đến 128 ký tự.", bad_grant:"Hãy chọn Brain hợp lệ.", unknown:"Tài khoản không còn tồn tại."}
 function render({users, brains}) {
   $("main").hidden = false
   $("#count").textContent = users.length
@@ -78,6 +88,29 @@ function render({users, brains}) {
     toggle.onclick = () => {
       if (confirm(toggle.textContent + " @" + user.id + "?")) send({action:locked?"unlock":"lock",id:user.id})
     }
+    const panel = card.querySelector(".personal")
+    const {state,host} = user.workspace || {}
+    const label = {pending:"Chờ cấp",prepared:"Đã tạo cấu hình",active:"Đã cấp đường dẫn"}
+    panel.querySelector("summary").textContent += " · " + (label[state] || "Chưa đăng ký")
+    panel.open = state === "pending" || state === "prepared"
+    const form = panel.querySelector("form")
+    form.elements.host.value = host || ""
+    form.elements.host.readOnly = state === "active" || locked
+    form.querySelector("button").hidden = state === "active" || locked
+    form.onsubmit = e => submit(e,"prepare",user.id)
+    const publish = panel.querySelector(".publish")
+    publish.hidden = state !== "prepared" || locked
+    form.elements.host.oninput = () => { publish.disabled = form.elements.host.value !== host }
+    publish.onclick = () => {
+      if (confirm("Đã kiểm tra HTTPS và cấp https://" + host + " cho @" + user.id + "?"))
+        send({action:"publish",id:user.id,host})
+    }
+    const unlink = panel.querySelector(".unlink")
+    unlink.hidden = !state || locked
+    unlink.onclick = () => {
+      if (confirm("Gỡ liên kết của @" + user.id + "? Máy chủ riêng vẫn hoạt động."))
+        send({action:"unlink",id:user.id})
+    }
     $("#list").append(card)
   }
 }
@@ -100,6 +133,13 @@ async function send(body) {
     if (!res.ok) {
       status.textContent = messages[data.detail] || "Không lưu được thay đổi. Hãy tải lại trang."
       return
+    }
+    if (data.compose) {
+      const link = document.createElement("a")
+      link.download = "compose.yaml"
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(data.compose,null,2)],{type:"application/yaml"}))
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href),30000)
     }
     render(data)
     if (body.action === "create") $("#create").reset()

@@ -47,3 +47,12 @@ article svg{width:26px}
 article>.file{grid-column:2}
 #platforms{margin-top:22px}
 }
+.secondary{background:white;margin-top:8px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px;margin-top:22px}
+.modes section{border:1px solid #d4e2e6;background:white;border-radius:18px;padding:clamp(18px,3vw,32px);scroll-margin:16px}
+.modes section:target{border-color:#00756c;box-shadow:0 0 0 3px #d1eeea}
+.modes small{font-size:14px;font-weight:650;color:#006b68;margin-bottom:6px}
+.modes p{margin:12px 0;color:#385363}
+.modes .file{margin:6px 6px 6px 0}
+#pick{display:inline-block;padding:10px 0}
+#local .file{background:#103f55}
