@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloodshot · Civi Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1220px;background:#101315;color:#f5f4ef;font:17px/1.45 system-ui;padding:clamp(12px,3vw,34px)}
+header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:25px;margin:0;letter-spacing:-1px}i{color:#fd815e;font-style:normal}small,output{color:#bfc7c8;font-size:16px}main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;margin:22px 0}
+section,aside{min-width:0}aside{background:#1c2125;padding:20px;border-radius:16px;display:grid;gap:14px;align-content:start}
+canvas{width:100%;display:block;max-height:58vh;object-fit:contain;background:#080b0d;border-radius:14px}
+button,input,select,a,.pick{color:inherit;background:#282f33;font:inherit;padding:10px 13px;border:1px solid #434b50;border-radius:10px;min-height:48px;max-width:100%;cursor:pointer;text-decoration:none}
+input,select{display:block;width:100%;margin-top:5px}input[type=range]{margin:0;padding:0;accent-color:#fa865a}input[type=text]{cursor:text}button:hover,.pick:hover{border-color:#ffab86}button:disabled{opacity:.5;cursor:wait}
+#export,a{background:#ff946d;color:#221509;font-weight:650;border:0;text-align:center}
+.bar{margin:12px 0}.pick{text-align:center;display:block}label{min-width:0}output{overflow-wrap:anywhere}
+[hidden]{display:none!important}details{margin-top:16px;color:#c5cacc}summary{cursor:pointer}
+@media(max-width:800px){main{grid-template-columns:1fr}aside{padding:14px}canvas{max-height:48vh}}
+@media(prefers-color-scheme:light){body{background:#faf9f6;color:#192122}aside{background:#ececea}button,input,select,.pick{background:white;border-color:#babeba}small,output,details{color:#465252}}
+</style>
+<header><h1><i>◩</i> Bloodshot</h1><small>Civi Studio &nbsp; / &nbsp; Tạo video</small></header>
+<main><section>
+<canvas width="1280" height="720" id="view"></canvas>
+<input aria-label="Vị trí phát" id="seek" type="range" min="0" max="1000" value="0">
+<div class="bar"><button id="play">▶ Xem thử</button><small id="clock"></small></div>
+<output id="status" role="status">Chọn cảnh để bắt đầu.</output>
+<details><summary>Thông tin bản dựng</summary><p>Hai cảnh mẫu của Anomaly được dựng bằng Bloodshot. Bạn cũng có thể chọn ảnh hoặc video riêng. Trình duyệt ghép chữ và lời đọc, lặp hình nền đến hết thời lượng. Âm thanh gốc của video được tắt. Giữ trang mở khi xuất. Định dạng MP4 hoặc WebM tùy trình duyệt.</p></details>
+</section><aside>
+<label>Cảnh nền<select id="scene"><option value="copper_relay">01 · Chuyển động đồ họa</option><option value="celadon">02 · Chén ngọc 3D</option></select></label>
+<button id="load">Dựng cảnh Bloodshot</button>
+<label class="pick">Chọn ảnh hoặc video riêng<input hidden type="file" id="file" accept="video/*,image/*"></label>
+<label>Tiêu đề<input id="title" type="text" maxlength="86" value="Một ngày mới"></label>
+<label>Khung hình<select id="shape"><option value="wide">Ngang · 16:9</option><option value="tall">Dọc · 9:16</option><option value="square">Vuông · 1:1</option></select></label>
+<label>Lời đọc hoặc âm thanh<input type="file" id="voice" accept="audio/*"></label>
+<label>Thời lượng (giây)<input id="duration" type="number" min="1" max="300" value="6"></label>
+<button id="export">Xuất video</button><a hidden id="save">Tải video</a>
+</aside></main>
+<script>
+const clips={};
+const $=id=>document.getElementById(id), cv=$('view'), ctx=cv.getContext('2d',{alpha:false,willReadFrequently:true}), statusLine=$('status');
+const sound=new Audio(), video=document.createElement('video'), photo=new Image();
+video.muted=true; video.loop=true; video.playsInline=true;
+let source=null, run=0, pos=0, audioCtx, audioOut, recording, start=0;
+const seconds=()=>Math.min(300,Math.max(1,Number($('duration').value)||6));
+function paint(){
+ const w=cv.width,h=cv.height;
+ ctx.fillStyle='#14252c';ctx.fillRect(0,0,w,h);
+ if(source){
+  const sw=source.videoWidth||source.naturalWidth,sh=source.videoHeight||source.naturalHeight;
+  const factor=Math.max(w/sw,h/sh)*(source===photo?1+.055*pos/seconds():1);
+  ctx.drawImage(source,(w-sw*factor)/2,(h-sh*factor)/2,sw*factor,sh*factor);
+ }
+ const text=$('title').value.trim();
+ if(text){
+  const g=ctx.createLinearGradient(0,h*.38,0,h);g.addColorStop(0,'transparent');g.addColorStop(1,'#050b12e8');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  ctx.font='bold '+Math.round(Math.min(w,h)*.064)+'px sans-serif';
+  let lines=[''];for(let word of text.split(/\s+/)){let last=lines.length-1;let next=(lines[last]+' '+word).trim();if(lines[last]&&ctx.measureText(next).width>w*.86)lines.push(word);else lines[last]=next}
+  const y=h*.89-(lines.length-1)*Math.min(w,h)*.082;
+  ctx.fillStyle='#ff956c';ctx.fillRect(w*.07,y-Math.min(w,h)*.095,w*.075,6);
+  ctx.fillStyle='white';lines.forEach((l,i)=>ctx.fillText(l,w*.07,y+i*Math.min(w,h)*.082,w*.86));
+ }
+ $('clock').textContent=pos.toFixed(1)+' / '+seconds()+' s';$('seek').value=pos/seconds()*1000;
+}
+function stop(){
+ cancelAnimationFrame(run);run=0;video.pause();sound.pause();$('play').textContent='▶ Xem thử';
+ if(recording?.state==='recording') recording.stop();
+}
+function frame(now){
+ pos=Math.min(seconds(),(now-start)/1000);paint();
+ if(pos>=seconds())stop();else run=requestAnimationFrame(frame);
+}
+function sync(){
+ if(source===video&&isFinite(video.duration))video.currentTime=pos%video.duration;
+ if(sound.src)sound.currentTime=Math.min(pos,sound.duration||0);
+ paint();
+}
+video.onseeked=paint;
+function play(){
+ if(!source)throw Error('Hãy dựng cảnh hoặc chọn ảnh, video trước.');
+ if(pos>=seconds())pos=0;
+ sync();if(source===video)video.play().catch(fail);
+ if(sound.src&&pos<sound.duration)sound.play().catch(fail);
+ start=performance.now()-pos*1000;run=requestAnimationFrame(frame);$('play').textContent='Tạm dừng';
+}
+function fail(e){stop();lock(false);statusLine.textContent=e.message||'Không đọc được tệp.'}
+function lock(b){document.querySelectorAll('button,input,select').forEach(el=>el.disabled=b)}
+function replace(el,url){if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src);el.src=url}
+function openMedia(url,image=false){
+ stop();pos=0;source=null;const el=image?photo:video;
+ el[image?'onload':'onloadeddata']=()=>{source=el;paint();lock(false);statusLine.textContent='Cảnh đã sẵn sàng.'};
+ el.onerror=()=>fail(Error('Trình duyệt không đọc được định dạng này.'));replace(el,url);
+}
+$('load').onclick=async()=>{
+ stop();lock(true);statusLine.textContent='Đang dựng cảnh…';const name=$('scene').value;
+ try{
+  if(clips[name])return openMedia(typeof clips[name]==="string"?clips[name]:URL.createObjectURL(clips[name]));
+  const r=await fetch('/repo-library/bloodshot?scene='+name,{method:'POST',headers:{'X-Civi-Video':'1'}});
+  if(!r.ok||!r.headers.get('content-type')?.startsWith('video/'))throw Error(r.status===409?'Máy đang dựng cảnh khác.':'Chưa kết nối được Bloodshot. Bạn có thể chọn ảnh hoặc video riêng.');
+  clips[name]=await r.blob();openMedia(URL.createObjectURL(clips[name]));
+ }catch(e){fail(e)}
+};
+$('file').onchange=e=>{const f=e.target.files[0];if(f)openMedia(URL.createObjectURL(f),f.type.startsWith('image/'))};
+$('voice').onchange=e=>{stop();const f=e.target.files[0];if(!f){sound.removeAttribute('src');return}
+ sound.onloadedmetadata=()=>{$('duration').value=Math.min(300,Math.ceil(sound.duration));pos=0;paint();if(sound.duration>300)statusLine.textContent='Chỉ sử dụng 300 giây đầu.'};
+ sound.onerror=()=>{sound.removeAttribute('src');fail(Error('Không đọc được âm thanh.'))};replace(sound,URL.createObjectURL(f))};
+$('shape').onchange=()=>{[cv.width,cv.height]=({wide:[1280,720],tall:[720,1280],square:[960,960]})[$('shape').value];paint()};
+$('title').oninput=paint;$('duration').onchange=()=>{stop();pos=0;sync()};
+$('play').onclick=()=>{try{if(run)stop();else play()}catch(e){fail(e)}};
+$('seek').oninput=e=>{stop();pos=seconds()*e.target.value/1000;sync()};
+$('export').onclick=async()=>{
+ try{
+  if(!source)throw Error('Hãy chọn cảnh trước khi xuất.');
+  stop();lock(true);pos=0;sync();const save=$('save');save.hidden=true;
+  if(source===video&&video.seeking)await new Promise(resolve=>video.addEventListener('seeked',resolve,{once:true}));
+  paint();const stream=cv.captureStream(24);
+  if(sound.src){
+   if(!audioCtx){audioCtx=new AudioContext();audioOut=audioCtx.createMediaStreamDestination();const input=audioCtx.createMediaElementSource(sound);input.connect(audioOut);input.connect(audioCtx.destination)}
+   await audioCtx.resume();stream.addTrack(audioOut.stream.getAudioTracks()[0].clone());
+  }
+  const mimeType=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mimeType)throw Error('Trình duyệt chưa hỗ trợ xuất video.');
+  const chunks=[];recording=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:4500000});
+  recording.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recording.onstop=()=>{
+   stream.getTracks().forEach(t=>t.stop());lock(false);if(!chunks.length)return fail(Error('Không ghi được video.'));
+   URL.revokeObjectURL(save.href);save.href=URL.createObjectURL(new Blob(chunks,{type:mimeType}));
+   save.download='bloodshot.'+(mimeType.includes('mp4')?'mp4':'webm');save.hidden=false;statusLine.textContent='Đã xuất xong. Bấm Tải video để lưu.';
+  };
+  statusLine.textContent='Đang ghi video. Giữ trang này mở.';recording.start();play();
+ }catch(e){fail(e)}
+};
+paint();if(clips.copper_relay)openMedia(clips.copper_relay);
+</script></html>

@@ -185,9 +185,19 @@ rl_routes.register(app, rl_routes.RepoLibraryDeps(
 cl = TestClient(app)
 
 session["ok"] = False
+video_url = "/repo-library/bloodshot?scene=copper_relay"
+check("video requires session", cl.post(video_url).status_code == 401)
 check("no session: library refused", cl.get("/repo-library").status_code == 401)
 check("no session: attach refused", cl.post("/repo-library/attach", json={"id": "a/mcp"}).status_code == 401)
 session["ok"] = True
+from unittest.mock import AsyncMock, patch
+with patch("bloodshot_video.render", new_callable=AsyncMock, return_value=b"movie") as render:
+    headers = {"X-Civi-Video": "1"}
+    check("no cross-site form", cl.post(video_url).status_code == 400)
+    check("unknown scene rejected", cl.post("/repo-library/bloodshot?scene=custom", headers=headers).status_code == 400)
+    reply = cl.post(video_url, headers=headers)
+    check("silent mp4 returned", reply.content == b"movie" and reply.headers["content-type"] == "video/mp4")
+    render.assert_awaited_once_with("copper_relay")
 check("library served", cl.get("/repo-library").json()["ok"])
 r = cl.post("/repo-library/attach", json={"id": "a/mcp"}).json()
 srv = mcp["servers"][0]

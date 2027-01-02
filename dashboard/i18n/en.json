@@ -8937,6 +8937,7 @@
   "setup.way_new": "Or make a new code with a command",
   "setup.way_new_how": "Run it in the Civi folder on the server. A new code works for 15 minutes.",
   "setup.way_no_docker": "Without Docker, run this one.",
+  "store.kind.video": "Create video",
   "store.kind.library": "Repo Library",
   "rlib.search_ph": "Search repos, descriptions, notes",
   "rlib.project": "Project",

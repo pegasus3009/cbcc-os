@@ -216,6 +216,7 @@
     all:       { nhan: "store.kind.all",       icon: "package",    trang: "" },
     // Repo Library (2026-12-13): not packs at all but the Store's curated GitHub repos, drawn by
     // repo-library.js inside this page's navbar. Always shown, right after All and Recommended.
+    video:     { nhan: "store.kind.video", icon: "video", trang: "" },
     library:   { nhan: "store.kind.library",   icon: "folder-git", trang: "" },
   };
   const THU_TU_LOAI = ["agent", "skill", "workflow", "tool", "connector"];
@@ -224,7 +225,7 @@
     : loai === "repo" ? theoGoc(g) : loai === "library" ? false : (g.kind || "bundle") === loai;
   // The tabs to draw for this catalog, in screen order: All always first, then Recommended, and Bundle last, those
   // two only when they have a pack.
-  const tabKinds = ds => ["all"].concat(ds.some(theoGoc) ? ["repo"] : [], ["library"], THU_TU_LOAI,
+  const tabKinds = ds => ["all"].concat(ds.some(theoGoc) ? ["repo"] : [], ["library", "video"], THU_TU_LOAI,
     ds.some(g => trongTab(g, "bundle")) ? ["bundle"] : []);
 
   // Trần dung lượng tệp .zip, do server nói (`/packs` trả `max_mb`). Giữ ở module để hộp thoại
@@ -1137,7 +1138,7 @@
       _libAsked = true;
       window.JavisRepoLibrary.preload().then(showLibCount);
     }
-    const tabCount = (k, items) => k === "library" ? libCount() : items.length;
+    const tabCount = (k, items) => k === "library" ? libCount() : k === "video" ? 1 : items.length;
     const chonLoai = dsLoai.map(k => {
       const trong = ds.filter(g => trongTab(g, k));
       const nMoi = trong.filter(coBanMoi).length;
@@ -1218,6 +1219,12 @@
       + nutHd
       + '</div></div>';
 
+    if (_kho.loai === "video") {
+      host.innerHTML = bangMoi + storeNavbar("")
+        + '<iframe title="Bloodshot" src="/static/bloodshot.html" style="width:100%;height:78vh;border:0;display:block"></iframe>';
+      bindNavbar(el, host);
+      return;
+    }
     if (_kho.loai === "library") {
       host.innerHTML = (d.stale ? '<div class="conn-guide" style="border-left:3px solid var(--warn,#e0a33e);padding-left:10px;margin-bottom:12px">' + tw("store.stale") + '</div>' : "")
         + bangMoi + storeNavbar("")
