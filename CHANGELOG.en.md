@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.774.0] - 2027-01-02
+### Added
+- **Account** lets members with a brain pair a personal Zalo Bot using a token and a confirmation code. Owners can disable this or enable private chat links to shared Telegram and Zalo bots.
+
 ## [0.773.0] - 2027-01-02
 ### Added
 - **Account** lets members request a personal workspace. Owners can export a Docker Compose configuration for a dedicated VPS and publish the HTTPS link after deployment.
