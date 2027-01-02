@@ -1,15 +1,17 @@
 ﻿CBCC OS Setup: bộ cài này làm những gì
 
 CBCC OS là phần mềm mã nguồn mở (giấy phép MIT):
-https://git.javisos.com/javis-os
+https://github.com/pegasus3009/cbcc-os
 
 NHỮNG THAY ĐỔI TRÊN MÁY NÀY
 
-1. Tải mã nguồn CBCC OS từ GitHub về thư mục "JavisOS" trong thư mục người dùng của bạn. Ghi chú, trí nhớ và cài đặt của bạn cũng nằm trong thư mục đó.
+1. Tải mã nguồn CBCC OS từ GitHub về thư mục "CBCCOS" trong thư mục người dùng của bạn. Ghi chú, trí nhớ và cài đặt của bạn cũng nằm trong thư mục đó.
+
+Dừng CBCC OS và bản JavisOS cũ nếu chạy cùng cổng trước khi cài. Mặc định cập nhật và giữ tài khoản. Nếu máy còn tài khoản của người khác, chọn Cài mới ở bước sau. Thư mục cũ được đổi tên thành CBCCOS-backup-… và vẫn chứa dữ liệu riêng tư. Các công cụ AI đăng nhập riêng theo người dùng Windows.
 
 2. Cài Git, Python và Node.js nếu máy chưa có (qua winget, hoặc tải từ git-scm.com, python.org và nodejs.org). Windows có thể hỏi quyền một lần.
 
-3. Cài các thư viện Python mà Civi cần, ngay trong thư mục JavisOS.
+3. Cài các thư viện Python mà Civi cần, ngay trong thư mục CBCCOS.
 
 4. Nếu giữ dấu tích ở trang kế tiếp: cài bốn công cụ AI dòng lệnh từ chính hãng của chúng: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) và Grok Build (xAI). Đây là sản phẩm riêng, có giấy phép và chính sách quyền riêng tư riêng. Không cài thì Civi vẫn chạy được bằng API key.
 
@@ -23,8 +25,8 @@ CBCC OS chạy trên chính máy của bạn. Không theo dõi, không gửi s�
 
 Tự nó, Civi chỉ tải các file công khai từ GitHub và PyPI để xem có bản cập nhật hay không, và giữ các công cụ AI dòng lệnh ở bản mới qua trình cập nhật của chính hãng.
 
-Bản đầy đủ (tiếng Anh): https://git.javisos.com/javis-os/blob/PRIVACY.md
+Bản đầy đủ (tiếng Anh): https://github.com/pegasus3009/cbcc-os/blob/main/PRIVACY.md
 
 GỠ CÀI ĐẶT
 
-Windows Settings, Apps, "CBCC OS", Uninstall. Thư mục JavisOS (ghi chú, trí nhớ, cài đặt) được giữ lại cho đến khi bạn tự xoá. Git, Python và Node.js là chương trình riêng: nếu không cần nữa thì gỡ trong cùng danh sách Apps.
+Windows Settings, Apps, "CBCC OS", Uninstall. Thư mục CBCCOS (ghi chú, trí nhớ, cài đặt) được giữ lại cho đến khi bạn tự xoá. Git, Python và Node.js là chương trình riêng: nếu không cần nữa thì gỡ trong cùng danh sách Apps.

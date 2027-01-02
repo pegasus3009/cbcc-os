@@ -303,16 +303,13 @@ if ((-not (Test-Path ".env")) -and (Test-Path "env.example")) {
 }
 
 # ---------------------------------------------------------------- [5] port 7777
-Step 5 "Giai phong port 7777"
-$conns = Get-NetTCPConnection -LocalPort 7777 -State Listen -ErrorAction SilentlyContinue
-if ($conns) {
-  foreach ($c in $conns) {
-    try { Stop-Process -Id $c.OwningProcess -Force -ErrorAction Stop; Ok "Da tat tien trinh cu PID $($c.OwningProcess)" }
-    catch { Warn "Khong tat duoc PID $($c.OwningProcess) - dong tay roi chay lai." }
-  }
-} else {
-  Ok "Port 7777 dang trong"
+Step 5 "Kiem tra cong CBCC OS"
+$port = if ($env:JAVIS_PORT) { [int]$env:JAVIS_PORT } else { 7777 }
+if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port) {
+  Err "Cong $port dang ban. Dung ung dung dang dung cong nay roi cai lai."
+  exit 1
 }
+Ok "Port $port dang trong"
 
 # ---------------------------------------------------------------- tong ket
 Refresh-Path

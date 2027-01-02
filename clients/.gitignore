@@ -7,3 +7,4 @@ src-tauri/gen/
 src-tauri/icons/
 www/icon.png
 www/app.mjs
+src-tauri/tauri.windows.conf.json
