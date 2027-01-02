@@ -1,15 +1,4 @@
-# ============================================================
-# CBCC OS - one-line install for Windows, no red SmartScreen screen
-#
-#   irm https://raw.githubusercontent.com/pegasus3009/cbcc-os/main/packaging/windows/get-javis.ps1 | iex
-#
-# Downloads the same CBCCOS-Setup.exe the website links to and opens its wizard.
-# Why this avoids "Windows protected your PC": SmartScreen checks files the BROWSER saved
-# (they carry a "downloaded from the Internet" mark) and the .exe is not code-signed yet.
-# A file PowerShell downloads itself carries no such mark. Claude Code, Antigravity and Grok
-# install the same way. Once the .exe is signed (desktop-installers.yml, WINDOWS_CERT_*), the
-# normal download stops warning too and this script stays as a shortcut.
-#
+# CBCC OS Setup launcher. Require a matching release checksum and valid Authenticode signature.
 # Everything runs inside & { } so nothing leaks into the person's PowerShell session.
 # ASCII only: Windows PowerShell 5.1 reads text without BOM in the ANSI codepage.
 # ============================================================
@@ -27,6 +16,13 @@
     Write-Host "  Khong tai duoc bo cai: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "  Kiem tra mang Internet roi chay lai lenh." -ForegroundColor Red
     return
+  }
+  $digest = (Invoke-WebRequest -Uri "$url.sha256" -UseBasicParsing).Content
+  if ($digest -is [byte[]]) { $digest = [Text.Encoding]::ASCII.GetString($digest) }
+  if ($digest.Trim() -notmatch '^([a-f0-9]{64})  CBCCOS-Setup[.]exe$' -or
+      (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash -ne $Matches[1]) { throw "Sai SHA-256." }
+  if ((Get-AuthenticodeSignature -FilePath $out).Status -ne "Valid") {
+    throw "Khong tu chay bo cai khi chua xac minh duoc chu ky so."
   }
   Write-Host "  Da tai xong, dang mo trinh cai dat CBCC OS... (opening the setup wizard)" -ForegroundColor Green
   Start-Process -FilePath $out

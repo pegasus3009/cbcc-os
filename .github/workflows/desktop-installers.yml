@@ -86,10 +86,12 @@ jobs:
       - name: Build CBCCOS-Setup.exe
         shell: pwsh
         env:
-          CERT_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          CERT_PWD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          USE_SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          CERT_B64: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PFX_BASE64 || '' }}
+          CERT_PWD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PASSWORD || '' }}
         run: |
           $v = (Get-Content VERSION -Raw).Trim()
+          if ($env:CERT_B64 -and $env:USE_SIGNPATH) { throw "Select only one signing provider" }
           $sign = @()
           if ($env:CERT_B64) {
             $pfx = Join-Path $env:RUNNER_TEMP "javis-sign.pfx"
@@ -118,6 +120,11 @@ jobs:
             if ($sig.Status -ne "Valid") { throw "CBCCOS-Setup.exe is not validly signed" }
           }
           Get-Item dist\CBCCOS-Setup.exe | Format-List Name, Length
+
+      - name: Clean up temporary certificate even if compilation failed
+        if: always()
+        shell: pwsh
+        run: Remove-Item (Join-Path $env:RUNNER_TEMP "javis-sign.pfx") -Force -ErrorAction SilentlyContinue; exit 0
 
       # Real install of THIS commit on a clean runner, all four CLI brains included: bootstrap
       # clones the checkout and runs install.ps1 (venv, deps, Claude Code, Codex, Antigravity,
@@ -244,6 +251,9 @@ jobs:
   # signature is there, keeps the result as the artifact CBCCOS-Setup-testsigned to download
   # and look at, and the release keeps the UNSIGNED .exe: a test certificate never reaches users.
   sign-windows:
+    permissions:
+      contents: read
+      actions: read
     needs: [ windows ]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SIGNPATH_ORGANIZATION_ID != ''
     runs-on: windows-latest
@@ -332,6 +342,8 @@ jobs:
       - name: Take the signed .exe when this run signed one
         if: needs.sign-windows.outputs.signed == 'true'
         run: cp -f out-signed/CBCCOS-Setup.exe out/CBCCOS-Setup.exe
+      - name: Scan final Windows installer before publishing
+        run: bash packaging/scan-windows.sh out/CBCCOS-Setup.exe
       # The .dmg is replaced every time. The unsigned .exe only when something inside it
       # changed, so its file hash (all that Edge, SmartScreen and antivirus engines know it by)
       # stays the same between installer changes. "Run workflow" by hand always replaces it.
@@ -341,4 +353,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SIGNED: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' || (vars.SIGNPATH_ORGANIZATION_ID != '' && !startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test')) }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+          REQUIRE_SIGNED: ${{ vars.WINDOWS_REQUIRE_SIGNED }}
+          SIGNPATH_READY: ${{ needs.sign-windows.outputs.signed }}
+          PRODUCTION_SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && !startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test') }}
         run: bash packaging/publish-desktop.sh out

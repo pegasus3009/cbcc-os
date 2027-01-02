@@ -142,6 +142,7 @@ if (-not (Have "git")) {
     if ($asset) {
       $out = Join-Path $env:TEMP $asset.name
       Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out -UseBasicParsing
+      if ((Get-AuthenticodeSignature -FilePath $out).Status -ne "Valid") { throw "Chu ky Git khong hop le." }
       Line "    Dang cai Git..."
       Invoke-Capped -File $out -Arguments "/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES /CURRENTUSER" | Out-Null
       Refresh-Path

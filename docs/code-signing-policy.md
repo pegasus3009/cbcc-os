@@ -1,56 +1,25 @@
-# Code signing policy
+# CBCC OS Windows code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Signing requires separate approval for this repository. A grant for upstream Javis OS does not establish approval for CBCC OS. If accepted under the foundation program, the required attribution is
 
-> **Status (2026-11-23):** SignPath Foundation accepted the project. Signing is being tested with the `test-signing` policy; the production certificate follows SignPath's review. Until then, `CBCCOS-Setup.exe` is published **unsigned**, and Windows shows a warning when you download or open it. [QUICKSTART](../QUICKSTART.en.md) explains how to install anyway. This page describes how signing works once it is on.
+> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-## What is signed
+## Scope and verification
 
-Only one file: **`CBCCOS-Setup.exe`**, the Windows installer of JAVIS OS, published on the [`desktop` release](https://github.com/pegasus3009/cbcc-os/releases/tag/desktop).
+The [desktop workflow](../.github/workflows/desktop-installers.yml) produces CBCCOS-Setup.exe. The [client workflow](../.github/workflows/cbcc-clients.yml) produces CBCC-Windows.exe. A signature covers the specific executable. It cannot authenticate code or packages fetched later. Both release jobs scan the Windows package with ClamAV. A clean scan does not establish safety.
 
-- It is built from this repository by the public workflow [`.github/workflows/desktop-installers.yml`](../.github/workflows/desktop-installers.yml), on GitHub-hosted runners, from [`packaging/windows/javis-setup.iss`](../packaging/windows/javis-setup.iss). Nobody builds or signs a release on a personal computer.
-- It contains the installer script `bootstrap.ps1`, two short text pages, an icon and the wizard pictures. No third-party binary is packed inside it.
-- The signing key never leaves SignPath. The workflow hands the freshly built file to SignPath, which checks that it came out of that workflow run, and returns it signed. The repository holds no certificate and no private key.
-- The publisher shown by Windows is **SignPath Foundation**, which vouches that the file was built from this repository.
+Check the expected publisher against the approved certificate and verify Authenticode status. Compare SHA-256 against CBCCOS-Setup.exe.sha256 or the client release's SHA256SUMS.txt. Report any mismatch or detection through [SECURITY.md](../SECURITY.md).
 
-No other file of the project is signed: not the macOS disk image, not the scripts, not the Docker image.
-
-## What the installer does
-
-The installer is small because it downloads the rest. It tells you so on a page before it starts, and the two optional parts can be unticked:
-
-1. Clones this repository from GitHub into `%USERPROFILE%\JavisOS` (a git clone, so the in-app **Update** button works).
-2. Installs Git, Python and Node.js if they are missing, through winget or from git-scm.com, python.org and nodejs.org.
-3. Installs the Python libraries listed in [`requirements.txt`](../requirements.txt).
-4. Optional, ticked by default: installs four AI command-line tools **from their own vendors**: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) and Grok Build (xAI). They are separate products, not part of JAVIS OS, with their own licenses and privacy policies. JAVIS OS itself is MIT licensed and also runs without them, with an API key.
-5. Optional, ticked by default: starts JAVIS OS when you sign in to Windows.
-
-Uninstalling (Windows Settings, Apps, **JAVIS OS**) stops Javis, removes the shortcuts and the start with Windows, and keeps the `JavisOS` folder with your notes until you delete it.
+The standalone setup fetches source into %USERPROFILE%\CBCCOS, installs missing prerequisites and downloads Python dependencies. AI tools and login startup with automatic recovery are opt-in on a fresh installation. Uninstall keeps user data. Existing startup tasks remain when reinstalling without selecting the option.
 
 ## Team roles
 
-JAVIS OS is maintained by one person, who holds every role. Multi-factor authentication is required on the GitHub account and on the SignPath account.
-
-| Role | Who | What it means here |
-| --- | --- | --- |
-| Committers and reviewers | [Nguyen Minh Quy (@blogminhquy)](https://github.com/blogminhquy) | Owns the repository. Changes reach `main` only through a pull request with green CI. Pull requests from outside contributors are reviewed by the maintainer before they merge. |
-| Approvers | [Nguyen Minh Quy (@blogminhquy)](https://github.com/blogminhquy) | Approves each signing request at SignPath by hand, after checking that it comes from a workflow run on `main`. |
+- Committers and reviewers must check installer inputs, dependencies and workflow changes through pull requests.
+- Approvers must verify the repository, main commit, artifact and build before approving a signing request. Require MFA on both accounts. Record the authorized team in SignPath before enrollment.
 
 ## Privacy policy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
-
-The details, including the public files Javis downloads on its own to check for updates, are in [PRIVACY.md](../PRIVACY.md).
-
-## Checking a download
-
-Right-click `CBCCOS-Setup.exe`, **Properties**, **Digital Signatures**: a signed file lists **SignPath Foundation**. In PowerShell:
-
-```
-Get-AuthenticodeSignature .\CBCCOS-Setup.exe | Format-List Status, SignerCertificate
-```
-
-`Status` must be `Valid`. A file that claims to be the JAVIS OS installer and is signed by someone else, or a signed file that misbehaves, is a security problem: please report it as described in [SECURITY.md](../SECURITY.md).
+CBCC OS will not transfer any information to other networked systems unless specifically requested by the user or the installer operator, subject to the automatic update checks and public downloads documented in [PRIVACY.md](../PRIVACY.md).
 
 ## For the maintainer: switching signing on
 
@@ -63,6 +32,8 @@ The workflow already contains the signing job (`sign-windows`). It stays off unt
 | Variable | `SIGNPATH_PROJECT_SLUG` | Slug of the project at SignPath |
 | Variable | `SIGNPATH_SIGNING_POLICY_SLUG` | Slug of the signing policy (usually `release-signing`) |
 | Variable | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | Optional. Empty uses the project's default artifact configuration |
+| Variable | `SIGNPATH_CLIENT_ARTIFACT_SLUG` | Separate ZIP configuration matching the single NSIS executable built by Tauri |
+| Variable | `WINDOWS_REQUIRE_SIGNED` | Set to `true` to block unsigned replacements and unsigned client releases |
 
 The artifact the workflow submits is the zip GitHub makes of one file, so the artifact configuration at SignPath is a `zip-file` holding the installer:
 
@@ -77,17 +48,6 @@ The artifact the workflow submits is the zip GitHub makes of one file, so the ar
 </artifact-configuration>
 ```
 
-**Testing first.** With `SIGNPATH_SIGNING_POLICY_SLUG` set to `test-signing`, press **Run workflow** on *Desktop installers*. The job signs with SignPath's self-signed test certificate, checks that a signature is there, and keeps the file as the run artifact `CBCCOS-Setup-testsigned` (Windows shows the signature as not trusted, which is expected). The release keeps the unsigned `.exe`: a test certificate never reaches users. Once SignPath imports the production certificate, change the variable to `release-signing`.
+Set WINDOWS_REQUIRE_SIGNED to true before distribution. Never share a private key, token or certificate password in chat. Keep the legacy PFX configuration unset when using SignPath.
 
-**Publishing a signed installer.** A merge to `main` does not run *Desktop installers* (since 2026-12-01 it runs on its own only for branches and pull requests). After a change to what the installer packs, press **Run workflow** on `main`. A run started by hand always replaces the `.exe`, so it always creates a signing request, and SignPath emails the approvers from `notifications@signpath.io`. The job waits up to two hours for the approval; a request nobody approves in time fails the job and publishes nothing, so press **Re-run failed jobs** and approve the new request. Once approved, the signed file replaces the one on the `desktop` release.
-
-Then copy that same file to the download link, from a machine that holds the push token:
-
-```
-gh release download desktop --repo blogminhquy/javis-os --pattern JavisOS-Setup.exe
-python tools/image/publish_download.py JavisOS-Setup.exe desktop/JavisOS-Setup.exe
-```
-
-Never publish a `.exe` built anywhere else (the cloud machine, a personal computer) at that link: it would be unsigned, and a new hash starts again from zero with SmartScreen.
-
-Not signed yet: the uninstaller that Setup writes into the install folder. It never comes from a download, so SmartScreen does not judge it.
+Run Desktop installers on main with the test-signing policy to validate enrollment. The test artifact cannot be published as a trusted signature. For production configure the approved release policy and both artifact definitions. Run Desktop installers and CBCC OS clients on main. Approve both requests and verify both downloads. Without strict mode an unconfigured workflow can still publish an unsigned preview.

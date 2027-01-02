@@ -239,7 +239,9 @@ check("get-javis.sh is executable", os.access(GET_SH, os.X_OK))
 raw = "https://git.javisos.com/javis-os/raw/"
 for doc in ("QUICKSTART.md", "QUICKSTART.en.md"):
     d = (ROOT / doc).read_text(encoding="utf-8")
-    check(f"{doc} gives the Windows one-liner", f"irm {raw}packaging/windows/get-javis.ps1 | iex" in d)
+    check(f"{doc} requires verification instead of running a remote Windows script",
+          "Get-AuthenticodeSignature" in d and "Get-FileHash" in d and "CBCCOS-Setup.exe.sha256" in d
+          and "get-javis.ps1 | iex" not in d and "Run anyway" not in d)
     check(f"{doc} gives the macOS one-liner", f"curl -fsSL {raw}packaging/macos/get-javis.sh | bash" in d)
 
 # ---- the .app bundle actually assembles ----
@@ -347,11 +349,20 @@ esac
         def published_exe():
             return open(os.path.join(state, "CBCCOS-Setup.exe")).read()
 
+        r, ups, calls = publish_run(REQUIRE_SIGNED="true")
+        check("strict mode refuses unsigned setup before publishing", r.returncode != 0 and not ups)
+        r, ups, calls = publish_run(PRODUCTION_SIGNPATH="true", SIGNED="true", SIGNPATH_READY="false")
+        check("missing production artifact blocks replacement", r.returncode != 0 and not ups)
         r, ups, calls = publish_run()
         check("first publish creates the release and uploads the .dmg, the .exe, then the fingerprint",
-              r.returncode == 0 and ups == ["JavisOS-macOS.dmg", "CBCCOS-Setup.exe", "CBCCOS-Setup.inputs"]
+              r.returncode == 0 and ups == ["JavisOS-macOS.dmg", "CBCCOS-Setup.exe", "CBCCOS-Setup.exe.sha256", "CBCCOS-Setup.inputs"]
               and re.search(r"^release create desktop .*--latest=false$", "\n".join(calls), re.M | re.S) is not None,
               (r.stderr[-300:], ups))
+        import hashlib
+        from pathlib import Path
+        digest = hashlib.sha256(Path(state, "CBCCOS-Setup.exe").read_bytes()).hexdigest()
+        check("published checksum matches the uploaded installer",
+              Path(state, "CBCCOS-Setup.exe.sha256").read_text().strip() == digest + "  CBCCOS-Setup.exe")
         ver = (ROOT / "VERSION").read_text().strip()
         fp_file = os.path.join(state, "CBCCOS-Setup.inputs")
         fp = open(fp_file).read().split() if os.path.exists(fp_file) else []
