@@ -8,12 +8,14 @@ permissions:
   contents: read
 jobs:
   build:
+    env:
+      MAC_SIGNED: ${{ github.ref == 'refs/heads/main' && vars.CBCC_MAC_SIGNED == 'true' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: windows-latest, target: desktop, artifact: 'clients/src-tauri/target/release/bundle/nsis/*.exe' }
-          - { os: macos-latest, target: desktop, artifact: 'clients/src-tauri/target/release/bundle/dmg/*.dmg' }
+          - { os: macos-latest, target: desktop, artifact: 'clients/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg' }
           - { os: ubuntu-latest, target: android, artifact: 'clients/android/app/build/outputs/apk/debug/*.apk' }
           - { os: macos-latest, target: ios, artifact: 'clients/CBCC-simulator.zip' }
     runs-on: ${{ matrix.os }}
@@ -33,7 +35,30 @@ jobs:
       - if: runner.os == 'Windows'
         run: npm run tauri -- build --bundles nsis
       - if: matrix.target == 'desktop' && runner.os == 'macOS'
-        run: npm run tauri -- build --bundles dmg
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Build universal Mac preview
+        if: matrix.target == 'desktop' && runner.os == 'macOS'
+        run: |
+          if [[ "$MAC_SIGNED" != true ]]; then
+            APPLE_SIGNING_IDENTITY=- npm run tauri -- build --bundles dmg --target universal-apple-darwin
+          fi
+      - name: Sign and notarize universal Mac client
+        if: matrix.target == 'desktop' && runner.os == 'macOS' && env.MAC_SIGNED == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -eu
+          : "${APPLE_CERTIFICATE:?}" "${APPLE_CERTIFICATE_PASSWORD:?}" "${APPLE_SIGNING_IDENTITY:?}"
+          : "${APPLE_ID:?}" "${APPLE_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
+          npm run tauri -- build --bundles dmg --target universal-apple-darwin
+      - name: Check the application inside the Mac disk image
+        if: matrix.target == 'desktop' && runner.os == 'macOS'
+        run: bash verify-macos.sh
       - if: matrix.target == 'android'
         uses: actions/setup-java@v4
         with:
@@ -66,6 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          MAC_SIGNED: ${{ vars.CBCC_MAC_SIGNED == 'true' }}
         run: |
           set -euo pipefail
           mkdir public
@@ -74,7 +100,11 @@ jobs:
           cp packages/CBCC-OS-ubuntu-latest-android/*.apk public/CBCC-Android-debug.apk
           cp packages/CBCC-OS-macos-latest-ios/CBCC-simulator.zip public/CBCC-iOS-simulator.zip
           (cd public && sha256sum CBCC-* > SHA256SUMS.txt)
+          mac_note="macOS Universal (Intel + Apple Silicon), ký thử nghiệm."
+          if [[ "$MAC_SIGNED" == true ]]; then
+            mac_note="macOS Universal (Intel + Apple Silicon), Developer ID."
+          fi
           gh release create "clients-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" public/* \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "CBCC OS · Bản thử nghiệm ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
-            --notes "Ứng dụng kết nối máy chủ CBCC OS. Android dùng khóa debug. Gói iOS chỉ dành cho trình giả lập Xcode. Các gói chưa được ký để phân phối chính thức."
+            --notes "Ứng dụng kết nối máy chủ CBCC OS. Android dùng khóa debug. Gói iOS chỉ dành cho trình giả lập Xcode. $mac_note"
