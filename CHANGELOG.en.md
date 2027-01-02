@@ -8,6 +8,11 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.773.0] - 2027-01-02
+### Added
+- **Account** lets members request a personal workspace. Owners can export a Docker Compose configuration for a dedicated VPS and publish the HTTPS link after deployment.
+- **Downloads** separates standalone Windows and macOS installers from server clients.
+
 ## [0.772.0] - 2027-01-02
 ### Added
 - **Manage users** in Settings lets the owner create and lock accounts, reset passwords and grant read or write access to one brain per member.
