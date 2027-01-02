@@ -9713,6 +9713,16 @@
  {
   "order": 975,
   "type": "APIRoute",
+  "path": "/civi-users",
+  "name": "manage_civi_users",
+  "methods": [
+   "POST"
+  ],
+  "trong": null
+ },
+ {
+  "order": 976,
+  "type": "APIRoute",
   "path": "/batch",
   "name": "batch_reads",
   "methods": [

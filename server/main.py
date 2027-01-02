@@ -24871,6 +24871,9 @@ def _member_brain(user_id, brain) -> tuple:
 def _member_default_brain(user_id) -> str:
     """The brain a NEW chat of this account opens on: its own default (user_prefs) while it may still open it, else
     the install's ("brain"). A grant taken back makes the choice fall away quietly; it never opens anything."""
+    grant = accounts.civi_grant(user_id)
+    if grant and grant.get("brain"):
+        return str(Path(BRAINS_DIR) / grant["brain"])  # _member_brain checks the grant on every turn.
     want = str(user_prefs.get(user_id).get("default_brain") or "").strip()
     if not want:
         return "brain"
@@ -42539,6 +42542,14 @@ async def civi_workspace(job: civi_lab.Job, request: Request, response: civi_lab
 @app.get("/download", include_in_schema=False)
 async def download_clients():
     return FileResponse(DASHBOARD_PATH / "download/index.html", headers={"Cache-Control": "no-cache"})
+
+
+import civi_users  # noqa: E402
+
+
+@app.post("/civi-users")
+def manage_civi_users(request: Request, response: civi_lab.Response, payload: dict):
+    return civi_users.manage(request, response, payload)
 
 
 # Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one
