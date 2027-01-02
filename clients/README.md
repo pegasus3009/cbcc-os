@@ -12,7 +12,7 @@ Nhập địa chỉ HTTPS gốc do đơn vị cấp, ví dụ `https://cbcc.exam
 
 ## Dựng bản thử
 
-Workflow `CBCC OS clients` chạy khi thay đổi mã ứng dụng vào main hoặc khi khởi chạy thủ công. Tải kết quả ở Artifacts của lần chạy thành công. Workflow không đưa gói lên cửa hàng hay trang phát hành.
+Workflow `CBCC OS clients` chạy khi thay đổi mã ứng dụng vào main hoặc khi khởi chạy thủ công. Tải kết quả ở Artifacts của lần chạy thành công. Khi cả bốn bản dựng trên main thành công, GitHub Releases nhận các gói thử nghiệm và SHA256SUMS.txt. Trang /download chọn bản đầy đủ mới nhất. Không phát hành lên cửa hàng.
 
 Từ thư mục clients với Node 22, chạy `npm ci` và `npm test`. Mỗi nền tảng dùng một trong các cách sau.
 
