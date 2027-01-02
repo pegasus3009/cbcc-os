@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.771.1] - 2027-01-02
+### Fixed
+- **CBCC OS for Mac** now packages Intel and Apple Silicon in one DMG. The download page shows the signing method for Universal builds.
+
 ## [0.771.0] - 2027-01-02
 ### Added
 - **Download apps** in Settings opens the public `/download` page with a QR code, installation instructions and preview builds from GitHub Releases.
