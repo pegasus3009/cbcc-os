@@ -383,7 +383,7 @@ _AUTH_PUBLIC_EXACT = ("/", "/favicon.ico", "/health", "/auth/status", "/auth/log
                       # the permission provider grants nothing (access.py). With no session it ends nothing.
                       "/auth/logout",
                       # /robots.txt (2026-11-09): crawlers must read it with no session, see bot_shield.py.
-                      "/robots.txt",
+                      "/robots.txt", "/download",
                       "/brand-logo", "/brand-theme.css", "/tls-check",
                       # /pet-icon: the mascot picture as the tab icon, shown on the login screen too.
                       "/pet-icon",
@@ -1954,6 +1954,11 @@ def _page_member(request) -> bool:
     (a test building the page) reads as the owner's page."""
     who = identity.of(request)
     return who.known and not who.is_owner
+
+
+@app.get("/download", include_in_schema=False)
+async def download_clients():
+    return FileResponse(DASHBOARD_PATH / "download/index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/")

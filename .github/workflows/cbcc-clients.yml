@@ -50,3 +50,31 @@ jobs:
           name: CBCC-OS-${{ matrix.os }}-${{ matrix.target }}
           path: ${{ matrix.artifact }}
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.repository == 'pegasus3009/cbcc-os'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: CBCC-OS-*
+          path: packages
+      - name: Publish the four preview clients together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir public
+          cp packages/CBCC-OS-windows-latest-desktop/*.exe public/CBCC-Windows.exe
+          cp packages/CBCC-OS-macos-latest-desktop/*.dmg public/CBCC-macOS.dmg
+          cp packages/CBCC-OS-ubuntu-latest-android/*.apk public/CBCC-Android-debug.apk
+          cp packages/CBCC-OS-macos-latest-ios/CBCC-simulator.zip public/CBCC-iOS-simulator.zip
+          (cd public && sha256sum CBCC-* > SHA256SUMS.txt)
+          gh release create "clients-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" public/* \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "CBCC OS · Bản thử nghiệm ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --notes "Ứng dụng kết nối máy chủ CBCC OS. Android dùng khóa debug. Gói iOS chỉ dành cho trình giả lập Xcode. Các gói chưa được ký để phân phối chính thức."
