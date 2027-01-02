@@ -6,6 +6,11 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.773.0] - 2027-01-02
+### Thêm mới
+- **Tài khoản** cho phép yêu cầu không gian riêng. Chủ máy tải cấu hình Docker Compose cho VPS riêng và cấp đường dẫn HTTPS sau khi triển khai.
+- **Trang tải** tách bộ cài độc lập Windows và macOS khỏi ứng dụng kết nối máy chủ.
+
 ## [0.772.0] - 2027-01-02
 ### Thêm mới
 - **Quản trị người dùng** trong Cài đặt cho phép chủ máy tạo, khóa, đặt lại mật khẩu và cấp quyền đọc hoặc ghi trên một Brain cho từng thành viên.
