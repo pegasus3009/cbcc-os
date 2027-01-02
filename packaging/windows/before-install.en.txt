@@ -13,9 +13,9 @@ Stop CBCC OS and any older JavisOS running on the same port first. Setup updates
 
 3. Installs the Python libraries Civi needs, inside the CBCCOS folder.
 
-4. If the option on the next page stays ticked: installs four AI command-line tools from their own vendors: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) and Grok Build (xAI). They are separate products with their own licenses and privacy policies. Civi also works without them, with an API key.
+4. If selected on the next page: installs four AI command-line tools from their own vendors: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) and Grok Build (xAI). They are separate products with their own licenses and privacy policies. Civi also works without them, with an API key.
 
-5. If the option on the next page stays ticked: starts CBCC OS when you sign in to Windows.
+5. If selected on the next page: starts CBCC OS when you sign in to Windows and schedules a watchdog to restart it after failure. Leaving this unchecked does not remove existing tasks.
 
 6. Adds CBCC OS to the Start menu and, if ticked, to the Desktop.
 

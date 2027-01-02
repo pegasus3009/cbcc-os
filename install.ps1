@@ -177,6 +177,7 @@ if (-not (Find-Python)) {
     Line "    Dang tai Python 3.12 tu python.org (khoang 27 MB)..."
     $pyInst = Join-Path $env:TEMP "python-3.12-amd64.exe"
     Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe" -OutFile $pyInst -UseBasicParsing
+    if ((Get-AuthenticodeSignature -FilePath $pyInst).Status -ne "Valid") { throw "Chu ky Python khong hop le." }
     Line "    Dang cai Python..."
     Invoke-Capped -File $pyInst -Arguments "/quiet InstallAllUsers=0 PrependPath=1 Include_launcher=1" | Out-Null
     Refresh-Path
@@ -242,6 +243,11 @@ if ($SkipCli) {
       if ($msi) {
         $out = Join-Path $env:TEMP $msi
         Invoke-WebRequest -Uri ($base + $msi) -OutFile $out -UseBasicParsing
+        $expected = [regex]::Match($sums, "(?m)^([a-fA-F0-9]{64}) +$([regex]::Escape($msi))\r?$")
+        if (-not $expected.Success -or (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash -ne $expected.Groups[1].Value) {
+          throw "Sai SHA-256 cua Node.js."
+        }
+        if ((Get-AuthenticodeSignature -FilePath $out).Status -ne "Valid") { throw "Chu ky Node.js khong hop le." }
         Line "    Dang cai Node.js (neu Windows hoi quyen thi bam Yes)..."
         Invoke-Capped -File "msiexec.exe" -Arguments "/i `"$out`" /passive /norestart" | Out-Null
         Refresh-Path

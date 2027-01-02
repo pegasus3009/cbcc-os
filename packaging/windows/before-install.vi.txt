@@ -13,9 +13,9 @@ Dừng CBCC OS và bản JavisOS cũ nếu chạy cùng cổng trước khi cài
 
 3. Cài các thư viện Python mà Civi cần, ngay trong thư mục CBCCOS.
 
-4. Nếu giữ dấu tích ở trang kế tiếp: cài bốn công cụ AI dòng lệnh từ chính hãng của chúng: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) và Grok Build (xAI). Đây là sản phẩm riêng, có giấy phép và chính sách quyền riêng tư riêng. Không cài thì Civi vẫn chạy được bằng API key.
+4. Nếu tích chọn ở trang kế tiếp: cài bốn công cụ AI dòng lệnh từ chính hãng của chúng: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) và Grok Build (xAI). Đây là sản phẩm riêng, có giấy phép và chính sách quyền riêng tư riêng. Không cài thì Civi vẫn chạy được bằng API key.
 
-5. Nếu giữ dấu tích ở trang kế tiếp: CBCC OS tự chạy khi bạn đăng nhập Windows.
+5. Nếu tích chọn ở trang kế tiếp: CBCC OS tự chạy khi đăng nhập Windows và tạo tác vụ tự khởi động lại khi gặp lỗi. Bỏ trống vẫn giữ các tác vụ đã cài từ trước.
 
 6. Thêm CBCC OS vào Start menu và, nếu tích chọn, ra Desktop.
 

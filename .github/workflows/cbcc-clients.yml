@@ -6,6 +6,7 @@ on:
     paths: ['clients/**', '.github/workflows/cbcc-clients.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     env:
@@ -71,9 +72,47 @@ jobs:
       - if: matrix.target == 'ios'
         run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app CBCC-simulator.zip
       - uses: actions/upload-artifact@v4
+        id: compiled
         with:
           name: CBCC-OS-${{ matrix.os }}-${{ matrix.target }}
           path: ${{ matrix.artifact }}
+          if-no-files-found: error
+
+      - name: Request production signature for Windows client
+        id: signing
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/main' && github.repository == 'pegasus3009/cbcc-os' && vars.SIGNPATH_CLIENT_ARTIFACT_SLUG != '' && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' && !startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test')
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_CLIENT_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ steps.compiled.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed
+      - name: Verify Windows client
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
+        working-directory: .
+        shell: pwsh
+        env:
+          SIGNED: ${{ steps.signing.outcome == 'success' }}
+          REQUIRED: ${{ vars.WINDOWS_REQUIRE_SIGNED == 'true' || vars.SIGNPATH_CLIENT_ARTIFACT_SLUG != '' }}
+        run: |
+          if ($env:SIGNED -eq 'true') {
+            $files = @(Get-ChildItem signed -File -Recurse -Filter *.exe)
+            if ($files.Count -ne 1) { throw "Expected one signed client" }
+            $sig = Get-AuthenticodeSignature -LiteralPath $files[0].FullName
+            if ($sig.Status -ne 'Valid') { throw "Invalid client signature" }
+            Copy-Item -LiteralPath $files[0].FullName -Destination CBCC-Windows.exe
+          } elseif ($env:REQUIRED -eq 'true') { throw "Production signing required for Windows client" }
+          else { Copy-Item clients/src-tauri/target/release/bundle/nsis/*.exe CBCC-Windows.exe }
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
+        with:
+          name: CBCC-OS-windows-verified
+          path: CBCC-Windows.exe
           if-no-files-found: error
 
   publish:
@@ -83,10 +122,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: CBCC-OS-*
           path: packages
+      - run: bash packaging/scan-windows.sh packages/CBCC-OS-windows-verified/CBCC-Windows.exe
       - name: Publish the four preview clients together
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,7 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir public
-          cp packages/CBCC-OS-windows-latest-desktop/*.exe public/CBCC-Windows.exe
+          cp packages/CBCC-OS-windows-verified/CBCC-Windows.exe public/CBCC-Windows.exe
           cp packages/CBCC-OS-macos-latest-desktop/*.dmg public/CBCC-macOS.dmg
           cp packages/CBCC-OS-ubuntu-latest-android/*.apk public/CBCC-Android-debug.apk
           cp packages/CBCC-OS-macos-latest-ios/CBCC-simulator.zip public/CBCC-iOS-simulator.zip

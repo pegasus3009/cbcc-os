@@ -80,7 +80,7 @@ Name: "vi"; MessagesFile: "Vietnamese.isl"; InfoBeforeFile: "before-install.vi.t
 [CustomMessages]
 en.FreshTask=Start fresh if already installed (keep previous folder as backup, do not reuse accounts)
 en.DesktopIconTask=Put a CBCC OS icon on the Desktop
-en.AutostartTask=Start CBCC OS when I sign in to Windows
+en.AutostartTask=Start CBCC OS at Windows sign-in and restart it automatically after failure
 en.BrainsTask=Install the AI command-line tools from their vendors (Claude Code, Codex, Antigravity, Grok)
 en.LaunchNow=Open CBCC OS now
 en.StopApp=Stop CBCC OS
@@ -99,7 +99,7 @@ en.DataKept=CBCC OS was removed from this computer.%n%nYour brain (notes, memory
 #if FileExists(AddBackslash(SourcePath) + "Vietnamese.isl")
 vi.FreshTask=Cài mới nếu đã có CBCC OS (giữ bản cũ trong thư mục sao lưu, không dùng lại tài khoản)
 vi.DesktopIconTask=Đặt biểu tượng CBCC OS ra Desktop
-vi.AutostartTask=Tự chạy CBCC OS khi tôi đăng nhập Windows
+vi.AutostartTask=Tự chạy khi đăng nhập Windows và tự khởi động lại CBCC OS khi gặp lỗi
 vi.BrainsTask=Cài các công cụ AI dòng lệnh từ chính hãng (Claude Code, Codex, Antigravity, Grok)
 vi.LaunchNow=Mở CBCC OS ngay
 vi.StopApp=Tắt CBCC OS
@@ -120,9 +120,9 @@ vi.DataKept=Đã gỡ CBCC OS khỏi máy.%n%nBộ não của bạn (ghi chú, t
 [Tasks]
 Name: "fresh"; Description: "{cm:FreshTask}"; Flags: unchecked checkedonce; Check: HasPreviousInstall
 Name: "desktopicon"; Description: "{cm:DesktopIconTask}"
-; Both ticked by default, so a silent install (and the CI smoke test) installs what it always did.
-Name: "autostart"; Description: "{cm:AutostartTask}"
-Name: "brains"; Description: "{cm:BrainsTask}"
+; Require explicit consent for optional downloads and background tasks.
+Name: "autostart"; Description: "{cm:AutostartTask}"; Flags: unchecked checkedonce
+Name: "brains"; Description: "{cm:BrainsTask}"; Flags: unchecked checkedonce
 
 [Files]
 Source: "bootstrap.ps1"; DestDir: "{app}"; Flags: ignoreversion

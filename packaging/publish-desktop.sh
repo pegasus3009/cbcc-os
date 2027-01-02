@@ -85,6 +85,17 @@ if [ "$mode" = plan ]; then
   exit 0
 fi
 
+if [ "$replace_exe" = 1 ]; then
+  if [ "${REQUIRE_SIGNED:-false}" = true ] && [ "${SIGNED:-false}" != true ]; then
+    echo "A production signature is required" >&2
+    exit 1
+  fi
+  if [ "${PRODUCTION_SIGNPATH:-false}" = true ] && [ "${SIGNPATH_READY:-false}" != true ]; then
+    echo "Missing signed artifact, rerun signing" >&2
+    exit 1
+  fi
+fi
+
 notes="Desktop installers for CBCC OS. They install the newest Civi on first run.
 
 - Windows 10/11: CBCCOS-Setup.exe (built from ${exe_v})
@@ -99,7 +110,9 @@ fi
 
 gh release upload desktop "$dmg" --clobber
 if [ "$replace_exe" = 1 ]; then
+  (cd "$out" && sha256sum CBCCOS-Setup.exe > CBCCOS-Setup.exe.sha256)
   gh release upload desktop "$exe" --clobber
+  gh release upload desktop "$exe.sha256" --clobber
   # Last, and only after the .exe is up: a failed upload must not leave a fingerprint that
   # makes the next run keep the old file.
   printf '%s %s\n' "$want" "$v" > "$out/CBCCOS-Setup.inputs"
