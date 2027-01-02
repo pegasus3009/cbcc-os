@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File bootstrap.ps1 [-Dir <folder>] [-LogFile <path>]
 #
 # Steps: make sure Git exists (winget, else the official Git for Windows installer), clone
-# Civi into %USERPROFILE%\JavisOS (or reuse the clone already there), then hand over to
+# Civi into %USERPROFILE%\CBCCOS (or reuse the clone already there), then hand over to
 # install.ps1 -NoStart, which checks and installs Python, Node, the four CLI brains, the venv,
 # .env and the login auto-start. The setup wizard opens the app itself on its last page.
 #
@@ -13,7 +13,7 @@
 # A plain copy would install fine and then never update. A clone also means the .exe never
 # goes stale: whoever runs it gets the newest release.
 #
-# Why %USERPROFILE%\JavisOS and not Program Files: the brain (notes, memory, settings) lives
+# Why %USERPROFILE%\CBCCOS and not Program Files: the brain (notes, memory, settings) lives
 # inside that folder, so it has to be writable without admin rights, easy to find, and it must
 # survive an uninstall.
 #
@@ -31,6 +31,8 @@ param(
   [string]$Repo = "https://github.com/pegasus3009/cbcc-os.git",
   [string]$Branch = "main",
   [string]$LogFile = "",
+  [switch]$Fresh,
+  [switch]$Upgrade,
   [switch]$SkipCli,   # passed on to install.ps1: no third-party CLI installers (wizard task unticked)
   [switch]$NoAutostart,   # passed on to install.ps1: do not start with Windows (wizard task unticked)
   [switch]$NoPause    # never wait for Enter (CI); the wizard run waits so errors stay readable
@@ -156,25 +158,65 @@ Ok ((git --version) 2>&1)
 
 # ---------------------------------------------------------------- [B] ma nguon
 Step "B" "Tai Civi ve may"
-if (Test-Path (Join-Path $Dir ".git")) {
-  # Re-running the setup (repair, or after a failed step) must not touch an existing clone:
-  # it holds the user's brain, and updates go through the Update button.
-  Ok "Da co ban Civi o $Dir, giu nguyen (cap nhat bang nut Cap nhat trong app)"
-} else {
-  if ((Test-Path $Dir) -and (Get-ChildItem -Force $Dir | Select-Object -First 1)) {
-    Err "Thu muc $Dir da co file nhung khong phai ban Civi tai bang git."
-    Line "    Doi ten hoac chuyen thu muc do di cho khac, roi chay lai CBCCOS-Setup.exe."
-    Finish 1
+# A silent repair preserves the clone. Interactive setup explicitly chooses
+# a fast-forward upgrade or a fresh checkout with the previous folder kept.
+$env:GIT_TERMINAL_PROMPT = "0"
+try {
+  if ($Fresh -and $Upgrade) { throw "Chon mot kieu cai dat." }
+  if ($Fresh -and $env:JAVIS_STATE_DIR) { throw "JAVIS_STATE_DIR dang tro toi du lieu ngoai. Kiem tra lai truoc khi cai moi." }
+  $port = if ($env:JAVIS_PORT) { [int]$env:JAVIS_PORT } else { 7777 }
+  if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port) {
+    throw "Cong $port dang duoc su dung. Dung CBCC OS hoac ung dung dang dung cong nay truoc khi cai."
   }
-  # blob:none = every commit, file contents fetched only when needed. The updater merges and
-  # rolls back on this history, which a --depth clone can refuse to do.
-  Line "    Dang tai ma nguon Civi (1-2 phut)..."
-  git clone --filter=blob:none --branch $Branch $Repo $Dir
-  if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $Dir "install.ps1"))) {
-    Err "Khong tai duoc Civi tu $Repo (kiem tra mang Internet)."
-    Finish 1
+  $existing = Test-Path -LiteralPath (Join-Path $Dir ".git")
+  if ($existing -and -not $Fresh) {
+    if ($Upgrade) {
+      $origin = git -C $Dir remote get-url origin
+      $current = git -C $Dir branch --show-current
+      if ($origin -cne $Repo -or $current -cne $Branch) {
+        throw "Sai kho hoac nhanh. Kiem tra thu muc $Dir hoac chon cai moi."
+      }
+      $changes = git -C $Dir status --porcelain --untracked-files=no
+      if ($LASTEXITCODE -ne 0 -or $changes) { throw "Ma nguon da sua hoac khong doc duoc. Sao luu va kiem tra $Dir." }
+      git -C $Dir fetch --no-tags origin $Branch
+      if ($LASTEXITCODE -ne 0) { throw "Khong tai duoc ban moi." }
+      git -C $Dir merge-base --is-ancestor HEAD FETCH_HEAD
+      if ($LASTEXITCODE -ne 0) { throw "Lich su Git khac nhau. Khong ghi de ban tren may." }
+      git -C $Dir merge --ff-only --no-overwrite-ignore FETCH_HEAD
+      if ($LASTEXITCODE -ne 0) { throw "Khong the cap nhat an toan." }
+      Ok "Da cap nhat, giu nguyen du lieu va tai khoan."
+    } else {
+      Ok "Da co ban Civi o $Dir, giu nguyen (sua chua)"
+    }
+  } else {
+    $target = $Dir
+    if ($Fresh -and (Test-Path -LiteralPath $Dir)) {
+      if (-not (Test-Path -LiteralPath (Join-Path $Dir "install.ps1") -PathType Leaf)) {
+        throw "Khong nhan dien duoc ban cai o $Dir. Hay kiem tra thu muc."
+      }
+      $target = "$Dir-new-$([guid]::NewGuid())"
+    } elseif ((Test-Path -LiteralPath $Dir) -and (Get-ChildItem -Force -LiteralPath $Dir -ErrorAction Stop | Select-Object -First 1)) {
+      throw "Thu muc $Dir da co file nhung khong phai ban Civi tai bang git. Kiem tra truoc khi cai."
+    }
+    Line "    Dang tai ma nguon Civi (1-2 phut)..."
+    git clone --filter=blob:none --branch $Branch $Repo $target
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $target "install.ps1"))) {
+      throw "Khong tai duoc Civi tu $Repo (kiem tra mang Internet)."
+    }
+    if ($target -ne $Dir) {
+      $backup = "$Dir-backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
+      [IO.Directory]::Move($Dir, $backup)
+      Line "    Ban cu duoc giu tai $backup"
+      try { [IO.Directory]::Move($target, $Dir) }
+      catch { [IO.Directory]::Move($backup, $Dir); throw }
+    }
+    Ok "Da tai ve $Dir"
   }
-  Ok "Da tai ve $Dir"
+  $version = Get-Content -LiteralPath (Join-Path $Dir "VERSION") -TotalCount 1 -ErrorAction Stop
+  Ok "CBCC OS $version"
+} catch {
+  Err $_.Exception.Message
+  Finish 1
 }
 
 # ---------------------------------------------------------------- [C] cai dat

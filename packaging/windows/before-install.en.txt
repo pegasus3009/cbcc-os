@@ -1,15 +1,17 @@
 CBCC OS Setup: what this installer does
 
 CBCC OS is open source (MIT license):
-https://git.javisos.com/javis-os
+https://github.com/pegasus3009/cbcc-os
 
 CHANGES ON THIS COMPUTER
 
-1. Downloads the CBCC OS source code from GitHub into the folder "JavisOS" inside your user folder. Your notes, memory and settings are kept in that folder too.
+1. Downloads the CBCC OS source code from GitHub into the folder "CBCCOS" inside your user folder. Your notes, memory and settings are kept in that folder too.
+
+Stop CBCC OS and any older JavisOS running on the same port first. Setup updates an existing copy and keeps accounts by default. For a fresh start select Start fresh on the next page. The old folder is renamed to CBCCOS-backup-... and still contains private data. AI tools retain their own Windows user sign-ins.
 
 2. Installs Git, Python and Node.js if they are missing (through winget, or from git-scm.com, python.org and nodejs.org). Windows may ask for permission once.
 
-3. Installs the Python libraries Civi needs, inside the JavisOS folder.
+3. Installs the Python libraries Civi needs, inside the CBCCOS folder.
 
 4. If the option on the next page stays ticked: installs four AI command-line tools from their own vendors: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) and Grok Build (xAI). They are separate products with their own licenses and privacy policies. Civi also works without them, with an API key.
 
@@ -23,8 +25,8 @@ CBCC OS runs on your own computer. It has no tracking and sends no usage statist
 
 On its own, Civi only downloads public files from GitHub and PyPI to see whether an update exists, and keeps the AI command-line tools up to date through their vendors' own updaters.
 
-Full text: https://git.javisos.com/javis-os/blob/PRIVACY.md
+Full text: https://github.com/pegasus3009/cbcc-os/blob/main/PRIVACY.md
 
 REMOVING IT
 
-Windows Settings, Apps, "CBCC OS", Uninstall. Your JavisOS folder (notes, memory, settings) is kept until you delete it yourself. Git, Python and Node.js are separate programs: remove them from the same Apps list if you no longer need them.
+Windows Settings, Apps, "CBCC OS", Uninstall. Your CBCCOS folder (notes, memory, settings) is kept until you delete it yourself. Git, Python and Node.js are separate programs: remove them from the same Apps list if you no longer need them.

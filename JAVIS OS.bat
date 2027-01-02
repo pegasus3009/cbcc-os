@@ -41,11 +41,11 @@ if not %errorlevel%==0 goto :wait
 REM Uu tien cua so app (khong thanh dia chi). Edge co san tren moi Windows 10/11;
 REM khong thay thi thu Chrome; cung khong co thi mo trinh duyet mac dinh.
 set "EDGE=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
-if exist "%EDGE%" ( start "" "%EDGE%" --app=%URL% & goto :eof )
+if exist "%EDGE%" ( start "" "%EDGE%" --user-data-dir="%~dp0.cbcc-browser-msedge" --app=%URL% & goto :eof )
 set "EDGE=%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"
-if exist "%EDGE%" ( start "" "%EDGE%" --app=%URL% & goto :eof )
+if exist "%EDGE%" ( start "" "%EDGE%" --user-data-dir="%~dp0.cbcc-browser-msedge" --app=%URL% & goto :eof )
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
-if exist "%CHROME%" ( start "" "%CHROME%" --app=%URL% & goto :eof )
+if exist "%CHROME%" ( start "" "%CHROME%" --user-data-dir="%~dp0.cbcc-browser-chrome" --app=%URL% & goto :eof )
 set "CHROME=%LocalAppData%\Google\Chrome\Application\chrome.exe"
-if exist "%CHROME%" ( start "" "%CHROME%" --app=%URL% & goto :eof )
+if exist "%CHROME%" ( start "" "%CHROME%" --user-data-dir="%~dp0.cbcc-browser-chrome" --app=%URL% & goto :eof )
 start "" %URL%

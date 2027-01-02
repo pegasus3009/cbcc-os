@@ -34,7 +34,7 @@ AppId={{3B9E6C27-1F4A-4D8B-A2C5-7E0F9B1D4C63}
 AppName=CBCC OS
 AppVersion={#AppVersion}
 AppVerName=CBCC OS
-AppPublisher=CBCC OS (fork of CBCC OS by Nguyen Minh Quy)
+AppPublisher=CBCC OS (fork of Javis OS by Nguyen Minh Quy)
 AppPublisherURL=https://github.com/pegasus3009/cbcc-os
 AppSupportURL=https://github.com/pegasus3009/cbcc-os/issues
 DefaultDirName={localappdata}\Programs\CBCC OS
@@ -78,6 +78,7 @@ Name: "vi"; MessagesFile: "Vietnamese.isl"; InfoBeforeFile: "before-install.vi.t
 #endif
 
 [CustomMessages]
+en.FreshTask=Start fresh if already installed (keep previous folder as backup, do not reuse accounts)
 en.DesktopIconTask=Put a CBCC OS icon on the Desktop
 en.AutostartTask=Start CBCC OS when I sign in to Windows
 en.BrainsTask=Install the AI command-line tools from their vendors (Claude Code, Codex, Antigravity, Grok)
@@ -96,6 +97,7 @@ en.NotFinishedTitle=CBCC OS is not installed yet
 en.NotFinishedText=One install step did not finish. Run CBCCOS-Setup.exe again: steps already done are skipped.%n%nLog: %1
 en.DataKept=CBCC OS was removed from this computer.%n%nYour brain (notes, memory, settings) is kept in:%n%1%n%nDelete that folder by hand if you want everything gone.
 #if FileExists(AddBackslash(SourcePath) + "Vietnamese.isl")
+vi.FreshTask=Cài mới nếu đã có CBCC OS (giữ bản cũ trong thư mục sao lưu, không dùng lại tài khoản)
 vi.DesktopIconTask=Đặt biểu tượng CBCC OS ra Desktop
 vi.AutostartTask=Tự chạy CBCC OS khi tôi đăng nhập Windows
 vi.BrainsTask=Cài các công cụ AI dòng lệnh từ chính hãng (Claude Code, Codex, Antigravity, Grok)
@@ -116,6 +118,7 @@ vi.DataKept=Đã gỡ CBCC OS khỏi máy.%n%nBộ não của bạn (ghi chú, t
 #endif
 
 [Tasks]
+Name: "fresh"; Description: "{cm:FreshTask}"; Flags: unchecked checkedonce; Check: HasPreviousInstall
 Name: "desktopicon"; Description: "{cm:DesktopIconTask}"
 ; Both ticked by default, so a silent install (and the CI smoke test) installs what it always did.
 Name: "autostart"; Description: "{cm:AutostartTask}"
@@ -154,6 +157,11 @@ var
 function CodeDir(Param: String): String;
 begin
   Result := ExpandConstant('{%USERPROFILE}') + '\CBCCOS';
+end;
+
+function HasPreviousInstall: Boolean;
+begin
+  Result := FileExists(CodeDir('') + '\install.ps1') and not WizardSilent;
 end;
 
 function BootstrapOk: Boolean;
@@ -243,6 +251,13 @@ begin
     { -NoPause: nobody can press Enter in a hidden console. }
     args := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\bootstrap.ps1') +
             '" -Dir "' + CodeDir('') + '" -NoPause';
+    if not WizardSilent then
+    begin
+      if WizardIsTaskSelected('fresh') then
+        args := args + ' -Fresh'
+      else
+        args := args + ' -Upgrade';
+    end;
     { The two tasks the person may have unticked on the Tasks page. }
     if not WizardIsTaskSelected('autostart') then
       args := args + ' -NoAutostart';

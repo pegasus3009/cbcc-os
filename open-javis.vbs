@@ -51,7 +51,7 @@ Sub OpenWindow()
                 sh.ExpandEnvironmentStrings("%LocalAppData%") & "\Google\Chrome\Application\chrome.exe")
   For Each c In cands
     If fso.FileExists(c) Then
-      sh.Run """" & c & """ --app=" & url, 1, False
+      sh.Run """" & c & """ --user-data-dir=""" & root & "\.cbcc-browser-" & fso.GetBaseName(c) & """ --app=" & url, 1, False
       Exit Sub
     End If
   Next

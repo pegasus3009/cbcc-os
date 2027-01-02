@@ -32,3 +32,8 @@ if (target === "ios") {
   const storyboard = root + "Base.lproj/LaunchScreen.storyboard";
   writeFileSync(storyboard, readFileSync(storyboard,"utf8").replace("scaleAspectFill","scaleAspectFit"));
 }
+if (target === "desktop" && process.platform === "win32") {
+  const version = readFileSync("../VERSION", "utf8").trim();
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error("Invalid CBCC OS VERSION");
+  writeFileSync("src-tauri/tauri.windows.conf.json", JSON.stringify({version}) + "\n");
+}

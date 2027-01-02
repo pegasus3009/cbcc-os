@@ -19,6 +19,7 @@ async fn connect(window: WebviewWindow, address: String) -> Result<(), String> {
     let view = WebviewWindowBuilder::new(&app, "dashboard", WebviewUrl::External(url))
         .title(format!("CBCC OS · {address}"))
         .inner_size(1200., 800.)
+        .incognito(cfg!(target_os = "windows"))
         .on_navigation(move |next| next.origin() == origin)
         .build()
         .map_err(|e| e.to_string())?;
