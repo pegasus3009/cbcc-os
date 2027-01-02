@@ -5177,6 +5177,7 @@
   "macc.personal_wait": "Đang chờ quản trị viên cấp không gian",
   "macc.personal_request": "Yêu cầu không gian cá nhân",
   "macc.personal_help": "Máy chủ riêng có tài khoản chủ và kết nối AI riêng. Dữ liệu dùng chung không tự chuyển sang.",
+  "macc.zalo_private": "Cấu hình Zalo Bot riêng",
   "macc.role": "Thành viên",
   "macc.status": "Kênh đã gắn",
   "macc.linked": "Đã gắn",

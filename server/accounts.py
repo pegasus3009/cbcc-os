@@ -117,6 +117,7 @@ def _load() -> tuple:
         if not user_id or user_id == identity.OWNER_ID or user_id in out:
             continue
         out[user_id] = {
+            **({"member_bot": rec["member_bot"]} if isinstance(rec.get("member_bot"), dict) else {}),
             **({"workspace": rec["workspace"]} if isinstance(rec.get("workspace"), dict) else {}),
             **({"civi": rec["civi"]} if "civi" in rec else {}),
             "id": user_id,
@@ -457,3 +458,15 @@ def update_workspace(user_id, action, host=""):
         records[uid] = {**rec, "workspace": new}
         _write(records)
         return new
+
+
+def member_bot(user_id):
+    return dict(_all().get(identity.clean_user_id(user_id), {}).get("member_bot") or {})
+
+
+def save_member_bot(user_id, bot):
+    def edit(rec):
+        if "civi" not in rec or rec["status"] != ACTIVE:
+            raise AccountError("unknown")
+        rec["member_bot"] = dict(bot)
+    _change(user_id, edit)

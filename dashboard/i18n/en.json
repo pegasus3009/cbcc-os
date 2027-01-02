@@ -5177,6 +5177,7 @@
   "macc.personal_wait": "Waiting for administrator approval",
   "macc.personal_request": "Request a personal workspace",
   "macc.personal_help": "A separate server has its own owner and AI connections. Shared data is not copied.",
+  "macc.zalo_private": "Configure personal Zalo Bot",
   "macc.role": "Member",
   "macc.status": "Linked channels",
   "macc.linked": "Linked",

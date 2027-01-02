@@ -29,6 +29,8 @@ def allowed(question):
         return True  # Only routes explicitly classified member by route_access.json.
     if grant.get("role") not in ("read", "write") or not grant.get("brain"):
         return False
+    if kind == "channel":
+        return grant.get("shared_channels") is True and question.get("channel") in ("telegram", "zalo")
     if kind == "socket":
         return question.get("path") == "/ws"
     if kind in ("brain", "brain_write"):
@@ -93,7 +95,10 @@ def manage(request, response, payload):
                 role, brain = payload.get("role", "none"), payload.get("brain", "")
                 if not ((role == "none" and not brain) or (role in ("read", "write") and brain in brains)):
                     raise accounts.AccountError("bad_grant")
-                grant = dict(role=role, brain=brain)
+                old = accounts.civi_grant(uid) or {}
+                grant = dict(role=role, brain=brain,
+                             bots=payload.get("bots", "yes" if old.get("bots", True) else "no") == "yes",
+                             shared_channels=payload.get("shared", "yes" if old.get("shared_channels") else "no") == "yes")
                 if action == "create":
                     accounts.create_civi(uid, payload.get("name"), password, grant)
                 else:
@@ -106,6 +111,9 @@ def manage(request, response, payload):
                 workspace = accounts.update_workspace(uid, action, host)
             elif action in ("lock", "unlock"):
                 accounts.set_status(uid, accounts.LOCKED if action == "lock" else accounts.ACTIVE)
+                if action == "unlock":
+                    import main
+                    main.member_zalo.changed(uid, main._member_channel_turn)
             elif action == "password":
                 accounts.set_password(uid, password)
             else:
@@ -116,7 +124,8 @@ def manage(request, response, payload):
     for item in accounts.listed():
         grant = accounts.civi_grant(item["id"])
         if grant is not None:
-            users.append({**item, "workspace": accounts.workspace(item["id"]), "role": grant.get("role"), "brain": grant.get("brain")})
+            users.append({**item, "workspace": accounts.workspace(item["id"]),
+                          "bots": grant.get("bots", True), "shared": grant.get("shared_channels", False), "role": grant.get("role"), "brain": grant.get("brain")})
     result = {"users": users, "brains": brains}
     if action == "prepare":
         result["compose"] = deployment(host, workspace["project"])

@@ -224,6 +224,7 @@ import write_path_runtime    # Phase 9: write có xác nhận, idempotency và r
 from telegram_bot import TelegramBot, parse_chat_ids as tg_parse_ids
 import telegram_bot
 import telegram_reply_buttons   # tap buttons under the owner's Telegram messages (#2184)
+import member_zalo
 import zalo_bot   # kênh Zalo Bot của chủ (API chính thức) - cùng khế ước với TelegramBot
 import owner_channels   # owner's control channels on Slack and WhatsApp (0.71.0)
 import whatsapp_bot     # WhatsApp transport + webhook router (0.71.0)
@@ -21283,6 +21284,7 @@ async def _start_scheduler():
         print(f"[telegram start] {e}", file=__import__('sys').stderr)
     try:
         restart_zalo_bot()   # bật bot Zalo nếu đã cấu hình
+        member_zalo.start(_member_channel_turn)
     except Exception as e:
         print(f"[zalo start] {e}", file=__import__('sys').stderr)
     for _oc in owner_channels.ALL:
@@ -24838,6 +24840,7 @@ def _member_account_closed(user_id) -> None:
 
 
 accounts.on_closed(_member_account_closed)
+accounts.on_closed(lambda uid: member_zalo.changed(uid, _member_channel_turn))
 
 
 async def _member_send(user_id, obj) -> None:
@@ -25576,6 +25579,12 @@ async def me_channel_link(request: Request):
             "Chủ máy dùng danh sách cho phép ở trang Kênh, không cần mã.",
             "The owner uses the allow list on the Channels page, no code needed.")}, status_code=400)
     body = await _small_json(request)
+    if body and "personal_zalo" in body:
+        if (request.headers.get("x-civi-bot") != "1" or
+                cfgmod.session_user(request.cookies.get("javis_session", "")) != who.user_id):
+            return JSONResponse({"ok": False}, status_code=403)
+        reply = await member_zalo.configure(who.user_id, body, _member_channel_turn)
+        return JSONResponse(reply, headers={"Cache-Control": "no-store"}, status_code=200 if reply["ok"] else 400)
     channel = str((body or {}).get("channel") or "").strip().lower()
     if channel not in channel_links.CHANNELS:
         return JSONResponse({"ok": False, "error": localefmt.chu("Kênh phải là telegram hoặc zalo.",
@@ -25605,7 +25614,8 @@ async def me_channel_links(request: Request):
     who = identity.of(request)
     if who.is_owner or not who.known:
         return {"links": [], "channels": {}}
-    return {"links": await asyncio.to_thread(channel_links.links, who.user_id),
+    return {"personal_zalo": member_zalo.status(who.user_id) if accounts.civi_grant(who.user_id) is not None else None,
+            "links": await asyncio.to_thread(channel_links.links, who.user_id),
             "channels": await asyncio.to_thread(_member_channels, who.user_id)}
 
 
@@ -35150,18 +35160,21 @@ async def _member_channel_answer(user_id, channel, chat, text) -> str:
         return member_chat.failed()
 
 
-async def _member_channel_turn(user_id, channel, chat, text) -> str:
+async def _member_channel_turn(user_id, channel, chat, text, *, private_bot=None) -> str:
     principal = identity.user(user_id)
     uid = principal.user_id
     if not (access.account_open(uid) and access.allowed(principal, access.route_class(access.SOCKET, "/ws"),
                                                          kind="socket", method=access.SOCKET, path="/ws")):
         return member_chat.closed()
-    if not await asyncio.to_thread(access.channel_allowed, uid, channel):
+    if private_bot is not None:
+        if not private_bot.current() or private_bot.uid != uid or private_bot.record.get("chat") != chat:
+            return member_chat.closed()
+    elif not await asyncio.to_thread(access.channel_allowed, uid, channel):
         return localefmt.chu("Tài khoản của bạn chưa được bật dùng Javis qua kênh này. Nhờ chủ máy bật giúp.",
                              "Your account is not switched on for Javis on this channel. Ask the owner to turn it on.")
     raw = _raw_chat(channel, chat)
     store = await asyncio.to_thread(get_store)
-    sid = await asyncio.to_thread(channel_links.session_of, channel, raw)
+    sid = private_bot.session if private_bot else await asyncio.to_thread(channel_links.session_of, channel, raw)
     row = await asyncio.to_thread(store.get_session, sid) if sid else None
     if row and await asyncio.to_thread(store.session_user, sid) != uid:
         row = None
@@ -35182,7 +35195,10 @@ async def _member_channel_turn(user_id, channel, chat, text) -> str:
     else:
         conv_sid = await asyncio.to_thread(store.create_session, brain=_brain_key(root), engine=prov, model=api_model,
                                            user_id=uid)
-        await asyncio.to_thread(channel_links.set_session, channel, raw, uid, conv_sid)
+        if private_bot:
+            private_bot.session = conv_sid
+        else:
+            await asyncio.to_thread(channel_links.set_session, channel, raw, uid, conv_sid)
     if conv_sid in _MEMBER_RUNNING or sum(1 for e in _MEMBER_RUNNING.values()
                                           if e["user"] == uid) >= member_chat.MAX_RUNNING:
         return member_chat.busy()
