@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Zalo Bot riêng · CBCC OS</title>
+<style>
+*{box-sizing:border-box}body{margin:6vh auto;padding:0 18px;max-width:620px;background:#f3f6fa;color:#19324e;font:16px/1.55 system-ui}
+main{background:white;border-radius:18px;padding:24px;border:1px solid #dce3ea;margin:18px auto}
+a,h1{color:#1159b7}h1{font-size:25px;margin:0}p{color:#435976}
+button,input{padding:12px;border-radius:10px;font:inherit;border:1px solid #bccde0}
+input{display:block;width:100%;-webkit-text-security:disc;margin-top:5px}
+button{cursor:pointer;color:#1159b7;background:white;margin:10px 0 0}button[type=submit]{background:#1159b7;color:white}
+#remove{color:#9c271f}output{display:block;background:#eaf3ff;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+code{font-size:22px}#error{color:#912610}
+</style>
+<a href="/">← CBCC OS</a>
+<main>
+<h1>Zalo Bot riêng</h1>
+<p>Chat bằng văn bản với Civi qua bot của bạn. Bot chỉ trả lời cuộc trò chuyện riêng đã ghép và dùng quyền Brain của bạn.</p>
+<output id="state">Đang kiểm tra…</output>
+<section id="pair" hidden>
+<p>Gửi đúng mã dưới đây trong chat riêng với bot trong 5 phút. Không chia sẻ mã.</p>
+<code></code>
+</section>
+<form hidden autocomplete="off">
+<p>Tạo bot riêng qua Zalo Bot Manager. Dùng token của bot chưa gắn webhook hoặc ứng dụng khác. Thay token sẽ ngắt bot hiện tại.</p>
+<label>Token Zalo Bot<input type="text" data-secret required autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="512"></label>
+<button type="submit">Kết nối và lấy mã</button>
+</form>
+<button id="retry" hidden>Lấy mã mới</button>
+<button id="remove" hidden>Ngắt kết nối</button>
+<button id="reload">Kiểm tra lại</button>
+<div role="alert" id="error"></div>
+</main>
+<script type="module">
+const $ = s => document.querySelector(s)
+let busy = false
+async function update(action) {
+  if (busy) return
+  busy = true
+  $("main").inert = true
+  $("#error").textContent = ""
+  try {
+    const payload = {personal_zalo:action}
+    if (action === "connect") payload.token = $("input").value.trim()
+    $("input").value = ""
+    const res = action ? await fetch("/me/channel-link", {method:"POST",headers:{"Content-Type":"application/json","X-Civi-Bot":"1"},body:JSON.stringify(payload)}) :
+      await fetch("/me/channel-links",{cache:"no-store"})
+    const data = await res.json()
+    if (!res.ok || data.ok === false) throw Error()
+    const bot = action ? data : data.personal_zalo
+    const masked = CSS.supports("-webkit-text-security","disc")
+    $("form").hidden = !bot?.allowed || !masked
+    $("#remove").hidden = !bot?.configured
+    $("#retry").hidden = !bot?.allowed || !bot.configured || bot.paired
+    $("#pair").hidden = !bot?.code
+    $("code").textContent = bot?.code || ""
+    $("#state").textContent = !bot ? "Hãy đăng nhập bằng tài khoản thành viên Civi." :
+      !bot.allowed ? "Cần được cấp Brain và quyền bot riêng. Hãy liên hệ chủ máy." :
+      !bot.configured ? "Chưa kết nối" : (bot.name || "Zalo Bot") + " · " +
+      (!bot.paired && bot.status === "off" ? "Mã hết hạn. Hãy lấy mã mới." : ["error","off","stopped"].includes(bot.status) ? "Kiểm tra token hoặc webhook" : bot.paired ? "Đã ghép nối" : "Chờ ghép nối")
+    if (!masked) $("#error").textContent = "Hãy dùng trình duyệt hỗ trợ che token để kết nối."
+  } catch {
+    $("#error").textContent = "Không thực hiện được. Kiểm tra đăng nhập, token và bảo đảm bot chưa được sử dụng."
+  } finally {
+    busy = false
+    $("main").inert = false
+  }
+}
+$("form").onsubmit = e => { e.preventDefault(); update("connect") }
+$("#remove").onclick = () => { if (confirm("Ngắt bot riêng và xóa token đã lưu?")) update("remove") }
+$("#retry").onclick = () => update("retry")
+$("#reload").onclick = () => update()
+update()
+</script>
+</html>

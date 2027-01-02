@@ -161,6 +161,8 @@
     page.innerHTML =
       '<section class="ma-card ma-prof"><span class="ma-av">' + esc((name || "?").charAt(0).toUpperCase()) + "</span>" +
       "<div><b>" + esc(name) + '</b><span class="ma-muted">' + esc(t("macc.role")) + "</span></div></section>" +
+      (personal ? '<section class="ma-card"><a class="ma-line" href="/static/member-zalo.html" target="_blank" rel="noopener">' +
+        esc(t("macc.zalo_private")) + '</a></section>' : "") +
       (personal ? '<section class="ma-card">' + (personal.url ?
         '<a target="_blank" rel="noopener noreferrer" href="' + esc(personal.url) + '">' + esc(t("macc.personal_open")) + '</a>' :
         personal.pending ? esc(t("macc.personal_wait")) :
