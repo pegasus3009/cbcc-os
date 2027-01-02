@@ -51,6 +51,11 @@ async function loadClients() {
     statusLine.textContent = statusLine.dataset.label + " " + tag.slice(8).replace("-", ".") +
       " · " + new Date(release.published_at).toLocaleDateString("vi-VN");
     for (const row of rows) {
+      if (row.id === "mac" && release.body?.includes("macOS Universal (Intel + Apple Silicon)")) {
+        const info = row.querySelector("small");
+        info.textContent = release.body.includes("macOS Universal (Intel + Apple Silicon), Developer ID.")
+          ? info.dataset.signed : info.dataset.preview;
+      }
       const link = row.querySelector("a[hidden]");
       link.href = base + "/download/" + tag + "/" + row.dataset.file;
       link.hidden = false;

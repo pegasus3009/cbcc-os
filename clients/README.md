@@ -16,10 +16,28 @@ Workflow `CBCC OS clients` chạy khi thay đổi mã ứng dụng vào main ho�
 
 Từ thư mục clients với Node 22, chạy `npm ci` và `npm test`. Mỗi nền tảng dùng một trong các cách sau.
 
-- Windows hoặc macOS có Rust và công cụ xây dựng Tauri 2. Chạy `npm run prepare:app -- desktop` rồi `npm run tauri -- build --bundles nsis` trên Windows hoặc `npm run tauri -- build --bundles dmg` trên macOS.
+- Windows hoặc macOS có Rust và công cụ xây dựng Tauri 2. Chạy `npm run prepare:app -- desktop` rồi `npm run tauri -- build --bundles nsis` trên Windows hoặc làm theo hướng dẫn macOS bên dưới.
 - Android có JDK 21 và Android SDK 36. Chạy `npm run prepare:app -- android`, vào android rồi chạy `./gradlew assembleDebug`. APK nằm trong app/build/outputs/apk/debug. Khóa debug có thể thay đổi giữa các máy dựng.
 - iOS trên macOS có Xcode. Chạy `npm run prepare:app -- ios` rồi `npx cap open ios`. Chọn máy giả lập. Cài trên thiết bị thật cần thiết lập ký trong Xcode.
 
 Các thư mục android, ios và biểu tượng được tạo lại từ mã nguồn. Đưa tùy chỉnh vào prepare.mjs. Mã ứng dụng dự kiến là vn.fineai.cbccos, cần xác nhận trước khi đăng ký phát hành.
 
-Trước khi phát hành, thử đăng nhập, tải tệp, mở lại phiên, đổi máy chủ, đăng xuất và mất mạng trên từng hệ điều hành. Bản thử chưa có ký phân phối, tự cập nhật ứng dụng, thông báo đẩy gốc hoặc đăng nhập sinh trắc học.
+Trước khi phát hành, thử đăng nhập, tải tệp, mở lại phiên, đổi máy chủ, đăng xuất và mất mạng trên từng hệ điều hành. Bản thử chưa có tự cập nhật ứng dụng, thông báo đẩy gốc hoặc đăng nhập sinh trắc học.
+
+## macOS Universal
+
+Trên Mac có Xcode, sau khi chuẩn bị ứng dụng desktop, dựng bản ký thử nghiệm trong thư mục clients.
+
+```sh
+rustup target add x86_64-apple-darwin aarch64-apple-darwin
+APPLE_SIGNING_IDENTITY=- npm run tauri -- build --bundles dmg --target universal-apple-darwin
+bash verify-macos.sh
+```
+
+Bản ký thử nghiệm có thể bị Gatekeeper chặn khi tải từ Internet. Để ký phân phối, cấu hình [Developer ID và xác thực Apple theo hướng dẫn Tauri](https://v2.tauri.app/distribute/sign/macos/) trong GitHub Actions Secrets của kho.
+
+- `APPLE_CERTIFICATE` chứa chứng chỉ Developer ID Application và khóa riêng dạng p12 mã hóa Base64. `APPLE_CERTIFICATE_PASSWORD` là mật khẩu tệp.
+- `APPLE_SIGNING_IDENTITY` là tên đầy đủ của danh tính ký Developer ID Application.
+- `APPLE_ID`, `APPLE_PASSWORD` (mật khẩu dành riêng cho ứng dụng) và `APPLE_TEAM_ID` dùng cho dịch vụ xác thực Apple.
+
+Đặt biến kho `CBCC_MAC_SIGNED=true` rồi chạy CBCC OS clients trên main. Khi bật tùy chọn này, thiếu thông tin ký hoặc kiểm tra chữ ký, vé xác thực hay Gatekeeper thất bại đều dừng phát hành. Thử mở ứng dụng từ Applications trên cả hai dòng Mac sau khi tải DMG qua trình duyệt.
