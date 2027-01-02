@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.775.0] - 2027-01-02
+### Added
+- **Account** supports two personal Zalo QR sessions and two separate Zalo bots per member. Adding the second keeps the first intact.
+
 ## [0.774.0] - 2027-01-02
 ### Added
 - **Account** lets members with a brain pair a personal Zalo Bot using a token and a confirmation code. Owners can disable this or enable private chat links to shared Telegram and Zalo bots.
