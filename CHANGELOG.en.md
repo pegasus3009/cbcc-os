@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.775.2] - 2027-01-02
+### Fixed
+- Windows startup and AI tools are opt-in on fresh installations. Release workflows scan Windows installers and publish SHA-256 checksums.
+
 ## [0.775.1] - 2027-01-02
 ### Fixed
 - Windows Setup updates existing installations. Start fresh keeps the previous folder as a backup and starts with separate data. The Windows client uses a private session.
