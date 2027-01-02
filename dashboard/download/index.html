@@ -15,14 +15,35 @@
 <main>
 <section class="hero">
 <div>
-<h1>Tải ứng dụng CBCC OS</h1>
-<p>Kết nối với máy chủ của đơn vị để làm việc cùng Civi trên máy tính và điện thoại.</p>
-<a class="primary" id="pick" href="#platforms">Chọn thiết bị</a>
+<h1>Chọn cách dùng CBCC OS</h1>
+<p>Làm việc trực tuyến từ mọi thiết bị hoặc tự quản lý dữ liệu và kết nối AI trên máy riêng.</p>
+<a class="primary" href="#online">Dùng trực tuyến</a>
+<a class="primary secondary" href="#local">Cài độc lập</a>
 </div>
 <figure><img src="/static/download/qr.svg" width="142" height="142" alt="Mã QR mở cbcc.fineai.vn/download"><figcaption>Quét để mở trên điện thoại</figcaption></figure>
 </section>
+<div class="modes">
+<section id="online">
+<small>01 / Trình duyệt và điện thoại</small>
+<h2>Dùng trực tuyến</h2>
+<p>Đăng nhập bằng tài khoản của đơn vị. Nếu chưa có tài khoản, liên hệ quản trị viên để được cấp.</p>
+<p>Muốn tự quản lý AI, Zalo và dữ liệu? Vào <strong>Tài khoản → Yêu cầu không gian cá nhân</strong>. Khi được cấp, mở đường dẫn riêng và dùng mã kích hoạt do quản trị viên gửi.</p>
+<a class="file" href="/">Đăng nhập ↗</a>
+<a id="pick" href="#platforms">Ứng dụng kết nối</a>
+</section>
+<section id="local">
+<small>02 / Máy tính cá nhân</small>
+<h2>Cài đặt độc lập</h2>
+<p>Bạn là chủ hệ thống trên máy của mình. Dữ liệu, mô hình AI và các tài khoản kết nối được thiết lập riêng.</p>
+<p>Sau khi cài, mở <code>http://localhost:7777</code>, tạo tài khoản chủ, chọn AI và cài gói cơ bản từ Civi Store.</p>
+<a class="file" href="https://github.com/pegasus3009/cbcc-os/releases/download/desktop/CBCCOS-Setup.exe">Windows · EXE</a>
+<a class="file" href="https://github.com/pegasus3009/cbcc-os/releases/download/desktop/JavisOS-macOS.dmg">macOS · DMG</a>
+<details><summary>Thông tin bộ cài</summary><p>Bản Mac độc lập còn tên JavisOS. Nếu macOS chặn, hãy dùng bản web. Tránh cài chung với Javis OS đang dùng cổng 7777.</p><a href="https://github.com/pegasus3009/cbcc-os/blob/main/CBCC.md">Hướng dẫn cài đặt ↗</a></details>
+</section>
+</div>
 <section id="platforms">
-<h2>Chọn bản cài đặt</h2>
+<h2>Ứng dụng kết nối máy chủ</h2>
+<p>Các ứng dụng dưới đây cần địa chỉ máy chủ. Quyền sử dụng theo tài khoản đăng nhập.</p>
 <p id="status" data-label="Bản thử nghiệm" data-empty="Chưa có bộ cài công khai. Bạn có thể dùng bản web trong lúc chờ." data-error="Chưa đọc được danh sách bản tải. Hãy mở GitHub ở cuối trang hoặc dùng bản web." role="status">Đang tìm bản thử nghiệm mới nhất…</p>
 <div id="list">
 <article id="windows" data-guide="Hướng dẫn cho Windows" data-cta="Tải cho Windows" data-file="CBCC-Windows.exe">

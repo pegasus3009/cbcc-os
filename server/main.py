@@ -25216,7 +25216,8 @@ async def me_prefs(request: Request):
     rec = await asyncio.to_thread(accounts.get, who.user_id) if who.known else None
     # `name`: the account's shown name, for the head of its own Account page (D6 screen, 2026-12-17).
     # `ui_langs` (2026-12-17): the dashboard languages the account may pick, the same list as the owner's pickers.
-    return {"owner": False, "prefs": await asyncio.to_thread(user_prefs.get, who.user_id),
+    return {"owner": False, "personal": civi_users.personal(who.user_id),
+            "prefs": await asyncio.to_thread(user_prefs.get, who.user_id),
             "name": str((rec or {}).get("name") or who.user_id), "ui_langs": _ui_lang_choices()}
 
 
@@ -25241,6 +25242,11 @@ async def me_prefs_set(request: Request):
         patch = json.loads(raw or b"{}") if raw is not None else None
         if patch is None:
             raise user_prefs.PrefsError("too large")
+        if patch == {"request_personal": True}:
+            if cfgmod.session_user(request.cookies.get("javis_session", "")) != who.user_id:
+                return JSONResponse({"ok": False}, status_code=403)
+            await asyncio.to_thread(accounts.update_workspace, who.user_id, "request")
+            return {"ok": True, "personal": civi_users.personal(who.user_id)}
         changes = user_prefs.clean(patch)
     except (ValueError, UnicodeDecodeError) as e:
         return JSONResponse({"ok": False, "error": str(e)[:200]}, status_code=400)

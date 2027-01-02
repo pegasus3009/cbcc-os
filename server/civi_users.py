@@ -1,4 +1,5 @@
 """Owner administration for accounts using the built-in, scoped member dashboard."""
+import re
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -36,6 +37,39 @@ def allowed(question):
     return False
 
 
+def personal(user_id):
+    info = accounts.workspace(user_id)
+    if info is None:
+        return None
+    if info.get("state") == "active":
+        return {"url": "https://" + info["host"]}
+    return {"pending": bool(info)}
+
+
+def deployment(host, project):
+    """Docker Compose for a dedicated VM with a public DNS name and ports 80/443."""
+    volumes = {"state": "/data", "brains": "/brains", "claude": "/home/javis/.claude",
+               "codex": "/home/javis/.codex"}
+    return {
+        "name": project,
+        "services": {
+            "civi": {
+                "image": "ghcr.io/pegasus3009/cbcc-os:latest",
+                "restart": "unless-stopped",
+                "environment": {"JAVIS_REQUIRE_LOGIN": "1", "JAVIS_REQUIRE_SETUP_CODE": "1"},
+                "volumes": [f"{name}:{path}" for name, path in volumes.items()],
+            },
+            "https": {
+                "image": "caddy:2-alpine", "restart": "unless-stopped",
+                "ports": ["80:80", "443:443"],
+                "command": ["caddy", "reverse-proxy", "--from", host, "--to", "civi:7777"],
+                "volumes": ["certs:/data", "proxy:/config"],
+            },
+        },
+        "volumes": {name: {} for name in [*volumes, "certs", "proxy"]},
+    }
+
+
 def manage(request, response, payload):
     if (request.headers.get("x-civi-users") != "1" or not config.auth_enabled()
             or config.session_user(request.cookies.get("javis_session", "")) != identity.OWNER_ID):
@@ -64,6 +98,12 @@ def manage(request, response, payload):
                     accounts.create_civi(uid, payload.get("name"), password, grant)
                 else:
                     accounts.set_civi_grant(uid, grant)
+            elif action in ("prepare", "publish", "unlink"):
+                host = payload.get("host", "").strip().lower()
+                if action != "unlink" and (len(host) > 253 or host == request.url.hostname or
+                        not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host)):
+                    raise accounts.AccountError("bad_host")
+                workspace = accounts.update_workspace(uid, action, host)
             elif action in ("lock", "unlock"):
                 accounts.set_status(uid, accounts.LOCKED if action == "lock" else accounts.ACTIVE)
             elif action == "password":
@@ -76,5 +116,8 @@ def manage(request, response, payload):
     for item in accounts.listed():
         grant = accounts.civi_grant(item["id"])
         if grant is not None:
-            users.append({**item, "role": grant.get("role"), "brain": grant.get("brain")})
-    return {"users": users, "brains": brains}
+            users.append({**item, "workspace": accounts.workspace(item["id"]), "role": grant.get("role"), "brain": grant.get("brain")})
+    result = {"users": users, "brains": brains}
+    if action == "prepare":
+        result["compose"] = deployment(host, workspace["project"])
+    return result

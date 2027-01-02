@@ -60,6 +60,7 @@
   function loc() { try { return root.JavisI18n.locale(); } catch (e) { return undefined; } }
   function toast(msg, bad) { try { if (root.JavisToast) root.JavisToast(msg, bad); } catch (e) {} }
 
+  var personal = null;
   var rows = [];              // [{id, html(), onClick(el)}] from other features (D7)
   var page = null, data = { links: [], channels: {} }, name = "", codes = {}, busy = {}, errs = {}, askAll = false;
   var ticker = 0, poller = 0;
@@ -160,6 +161,11 @@
     page.innerHTML =
       '<section class="ma-card ma-prof"><span class="ma-av">' + esc((name || "?").charAt(0).toUpperCase()) + "</span>" +
       "<div><b>" + esc(name) + '</b><span class="ma-muted">' + esc(t("macc.role")) + "</span></div></section>" +
+      (personal ? '<section class="ma-card">' + (personal.url ?
+        '<a target="_blank" rel="noopener noreferrer" href="' + esc(personal.url) + '">' + esc(t("macc.personal_open")) + '</a>' :
+        personal.pending ? esc(t("macc.personal_wait")) :
+        '<button type="button" class="ma-line" data-personal>' + esc(t("macc.personal_request")) + '</button>') +
+        '<p class="ma-muted">' + esc(t("macc.personal_help")) + '</p></section>' : "") +
       (rows.length ? '<section class="ma-card ma-lines">' + rows.map(function (r) {
         return '<button type="button" class="ma-line" data-row="' + esc(r.id) + '">' + r.html() + "</button>";
       }).join("") + "</section>" : "") +
@@ -231,6 +237,18 @@
   }
 
   function onClick(e) {
+    var request = e.target.closest("button[data-personal]");
+    if (request && !request.disabled) {
+      request.disabled = true;
+      return post("/me/prefs", {request_personal:true}).then(function (r) {
+        if (!r.ok || !r.data.personal) {
+          request.disabled = false;
+          return toast(t("macc.net_err"), true);
+        }
+        personal = r.data.personal;
+        draw();
+      });
+    }
     var b = e.target.closest("button[data-get], button[data-copy], button[data-cancel], button[data-unlink], button[data-all], button[data-row]");
     if (!b || !page.contains(b) || b.disabled) return;
     if (b.dataset.get) return getCode(b.dataset.get);
@@ -261,6 +279,7 @@
     el.appendChild(page);
     page.addEventListener("click", onClick);
     var me = await getJson("/me/prefs");
+    personal = me.data && me.data.personal;
     name = (me.data && me.data.name) || (root.JavisAccount && root.JavisAccount.user()) || "";
     await loadLinks();
     draw();
