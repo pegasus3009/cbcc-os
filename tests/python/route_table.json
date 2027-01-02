@@ -9703,6 +9703,16 @@
  {
   "order": 974,
   "type": "APIRoute",
+  "path": "/download",
+  "name": "download_clients",
+  "methods": [
+   "GET"
+  ],
+  "trong": null
+ },
+ {
+  "order": 975,
+  "type": "APIRoute",
   "path": "/batch",
   "name": "batch_reads",
   "methods": [

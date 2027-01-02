@@ -1956,11 +1956,6 @@ def _page_member(request) -> bool:
     return who.known and not who.is_owner
 
 
-@app.get("/download", include_in_schema=False)
-async def download_clients():
-    return FileResponse(DASHBOARD_PATH / "download/index.html", headers={"Cache-Control": "no-cache"})
-
-
 @app.get("/")
 async def root(request: Request = None):
     html = (DASHBOARD_PATH / "index.html").read_text(encoding="utf-8")
@@ -42539,6 +42534,11 @@ import civi_lab  # noqa: E402
 async def civi_workspace(job: civi_lab.Job, request: Request, response: civi_lab.Response):
     civi_lab.owner(request, response)
     return await civi_lab.run(job, _reply_policy_sandbox_engine, _brain_root)
+
+
+@app.get("/download", include_in_schema=False)
+async def download_clients():
+    return FileResponse(DASHBOARD_PATH / "download/index.html", headers={"Cache-Control": "no-cache"})
 
 
 # Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one

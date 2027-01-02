@@ -100,6 +100,7 @@
 "GET /domain/auto": "public",
 "GET /domain/status": "owner",
 "GET /domain/whoami": "public",
+"GET /download": "public",
 "GET /export": "owner",
 "GET /ext/{slug}": "plugin",
 "GET /ext/{slug}/{rest:path}": "plugin",
