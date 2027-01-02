@@ -22,6 +22,8 @@ import time
 import uuid
 
 import mcp_store
+import accounts as members
+import child_env
 import localefmt
 import winproc
 from config import STATE_DIR
@@ -43,7 +45,7 @@ _CLI_PACKAGE = "https://git.javisos.com/javis-zalo/archive/v1.16.0.tar.gz"  # tr
 def _sweep():
     now = time.time()
     for sid in [k for k, v in _sessions.items() if now - v["ts"] > _SESS_TTL]:
-        cancel(sid)
+        cancel(sid, member=_sessions.get(sid, {}).get("member"))
         _sessions.pop(sid, None)
 
 
@@ -272,6 +274,26 @@ def _renew(sess, conn, own_ids):
 def _finish_ok(sess, obj):
     own = {str(obj.get(k)).strip() for k in ("ownId", "own_id") if str(obj.get(k) or "").strip()}
     own |= account_ids(sess["home"])
+    if own and any(members.member_qr(row["id"], n).get("own") in own
+                   for row in members.listed() for n in (1, 2)):
+        _fail(sess, "duplicate")
+        return
+    if sess.get("member"):
+        import member_zalo
+        uid, slot, created = sess["member"]
+        if len(own) != 1 or not member_zalo.enabled(uid) or _same_account(own, sess["home"]):
+            _fail(sess, "refused")
+            return
+        account = next(iter(own))
+        label = str(obj.get("displayName") or obj.get("name") or _registry(sess["home"]).get(account) or "Zalo")[:60]
+        try:
+            members.save_member_qr(uid, slot, created, {"own": account, "name": label,
+                                                       "folder": os.path.basename(sess["home"])})
+        except (ValueError, OSError):
+            _fail(sess, "refused")
+            return
+        sess.update(state="done", qr="", label=label)
+        return
     target = None
     if sess.get("target"):
         # "Reconnect" on a Zalo card: this sign-in renews that connection instead of adding one.
@@ -471,7 +493,7 @@ def _watchdog(sid):
         cancel(sid, keep=True)
 
 
-def start(label=None, conn_id=None):
+def start(label=None, conn_id=None, *, member=None):
     """Bắt đầu 1 phiên đăng nhập QR. Trả {ok, sid} hoặc {ok:False, error}.
 
     `conn_id`: a saved Zalo connection to sign in again ("Reconnect" on its card). The scan then renews that
@@ -485,6 +507,8 @@ def start(label=None, conn_id=None):
         return {"ok": False, "error": localefmt.chu("Không tìm thấy kết nối Zalo này", "This Zalo connection was not found")}
     with _lock:
         for other_sid, other in list(_sessions.items()):
+            if other.get("member") != member:
+                continue
             if other.get("state") in ("starting", "qr") and other["proc"].poll() is None:
                 if (label or "").strip():
                     other["label"] = label.strip()
@@ -500,8 +524,10 @@ def start(label=None, conn_id=None):
     # Kèm sid: 2 tài khoản đặt CÙNG tên gợi nhớ vẫn phải 2 home riêng (account active của
     # zalo-agent-cli là toàn cục theo home - trùng home = tài khoản sau đè tài khoản trước).
     home = str(STATE_DIR / "connector-home" / f"zalo-{slug}-{sid[:6]}")
-    os.makedirs(home, exist_ok=True)
-    env = dict(os.environ)
+    if member:
+        home = str(STATE_DIR / "member-zalo" / uuid.uuid4().hex)
+    os.makedirs(home, mode=0o700, exist_ok=not member)
+    env = child_env.for_mcp() if member else dict(os.environ)
     env["HOME"] = home
     env["USERPROFILE"] = home
     kwargs = {}
@@ -518,7 +544,7 @@ def start(label=None, conn_id=None):
     except OSError as e:
         shutil.rmtree(home, ignore_errors=True)
         return {"ok": False, "error": localefmt.chu(f"Không chạy được npx: {e}", f"Could not run npx: {e}")}
-    sess = {"state": "starting", "qr": "", "label": (label or "").strip(), "target": conn_id,
+    sess = {"member": member, "state": "starting", "qr": "", "label": (label or "").strip(), "target": conn_id,
             "conn_id": "", "error": "", "proc": proc, "home": home, "ts": time.time()}
     with _lock:
         _sessions[sid] = sess
@@ -529,7 +555,7 @@ def start(label=None, conn_id=None):
 
 def status(sid):
     sess = _sessions.get(sid)
-    if not sess:
+    if not sess or sess.get("member"):
         return {"state": "error", "error": localefmt.chu("Phiên đăng nhập không tồn tại (hết hạn?)",
                                                        "The sign-in session does not exist (expired?)")}
     return {"state": sess["state"], "qr": sess.get("qr", ""), "label": sess.get("label", ""),
@@ -537,9 +563,9 @@ def status(sid):
             "renewed": bool(sess.get("renewed"))}
 
 
-def cancel(sid, keep=False):
+def cancel(sid, keep=False, *, member=None):
     sess = _sessions.get(sid)
-    if not sess:
+    if not sess or (not keep and sess.get("member") != member):
         return {"ok": True}
     if not keep:
         _fail(sess, localefmt.chu("Đã huỷ", "Cancelled"))
@@ -553,3 +579,44 @@ def cancel(sid, keep=False):
     except Exception:
         pass
     return {"ok": True}
+
+
+def drop_member_home(row):
+    folder = row.get("folder", "")
+    if len(folder) == 32 and all(c in "0123456789abcdef" for c in folder):
+        shutil.rmtree(STATE_DIR / "member-zalo" / folder, ignore_errors=True)
+
+
+def member_action(uid, body):
+    """Resolve pending sessions from the authenticated account, never a client-supplied SID."""
+    import member_zalo
+    slot = body.get("slot")
+    action = body.get("member_qr")
+    if type(slot) is not int or slot not in (1, 2) or action not in ("start", "status", "remove", "cancel"):
+        return {"ok": False}
+    with _lock:
+        user = members.get(uid)
+        if not user or not members.usable(uid) or members.civi_grant(uid) is None:
+            return {"ok": False}
+        key = (uid, slot, user["created"])
+        row = members.member_qr(uid, slot)
+        sid = next((k for k, s in reversed(list(_sessions.items())) if s.get("member") == key), None)
+        sess = _sessions.get(sid, {})
+        pending = sess.get("state") in ("starting", "qr")
+        if action in ("remove", "cancel"):
+            if pending:
+                cancel(sid, member=key)
+            if row and action == "remove":
+                members.save_member_qr(uid, slot, key[2], {})
+                drop_member_home(row)
+            return {"ok": True, "state": "empty"}
+        if not member_zalo.enabled(uid):
+            return {"ok": True, "state": "disabled", "connected": bool(row)}
+        if row:
+            return {"ok": True, "state": "done", "name": row["name"]}
+        if action == "start" and not pending:
+            result = start(member=key)
+            return {"ok": bool(result.get("ok")), "state": "starting"}
+        if pending:
+            return {"ok": True, "state": sess["state"], "qr": sess.get("qr", "")}
+        return {"ok": True, "state": "error" if sess.get("state") == "error" else "empty"}
