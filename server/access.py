@@ -121,13 +121,18 @@ def set_loader(fn: Optional[Callable[[], None]]) -> None:
     _loader = fn
 
 
-def _current_provider() -> Optional[Callable[[dict], bool]]:
+def _current_provider(user_id="") -> Optional[Callable[[dict], bool]]:
     """The provider, after making sure the plugins that could install one have been loaded.
 
     Plugins load lazily, so right after a start or a pack update the slot is empty although a provider is installed:
     an empty slot read too early would answer "paused" to a correct sign-in. Loading also drops a provider whose
     plugin is no longer loaded (turned off, removed, refused). A load already running on this thread (a plugin's
     `register` asking a question) is not started again; the slot is read as it is."""
+    if user_id:
+        import accounts
+        if accounts.civi_grant(user_id) is not None:
+            from civi_users import allowed
+            return allowed
     fn = _loader
     if fn is not None and not getattr(_loading, "busy", False):
         _loading.busy = True
@@ -153,7 +158,7 @@ def account_open(user_id) -> bool:
         user_id = identity.clean_user_id(user_id)
         if user_id == identity.OWNER_ID:
             return True
-        if not user_id or _current_provider() is None:
+        if not user_id or _current_provider(user_id) is None:
             return False
         import accounts
         return accounts.usable(user_id)
@@ -176,7 +181,7 @@ def allowed(principal, need: str, /, **about) -> bool:
             return True
         if need not in (ADMIN, MEMBER, PLUGIN):       # "owner", or a class this version does not know
             return False
-        ask = _current_provider()
+        ask = _current_provider(principal.user_id)
         if ask is None:
             return False
         question = {"version": QUESTION_VERSION, "user_id": principal.user_id, "via": principal.via, "need": need}
@@ -204,7 +209,7 @@ def connection_level(user_id, connection_id, /, **about) -> str:
             return ""
         # The provider is looked up once for all three levels (the hub asks this for every call and every listed
         # connection), and the same checks as `account_open` and `allowed` are made against it.
-        ask = _current_provider()
+        ask = _current_provider(principal.user_id)
         if ask is None:
             return ""
         import accounts
@@ -235,7 +240,7 @@ def brain_allowed(user_id, brain, /, **about) -> bool:
         brain = str(brain or "")
         if not principal.known or not brain:
             return False
-        ask = _current_provider()
+        ask = _current_provider(principal.user_id)
         if ask is None:
             return False
         import accounts
@@ -266,7 +271,7 @@ def brain_writable(user_id, brain, /, **about) -> bool:
         brain = str(brain or "")
         if not principal.known or not brain:
             return False
-        ask = _current_provider()
+        ask = _current_provider(principal.user_id)
         if ask is None:
             return False
         import accounts
@@ -298,7 +303,7 @@ def channel_allowed(user_id, channel, /, **about) -> bool:
         channel = str(channel or "")
         if not principal.known or not channel:
             return False
-        ask = _current_provider()
+        ask = _current_provider(principal.user_id)
         if ask is None:
             return False
         import accounts
@@ -327,7 +332,7 @@ def model_allowed(user_id, provider, model, /, **about) -> bool:
         provider = str(provider or "")
         if not principal.known or not provider:
             return False
-        ask = _current_provider()
+        ask = _current_provider(principal.user_id)
         if ask is None:
             return False
         import accounts
@@ -357,7 +362,7 @@ def engine_allowed(user_id, engine, /, **about) -> bool:
         engine = str(engine or "")
         if not principal.known or not engine:
             return False
-        ask = _current_provider()
+        ask = _current_provider(principal.user_id)
         if ask is None:
             return False
         import accounts

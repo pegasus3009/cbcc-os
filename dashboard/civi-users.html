@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản trị người dùng · CBCC OS</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:24px 16px;background:#f3f6fa;color:#18304c;font:16px/1.5 system-ui}
+a{color:#1455ae}h1{font-size:clamp(24px,4vw,34px);margin-bottom:0}h2{font-size:19px;margin:0 0 12px;overflow-wrap:anywhere}
+section,article{background:white;border:1px solid #dce3ea;border-radius:16px;padding:20px;margin:16px 0}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}label{flex:1 1 200px;min-width:0}
+input,select,button{border:1px solid #b7c6d8;border-radius:8px;padding:10px;font:inherit;background:white;color:inherit}
+input,select{display:block;width:100%;margin-top:4px}button{cursor:pointer;color:#165292}button[type=submit]{color:white;background:#1159b7}
+article>button{margin-top:14px}summary{cursor:pointer;margin:14px 0;color:#165292}
+output{display:block;position:sticky;top:0;background:#e0edff;padding:12px;border-radius:8px}output:empty{display:none}
+p{color:#455d76}button:disabled{opacity:.6}
+</style>
+<a href="/">← CBCC OS</a>
+<h1>Quản trị người dùng</h1>
+<p>Chỉ chủ máy có quyền quản trị. Thành viên dùng mô hình mặc định của máy chủ. Chọn riêng Brain dành cho nội dung được phép chia sẻ.</p>
+<output role="status"></output>
+<main hidden>
+<section>
+<h2>Tạo tài khoản</h2>
+<form id="create" autocomplete="off">
+<label>Tài khoản<input name="id" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="vd. lan_phong1"></label>
+<label>Họ tên<input name="name" maxlength="80" required></label>
+<label>Mật khẩu<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="12 đến 128 ký tự" required></label>
+<button type="submit">Tạo tài khoản</button>
+</form>
+<p>Tài khoản mới chưa được truy cập Brain. Cấp quyền bên dưới để bắt đầu trò chuyện. Đổi quyền, đặt lại mật khẩu hoặc khóa sẽ đăng xuất tài khoản.</p>
+</section>
+<h2>Thành viên Civi (<span id="count"></span>)</h2>
+<div id="list"></div>
+</main>
+<template>
+<article>
+<h2></h2>
+<form>
+<label>Quyền trên Brain<select name="role"><option value="none">Chưa cấp quyền</option><option value="read">Chỉ đọc</option><option value="write">Đọc và ghi</option></select></label>
+<label>Brain<select name="brain"><option value="">Chọn Brain</option></select></label>
+<button type="submit">Lưu quyền</button>
+</form>
+<button type="button"></button>
+<details><summary>Đặt lại mật khẩu</summary>
+<form><label>Mật khẩu mới<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+<button type="submit">Đổi mật khẩu</button></form>
+</details>
+</article>
+</template>
+<script type="module">
+const $ = selector => document.querySelector(selector)
+const messages = {taken:"Tài khoản đã tồn tại.", bad_id:"Tên tài khoản không hợp lệ.", weak_password:"Mật khẩu cần từ 12 đến 128 ký tự.", bad_grant:"Hãy chọn Brain hợp lệ.", unknown:"Tài khoản không còn tồn tại."}
+function render({users, brains}) {
+  $("main").hidden = false
+  $("#count").textContent = users.length
+  $("#list").replaceChildren()
+  for (const user of users) {
+    const card = $("template").content.firstElementChild.cloneNode(true)
+    const locked = user.status === "locked"
+    card.querySelector("h2").textContent = user.name + " (@" + user.id + ") · " + (locked ? "Đã khóa" : "Hoạt động")
+    const [grant, reset] = card.querySelectorAll("form")
+    const {role,brain} = grant.elements
+    for (const name of brains) brain.add(new Option(name,name))
+    role.value = user.role
+    brain.value = brains.includes(user.brain) ? user.brain : ""
+    role.onchange = () => {
+      brain.disabled = role.value === "none"
+      brain.required = !brain.disabled
+    }
+    role.onchange()
+    grant.onsubmit = e => submit(e,"grant",user.id)
+    reset.onsubmit = e => submit(e,"password",user.id)
+    const toggle = card.querySelector("button[type=button]")
+    toggle.textContent = locked ? "Mở khóa" : "Khóa tài khoản"
+    toggle.onclick = () => {
+      if (confirm(toggle.textContent + " @" + user.id + "?")) send({action:locked?"unlock":"lock",id:user.id})
+    }
+    $("#list").append(card)
+  }
+}
+function submit(event,action,id) {
+  event.preventDefault()
+  send({action,id,...Object.fromEntries(new FormData(event.target))})
+}
+async function send(body) {
+  const status = $("output")
+  $("main").inert = true
+  status.textContent = "Đang xử lý…"
+  try {
+    const res = await fetch("/civi-users",{method:"POST",headers:{"Content-Type":"application/json","X-Civi-Users":"1"},body:JSON.stringify(body)})
+    if ([401,403].includes(res.status)) {
+      $("main").hidden = true
+      status.textContent = "Hãy đăng nhập bằng tài khoản chủ máy đã đặt mật khẩu."
+      return
+    }
+    const data = await res.json()
+    if (!res.ok) {
+      status.textContent = messages[data.detail] || "Không lưu được thay đổi. Hãy tải lại trang."
+      return
+    }
+    render(data)
+    if (body.action === "create") $("#create").reset()
+    status.textContent = body.action === "list" ? "" : "Đã cập nhật @" + body.id
+  } catch {
+    status.textContent = "Không xác nhận được kết quả. Hãy tải lại trang."
+  } finally {
+    $("main").inert = false
+  }
+}
+$("#create").onsubmit = e => submit(e,"create")
+send({action:"list"})
+</script>
+</html>

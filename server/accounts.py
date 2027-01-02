@@ -117,6 +117,7 @@ def _load() -> tuple:
         if not user_id or user_id == identity.OWNER_ID or user_id in out:
             continue
         out[user_id] = {
+            **({"civi": rec["civi"]} if "civi" in rec else {}),
             "id": user_id,
             "name": str(rec.get("name") or "")[:_NAME_MAX],
             "status": rec.get("status") if rec.get("status") in STATUSES else LOCKED,
@@ -211,7 +212,7 @@ def _checked_password(password) -> str:
     return password
 
 
-def create(user_id, name="", password="") -> dict:
+def create(user_id, name="", password="", *, civi=None) -> dict:
     """Add an account. With no password it exists but cannot sign in until `set_password`."""
     with _lock:
         clean = identity.clean_user_id(user_id)
@@ -225,6 +226,8 @@ def create(user_id, name="", password="") -> dict:
             raise AccountError("taken")
         rec = {"id": clean, "name": str(name or "").strip()[:_NAME_MAX] or clean, "status": ACTIVE,
                "password_hash": "", "salt": "", "created": time.time(), "password_changed": 0.0}
+        if civi is not None:
+            rec["civi"] = dict(civi)
         if str(password or ""):
             rec["password_hash"], rec["salt"] = cfgmod.hash_password(_checked_password(password))
             rec["password_changed"] = rec["created"]
@@ -262,6 +265,8 @@ def set_password(user_id, password) -> dict:
 
     out = _change(user_id, edit)
     cfgmod.drop_user_sessions(out["id"])
+    if civi_grant(out["id"]) is not None:
+        _closed(out["id"])
     return out
 
 
@@ -391,3 +396,19 @@ def sign_in(name, password) -> str:
         h, _ = cfgmod.hash_password(cand, salt)
         ok = (known and secrets.compare_digest(h, stored)) or ok
     return rec["id"] if known and ok and rec["status"] == ACTIVE else ""
+
+
+def civi_grant(user_id):
+    """None identifies accounts managed by an external permission provider."""
+    value = _all().get(identity.clean_user_id(user_id), {}).get("civi", False)
+    return dict(value) if isinstance(value, dict) else (None if value is False else {})
+
+
+def set_civi_grant(user_id, grant):
+    def edit(rec):
+        if "civi" not in rec:
+            raise AccountError("unknown")
+        rec["civi"] = dict(grant)
+    result = _change(user_id, edit)
+    cfgmod.drop_user_sessions(result["id"])
+    _closed(result["id"])
