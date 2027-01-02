@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.774.0] - 2027-01-02
+### Thêm mới
+- **Tài khoản** cho phép thành viên có Brain ghép một Zalo Bot riêng bằng token và mã xác nhận. Chủ máy có thể tắt quyền này hoặc cho phép ghép chat với bot chung Zalo và Telegram.
+
 ## [0.773.0] - 2027-01-02
 ### Thêm mới
 - **Tài khoản** cho phép yêu cầu không gian riêng. Chủ máy tải cấu hình Docker Compose cho VPS riêng và cấp đường dẫn HTTPS sau khi triển khai.
