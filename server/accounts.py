@@ -117,6 +117,8 @@ def _load() -> tuple:
         if not user_id or user_id == identity.OWNER_ID or user_id in out:
             continue
         out[user_id] = {
+            **({"zalo_qr": rec["zalo_qr"]} if isinstance(rec.get("zalo_qr"), dict) else {}),
+            **({"member_bot2": rec["member_bot2"]} if isinstance(rec.get("member_bot2"), dict) else {}),
             **({"member_bot": rec["member_bot"]} if isinstance(rec.get("member_bot"), dict) else {}),
             **({"workspace": rec["workspace"]} if isinstance(rec.get("workspace"), dict) else {}),
             **({"civi": rec["civi"]} if "civi" in rec else {}),
@@ -370,8 +372,13 @@ def remove(user_id) -> bool:
         clean = identity.clean_user_id(user_id)
         if clean not in records:
             return False
+        homes = records[clean].get("zalo_qr", {})
         del records[clean]
         _write(records)
+    if homes:
+        import zalo_login
+        for row in homes.values():
+            zalo_login.drop_member_home(row)
     cfgmod.drop_user_sessions(clean)
     cfgmod.revoke_user_tokens(clean)
     try:
@@ -460,13 +467,31 @@ def update_workspace(user_id, action, host=""):
         return new
 
 
-def member_bot(user_id):
-    return dict(_all().get(identity.clean_user_id(user_id), {}).get("member_bot") or {})
+def member_bot(user_id, slot=1):
+    return dict(_all().get(identity.clean_user_id(user_id), {}).get("member_bot2" if slot == 2 else "member_bot") or {})
 
 
-def save_member_bot(user_id, bot):
+def save_member_bot(user_id, bot, slot=1):
     def edit(rec):
         if "civi" not in rec or rec["status"] != ACTIVE:
             raise AccountError("unknown")
-        rec["member_bot"] = dict(bot)
+        rec["member_bot2" if slot == 2 else "member_bot"] = dict(bot)
     _change(user_id, edit)
+
+
+def member_qr(uid, slot):
+    return dict(_all().get(uid, {}).get("zalo_qr", {}).get(str(slot), {}))
+
+
+def save_member_qr(uid, slot, created, row):
+    def edit(rec):
+        if rec["created"] != created or "civi" not in rec or rec["status"] != ACTIVE:
+            raise AccountError("unknown")
+        links = rec.setdefault("zalo_qr", {})
+        if row:
+            if str(slot) in links:
+                raise AccountError("taken")
+            links[str(slot)] = row
+        else:
+            links.pop(str(slot), None)
+    _change(uid, edit)

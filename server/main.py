@@ -25579,11 +25579,14 @@ async def me_channel_link(request: Request):
             "Chủ máy dùng danh sách cho phép ở trang Kênh, không cần mã.",
             "The owner uses the allow list on the Channels page, no code needed.")}, status_code=400)
     body = await _small_json(request)
-    if body and "personal_zalo" in body:
+    if body and ("personal_zalo" in body or "member_qr" in body):
         if (request.headers.get("x-civi-bot") != "1" or
                 cfgmod.session_user(request.cookies.get("javis_session", "")) != who.user_id):
             return JSONResponse({"ok": False}, status_code=403)
-        reply = await member_zalo.configure(who.user_id, body, _member_channel_turn)
+        if "member_qr" in body:
+            reply = await asyncio.to_thread(zalo_login.member_action, who.user_id, body)
+        else:
+            reply = await member_zalo.configure(who.user_id, body, _member_channel_turn)
         return JSONResponse(reply, headers={"Cache-Control": "no-store"}, status_code=200 if reply["ok"] else 400)
     channel = str((body or {}).get("channel") or "").strip().lower()
     if channel not in channel_links.CHANNELS:
@@ -25614,7 +25617,8 @@ async def me_channel_links(request: Request):
     who = identity.of(request)
     if who.is_owner or not who.known:
         return {"links": [], "channels": {}}
-    return {"personal_zalo": member_zalo.status(who.user_id) if accounts.civi_grant(who.user_id) is not None else None,
+    return {"personal_zalo2": member_zalo.status(who.user_id, 2) if accounts.civi_grant(who.user_id) is not None else None,
+            "personal_zalo": member_zalo.status(who.user_id) if accounts.civi_grant(who.user_id) is not None else None,
             "links": await asyncio.to_thread(channel_links.links, who.user_id),
             "channels": await asyncio.to_thread(_member_channels, who.user_id)}
 

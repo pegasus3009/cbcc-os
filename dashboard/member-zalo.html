@@ -3,28 +3,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Zalo Bot riêng · CBCC OS</title>
+<title>Zalo riêng · CBCC OS</title>
 <style>
 *{box-sizing:border-box}body{margin:6vh auto;padding:0 18px;max-width:620px;background:#f3f6fa;color:#19324e;font:16px/1.55 system-ui}
 main{background:white;border-radius:18px;padding:24px;border:1px solid #dce3ea;margin:18px auto}
 a,h1{color:#1159b7}h1{font-size:25px;margin:0}p{color:#435976}
-button,input{padding:12px;border-radius:10px;font:inherit;border:1px solid #bccde0}
+button,input,select{padding:12px;border-radius:10px;font:inherit;border:1px solid #bccde0}
 input{display:block;width:100%;-webkit-text-security:disc;margin-top:5px}
 button{cursor:pointer;color:#1159b7;background:white;margin:10px 0 0}button[type=submit]{background:#1159b7;color:white}
 #remove{color:#9c271f}output{display:block;background:#eaf3ff;border-radius:12px;padding:14px;overflow-wrap:anywhere}
 code{font-size:22px}#error{color:#912610}
+.account{border-bottom:1px solid #dce3ea;padding:12px 0;overflow-wrap:anywhere}
+.account img{display:block;width:min(100%,280px);margin:auto}
+.account img[hidden]{display:none}
+h2{font-size:19px}
 </style>
 <a href="/">← CBCC OS</a>
 <main>
-<h1>Zalo Bot riêng</h1>
+<h1>Zalo riêng</h1>
+<h2>Tài khoản Zalo cá nhân</h2>
+<p>Mở Zalo trên điện thoại, quét mã và xác nhận đúng tài khoản. Mỗi vị trí lưu một phiên riêng trên máy chủ. Kết nối này chưa cấp cho AI quyền đọc hoặc gửi tin.</p>
+<div id="accounts"></div>
+<h2>Zalo Bot bằng token</h2>
 <p>Chat bằng văn bản với Civi qua bot của bạn. Bot chỉ trả lời cuộc trò chuyện riêng đã ghép và dùng quyền Brain của bạn.</p>
+<label>Chọn kết nối <select id="slot"><option value="1">Zalo Bot 1</option><option value="2">Zalo Bot 2</option></select></label>
 <output id="state">Đang kiểm tra…</output>
 <section id="pair" hidden>
 <p>Gửi đúng mã dưới đây trong chat riêng với bot trong 5 phút. Không chia sẻ mã.</p>
 <code></code>
 </section>
 <form hidden autocomplete="off">
-<p>Tạo bot riêng qua Zalo Bot Manager. Dùng token của bot chưa gắn webhook hoặc ứng dụng khác. Thay token sẽ ngắt bot hiện tại.</p>
+<p>Tạo bot riêng qua Zalo Bot Manager. Dùng token của bot chưa gắn webhook hoặc ứng dụng khác. Thay token chỉ ngắt bot đang chọn.</p>
 <label>Token Zalo Bot<input type="text" data-secret required autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="512"></label>
 <button type="submit">Kết nối và lấy mã</button>
 </form>
@@ -35,6 +44,50 @@ code{font-size:22px}#error{color:#912610}
 </main>
 <script type="module">
 const $ = s => document.querySelector(s)
+for (const slot of [1,2]) {
+  const card = document.createElement("section")
+  card.className = "account"
+  card.innerHTML = "<strong></strong><img hidden alt='Mã QR đăng nhập Zalo'><button></button>"
+  $("#accounts").append(card)
+  const [label,img,button] = card.children
+  const title = "Zalo cá nhân " + slot
+  let timer, sequence = 0
+  async function qr(action) {
+    clearTimeout(timer)
+    const id = ++sequence
+    if (action !== "status") button.disabled = true
+    try {
+      const res = await fetch("/me/channel-link", {method:"POST", headers:{"Content-Type":"application/json","X-Civi-Bot":"1"},
+        body:JSON.stringify({member_qr:action,slot})})
+      const info = await res.json()
+      if (id !== sequence) return
+      if (!res.ok || !info.ok) throw Error()
+      const pending = ["starting","qr"].includes(info.state)
+      const connected = info.state === "done" || info.connected
+      const labels = {starting:"Đang tạo mã…",qr:"Chờ quét",disabled:"Chưa được cấp quyền",done:info.name,
+        error:"Mã hết hạn hoặc tài khoản đã được dùng",empty:"Chưa kết nối"}
+      label.textContent = title + " · " + labels[info.state]
+      img.hidden = info.state !== "qr" || !info.qr?.startsWith("data:image/png;base64,")
+      if (!img.hidden) img.src = info.qr
+      else img.removeAttribute("src")
+      button.hidden = info.state === "disabled" && !connected
+      button.textContent = connected ? "Ngắt kết nối" : pending ? "Hủy" : "Kết nối bằng QR"
+      button.onclick = () => {
+        if (!connected || confirm("Xóa phiên " + title + " trên máy chủ?")) qr(connected ? "remove" : pending ? "cancel" : "start")
+      }
+      if (pending) timer = setTimeout(() => qr("status"), 1800)
+    } catch {
+      if (id !== sequence) return
+      img.hidden = true
+      label.textContent = title + " · Không đọc được trạng thái"
+      button.textContent = "Kiểm tra lại"
+      button.onclick = () => qr("status")
+    } finally {
+      if (id === sequence) button.disabled = false
+    }
+  }
+  qr("status")
+}
 let busy = false
 async function update(action) {
   if (busy) return
@@ -42,14 +95,15 @@ async function update(action) {
   $("main").inert = true
   $("#error").textContent = ""
   try {
-    const payload = {personal_zalo:action}
+    const slot = Number($("#slot").value)
+    const payload = {personal_zalo:action,slot}
     if (action === "connect") payload.token = $("input").value.trim()
     $("input").value = ""
     const res = action ? await fetch("/me/channel-link", {method:"POST",headers:{"Content-Type":"application/json","X-Civi-Bot":"1"},body:JSON.stringify(payload)}) :
       await fetch("/me/channel-links",{cache:"no-store"})
     const data = await res.json()
     if (!res.ok || data.ok === false) throw Error()
-    const bot = action ? data : data.personal_zalo
+    const bot = action ? data : slot === 2 ? data.personal_zalo2 : data.personal_zalo
     const masked = CSS.supports("-webkit-text-security","disc")
     $("form").hidden = !bot?.allowed || !masked
     $("#remove").hidden = !bot?.configured
@@ -69,7 +123,13 @@ async function update(action) {
   }
 }
 $("form").onsubmit = e => { e.preventDefault(); update("connect") }
-$("#remove").onclick = () => { if (confirm("Ngắt bot riêng và xóa token đã lưu?")) update("remove") }
+$("#slot").onchange = () => {
+  $("#pair").hidden = $("form").hidden = $("#retry").hidden = $("#remove").hidden = true
+  $("code").textContent = ""
+  $("#state").textContent = "Đang kiểm tra…"
+  update()
+}
+$("#remove").onclick = () => { if (confirm("Ngắt Zalo Bot " + $("#slot").value + " và xóa token đã lưu?")) update("remove") }
 $("#retry").onclick = () => update("retry")
 $("#reload").onclick = () => update()
 update()

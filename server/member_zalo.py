@@ -21,17 +21,22 @@ def enabled(uid):
                 and grant.get("bots", True) is True)
 
 
-def reserved(token, uid):
+def key(uid, slot):
+    return uid if slot == 1 else (uid, slot)
+
+
+def reserved(token, uid, slot):
     if token == (config.read_settings().get("zalo_bot") or {}).get("token"):
         return True
     if any(channel_accounts.get_token(row["id"]) == token for row in channel_accounts.list_accounts("zalo")):
         return True
-    return any(row["id"] != uid and secrets_store.decrypt(accounts.member_bot(row["id"]).get("secret")) == token
-               for row in accounts.listed())
+    return any((row["id"], n) != (uid, slot) and secrets_store.decrypt(accounts.member_bot(row["id"], n).get("secret")) == token
+               for row in accounts.listed() for n in (1, 2))
 
 
 class PrivateBot(ZaloBot):
-    def __init__(self, uid, token, record, answer):
+    def __init__(self, uid, token, record, answer, slot=1):
+        self.slot, self.key = slot, key(uid, slot)
         super().__init__(token, "", None, download_ok_fn=lambda *_: False)
         self.uid, self.record, self.answer = uid, record, answer
         self.session = ""
@@ -39,8 +44,8 @@ class PrivateBot(ZaloBot):
         self.deadline = time.monotonic() + 300
 
     def expire(self):
-        if self.code and _live.get(self.uid) is self:
-            _live.pop(self.uid)
+        if self.code and _live.get(self.key) is self:
+            _live.pop(self.key)
             self.stop()
 
     async def _loop(self):
@@ -71,7 +76,7 @@ class PrivateBot(ZaloBot):
         return ""
 
     def current(self):
-        return _live.get(self.uid) is self and enabled(self.uid) and accounts.member_bot(self.uid) == self.record
+        return _live.get(self.key) is self and enabled(self.uid) and accounts.member_bot(self.uid, self.slot) == self.record
 
     async def _dispatch(self, client, chat, text, meta):
         if meta.get("chat_type") != "private" or not chat or not self.current():
@@ -80,7 +85,7 @@ class PrivateBot(ZaloBot):
             if time.monotonic() >= self.deadline or not secrets.compare_digest(text.strip().encode(), self.code.encode()):
                 return
             paired = dict(self.record, chat=chat)
-            accounts.save_member_bot(self.uid, paired)
+            accounts.save_member_bot(self.uid, paired, self.slot)
             self.record, self.code = paired, ""
             await self._send(client, chat, "Đã ghép nối Zalo Bot với tài khoản Civi của bạn.")
         elif chat == self.record.get("chat"):
@@ -89,17 +94,21 @@ class PrivateBot(ZaloBot):
                 await self._send(client, chat, result)
 
 
-def refresh(uid, answer, pairing=False):
-    old = _live.pop(uid, None)
+def refresh(uid, answer, slot=None, pairing=False):
+    if slot is None:
+        for n in (1, 2):
+            refresh(uid, answer, n)
+        return
+    old = _live.pop(key(uid, slot), None)
     if old:
         old.stop()
-    record = accounts.member_bot(uid)
+    record = accounts.member_bot(uid, slot)
     if not record or not enabled(uid) or (not record.get("chat") and not pairing):
         return
     token = secrets_store.decrypt(record.get("secret"))
-    if not token or reserved(token, uid):
+    if not token or reserved(token, uid, slot):
         return
-    bot = _live[uid] = PrivateBot(uid, token, record, answer)
+    bot = _live[key(uid, slot)] = PrivateBot(uid, token, record, answer, slot)
     bot.start()
 
 
@@ -115,9 +124,9 @@ def changed(uid, answer):
         _loop.call_soon_threadsafe(refresh, uid, answer)
 
 
-def status(uid):
-    bot = _live.get(uid)
-    record = accounts.member_bot(uid)
+def status(uid, slot=1):
+    bot = _live.get(key(uid, slot))
+    record = accounts.member_bot(uid, slot)
     return {"allowed": enabled(uid), "configured": bool(record), "paired": bool(record.get("chat")),
             "name": record.get("name", ""), "status": bot.status if bot else "off"}
 
@@ -125,27 +134,30 @@ def status(uid):
 async def configure(uid, body, answer):
     if accounts.civi_grant(uid) is None or not accounts.usable(uid):
         return {"ok": False}
+    slot = body.get("slot", 1)
+    if type(slot) is not int or slot not in (1, 2):
+        return {"ok": False}
     action = body.get("personal_zalo")
     if action == "remove":
-        accounts.save_member_bot(uid, {})
+        accounts.save_member_bot(uid, {}, slot)
     elif action == "connect" and enabled(uid):
         token = str(body.get("token") or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9_.:-]{12,512}", token):
             return {"ok": False}
-        before = accounts.member_bot(uid)
+        before = accounts.member_bot(uid, slot)
         probe = PrivateBot(uid, token, {}, answer)
         async with httpx.AsyncClient(timeout=12) as client:
             if not await probe._hoi_danh_tinh(client, lan=1):
                 return {"ok": False}
-        if not enabled(uid) or before != accounts.member_bot(uid) or reserved(token, uid):
+        if not enabled(uid) or before != accounts.member_bot(uid, slot) or reserved(token, uid, slot):
             return {"ok": False}
         try:
             secret = secrets_store.encrypt_required(token)
         except RuntimeError:
             return {"ok": False}
-        accounts.save_member_bot(uid, {"secret": secret, "name": probe.bot_username[:80]})
-    elif action != "retry" or not enabled(uid) or not accounts.member_bot(uid):
+        accounts.save_member_bot(uid, {"secret": secret, "name": probe.bot_username[:80]}, slot)
+    elif action != "retry" or not enabled(uid) or not accounts.member_bot(uid, slot):
         return {"ok": False}
-    refresh(uid, answer, pairing=True)
-    bot = _live.get(uid)
-    return {"ok": bool(bot) or action == "remove", "code": bot.code if bot else "", **status(uid)}
+    refresh(uid, answer, slot, pairing=True)
+    bot = _live.get(key(uid, slot))
+    return {"ok": bool(bot) or action == "remove", "code": bot.code if bot else "", **status(uid, slot)}
