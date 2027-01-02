@@ -8,6 +8,10 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.772.0] - 2027-01-02
+### Added
+- **Manage users** in Settings lets the owner create and lock accounts, reset passwords and grant read or write access to one brain per member.
+
 ## [0.771.1] - 2027-01-02
 ### Fixed
 - **CBCC OS for Mac** now packages Intel and Apple Silicon in one DMG. The download page shows the signing method for Universal builds.

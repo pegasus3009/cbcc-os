@@ -6,6 +6,10 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.772.0] - 2027-01-02
+### Thêm mới
+- **Quản trị người dùng** trong Cài đặt cho phép chủ máy tạo, khóa, đặt lại mật khẩu và cấp quyền đọc hoặc ghi trên một Brain cho từng thành viên.
+
 ## [0.771.1] - 2027-01-02
 ### Sửa lỗi
 - **CBCC OS cho Mac** dùng chung một gói DMG cho Intel và Apple Silicon. Trang tải hiển thị loại chữ ký của bản Universal.
